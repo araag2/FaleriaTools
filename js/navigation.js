@@ -882,12 +882,12 @@ NavBar.InteractionManager = class {
 		const async = await StorageUtil.pGetDump();
 		const syncStyle = globalThis.styleSwitcher.constructor.syncGetStorageDump();
 		const dump = {sync, async, syncStyle};
-		DataUtil.userDownload("5etools", dump, {fileType: "5etools"});
+		DataUtil.userDownload("faleria-tools", dump, {fileType: "faleria-tools"});
 	}
 
 	static async _pOnClick_button_loadStateFile (evt) {
 		evt.preventDefault();
-		const {jsons, errors} = await InputUiUtil.pGetUserUploadJson({expectedFileTypes: ["5etools"]});
+		const {jsons, errors} = await InputUiUtil.pGetUserUploadJson({expectedFileTypes: ["faleria-tools", "5etools"]});
 
 		DataUtil.doHandleFileLoadErrorsGeneric(errors);
 

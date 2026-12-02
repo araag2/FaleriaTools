@@ -1,0 +1,134 @@
+/**
+ * FaleriaTools rebrand script.
+ *
+ * Re-applies the "5etools" -> "FaleriaTools" branding on top of a fresh upstream
+ * (5etools-mirror-3/5etools-2014-src) checkout. Safe to run more than once.
+ *
+ * Usage (from repo root):  node node/faleria-rebrand.js
+ *
+ * Every rule reports how many replacements it made. A rule reporting 0 on a fresh
+ * upstream checkout means upstream changed that text: inspect it by hand.
+ *
+ * Deliberately NOT touched (functional identifiers, not branding):
+ *   - `{@5etools ...}` / `{@5etoolsImg ...}` / `{@5etoolsAudio ...}` render tags
+ *   - `<!--5ETOOLS_*-->` build markers, `5ETOOLS_VERSION__OPEN/CLOSE`
+ *   - `5etools.*` extension message types, `5etools-utils` npm package imports
+ *   - ad slot IDs, `static.5etools.com`, `5etools-img` / `5etools-mirror-*` URLs
+ *   - anything under `data/`
+ */
+
+import fs from "fs";
+import path from "path";
+import {execSync} from "child_process";
+
+const NAME = "FaleriaTools";
+const NAME_SPACED = "Faleria Tools";
+const DESCRIPTION = "A suite of tools for the Adventurers of Faleria to use.";
+
+const EXTS = new Set([".html", ".hbs", ".js", ".mjs", ".xml", ".webmanifest", ".md"]);
+const EXCLUDE_DIRS = ["data/", "search/", "lib/", "test/", "homebrew/", "prerelease/", "node_modules/", "spellcheck/"];
+const EXCLUDE_FILES = new Set(["node/faleria-rebrand.js", "CLAUDE.md"]);
+
+const isPage = f => f.endsWith(".html") || f.endsWith(".hbs");
+
+/** @type {Array<{name: string, files?: (f: string) => boolean, find: RegExp, replace: string | Function}>} */
+const RULES = [
+	// region Generic: titles, meta tags, descriptions
+	{name: "title suffix '- 5etools'", find: /(?<=- )5etools\b(?![-.\w])/g, replace: NAME},
+	{name: "hist.js bare title", find: /""\}5etools`/g, replace: `""}${NAME}\``},
+	{name: "<title>5etools</title>", find: /<title>5etools<\/title>/g, replace: `<title>${NAME}</title>`},
+	{name: "hbs title fallback", find: /\{\{else\}\}5etools\{\{\/if\}\}/g, replace: `{{else}}${NAME}{{/if}}`},
+	{name: "meta content=\"5etools\"", find: /content="5etools"/g, replace: `content="${NAME}"`},
+	{name: "'Search 5etools'", find: /Search 5etools\b/g, replace: `Search ${NAME}`},
+	{name: "site description", find: /A suite of (?:browser-based )?tools for 5th Edition\s+Dungeons &(?:amp;)? Dragons players and Dungeon Masters\./g, replace: DESCRIPTION},
+	{name: "open-search description prefix", files: f => f === "open-search.xml", find: /<Description>5etools:/g, replace: `<Description>${NAME}:`},
+	{name: "manifest name/short_name", files: f => f === "manifest.webmanifest", find: /"(name|short_name)": "5etools"/g, replace: `"$1": "${NAME}"`},
+	{name: "navbar title", find: /5e<span>tools<\/span>/g, replace: "Faleria <span>Tools</span>"},
+	// endregion
+
+	// region Redirect page generator (5etools.html -> faleriatools.html)
+	{name: "redirect generator class", files: f => f.startsWith("node/"), find: /_PageGenerator5etools\b/g, replace: "_PageGeneratorFaleriaTools"},
+	{name: "redirect generator page", files: f => f.startsWith("node/"), find: /_page = "5etools\.html";/g, replace: `_page = "faleriatools.html";`},
+	// endregion
+
+	// region Index / Plutonium page prose (templates + generated HTML)
+	{name: "Discord alert comment", files: isPage, find: /[ \t]*<!--\s*<div class="alert alert-warning">-->\r?\n[ \t]*<!--[^\n]*Discord update[^\n]*-->\r?\n[ \t]*<!--\s*<\/div>-->\r?\n/g, replace: ""},
+	{name: "'Use Discord?' section", files: isPage, find: /<h3>Use Discord\?<\/h3>\s*<p>Join the <a href="https:\/\/discord\.gg\/5etools"[^\n]*<\/p>\s*(?=<h3>)/g, replace: ""},
+	{name: "'5etools platform/integration'", files: f => isPage(f) || f.startsWith("node/"), find: /the 5etools (platform|integration)\b/g, replace: `the ${NAME} $1`},
+	{name: "'5etools' content'", files: isPage, find: /of 5etools' content/g, replace: `of ${NAME}' content`},
+	{name: "FAQ: Is it free?", files: isPage, find: /<p><b>Is it free\?<\/b>[^\n]*<\/p>/g, replace: `<p><b>Is it free?</b> Yes. See the <code>README</code> for local setup and usage guidance.</p>`},
+	{name: "FAQ: Can I contribute?", files: isPage, find: /<p><b>Can I contribute\?<\/b>[^\n]*<\/p>/g, replace: `<p><b>Can I contribute?</b> Absolutely. Check <a href="CONTRIBUTING.md" rel="noopener noreferrer">CONTRIBUTING.md</a> for contribution guidelines.</p>`},
+	{name: "FAQ: Other versions?", files: isPage, find: /<p><b>Other versions\?<\/b>[^\n]*<\/p>/g, replace: `<p><b>Other versions?</b> Refer to your fork release/tag history for archived versions.</p>`},
+	{name: "Self-hosting: name", files: isPage, find: /host a copy of 5etools on/g, replace: `host a copy of ${NAME_SPACED} on`},
+	{name: "Self-hosting: download links", files: isPage, find: /<a href="https:\/\/github\.com\/5etools-mirror-3\/5etools-src\/releases\/latest"[^>]*>Download the files<\/a>.*?and enjoy!/g, replace: "Download this fork's files and copy them into your server's root directory."},
+	{name: "Disclaimer", files: isPage, find: />5etools is intended/g, replace: `>${NAME} is intended`},
+	{name: "Footer copyright", files: isPage, find: /(<span id="current_year">\d+<\/span>) 5etools\b/g, replace: `$1 ${NAME}`},
+	{name: "Footer trademark", files: isPage, find: /<i>5etools&reg;/g, replace: `<i>${NAME}&reg;`},
+	{name: "Plutonium prose", files: isPage, find: /\b(found in|provided by|have|from) 5etools(?=[ ,])/g, replace: `$1 ${NAME}`},
+	// endregion
+
+	// region JS
+	{name: "browsercheck", files: f => f === "js/browsercheck.js", find: /\b5etools recommends/g, replace: `${NAME_SPACED} recommends`},
+	{name: "dmscreen Discord link", files: f => f === "js/dmscreen.js", find: /drop past our <a href="https:\/\/discord\.gg\/5etools"[^>]*>Discord<\/a>\./g, replace: "please open an issue in this fork's repository."},
+	{name: "brew manager Discord link", files: f => f.startsWith("js/utils-brew/"), find: /, or stop by our <a href="https:\/\/discord\.gg\/5etools"[^>]*>Discord<\/a>/g, replace: ""},
+	{name: "index.js version link", files: f => f === "js/index.js", find: /(#version_number`\)[^\n]*?attr\("href", )`https:\/\/github\.com\/5etools-mirror-3\/5etools-2014-src\/releases\/latest`/g, replace: "$1`./`"},
+	{name: "changelog release URL", files: f => f === "js/utils-changelog.js", find: /_RELEASE_URL = "https:\/\/github\.com\/5etools-mirror-3\/5etools-2014-src\/releases"/g, replace: `_RELEASE_URL = "./"`},
+	{name: "config @tag help", files: f => f.startsWith("js/utils-config/"), find: /rendering a 5etools "@tag"/g, replace: `rendering a ${NAME_SPACED} "@tag"`},
+	{name: "source builder 'Converted By'", files: f => f.startsWith("js/utils-ui/"), find: /to 5etools' format/g, replace: `to ${NAME_SPACED} format`},
+	{name: "settings export file name", files: f => f === "js/navigation.js", find: /userDownload\("5etools", dump, \{fileType: "5etools"\}\)/g, replace: `userDownload("faleria-tools", dump, {fileType: "faleria-tools"})`},
+	{name: "settings import file types", files: f => f === "js/navigation.js", find: /expectedFileTypes: \["5etools"\]/g, replace: `expectedFileTypes: ["faleria-tools", "5etools"]`},
+	// endregion
+
+	// region Markdown
+	{name: "README title", files: f => f === "README.md", find: /^# 5e\.tools$/m, replace: `# ${NAME_SPACED}`},
+	{name: "README site + Discord links", files: f => f === "README.md", find: /Visit the \[main site\][^\n]*\r?\n\r?\n\[Join the 5etools Discord here!\][^\n]*/g, replace: "Visit your fork deployment (for example, `index.html`) to use the site."},
+	{name: "CONTRIBUTING typos", files: f => f === "CONTRIBUTING.md", find: /Small fixes and tweaks, especially typos, should be reported via[^\n]*/g, replace: "Small fixes and tweaks, especially typos, should be reported as GitHub issues in this fork."},
+	{name: "CONTRIBUTING features", files: f => f === "CONTRIBUTING.md", find: /All feature requests should be done via[^\n]*/g, replace: "Feature requests should be opened as GitHub issues in this fork."},
+	{name: "CONTRIBUTING code", files: f => f === "CONTRIBUTING.md", find: /Should you wish to directly contribute code towards a new feature, preferably get in touch via[^\n]*/g, replace: "Should you wish to directly contribute code towards a new feature, open an issue first to discuss scope and approach. If the feature is deemed acceptable and sufficiently distinct, open a pull request."},
+	{name: "CONTRIBUTING bugs", files: f => f === "CONTRIBUTING.md", find: /Bugs should be reported via the `\/bugreport`[^\n]*/g, replace: "Bugs should be reported as GitHub issues in this fork."},
+	{name: "NOTES_FAVICON prose", files: f => f === "NOTES_FAVICON.md", find: /\b5etools\b/g, replace: NAME_SPACED},
+	// endregion
+];
+
+const root = process.cwd();
+if (!fs.existsSync(path.join(root, "package.json"))) throw new Error("Run from the repository root.");
+
+// Redirect page: upstream generates `5etools.html`; we serve `faleriatools.html` instead.
+if (fs.existsSync("5etools.html")) {
+	fs.renameSync("5etools.html", "faleriatools.html");
+	console.log("Renamed 5etools.html -> faleriatools.html");
+}
+
+const files = execSync("git ls-files -co --exclude-standard", {encoding: "utf8"})
+	.split("\n")
+	.map(f => f.trim())
+	.filter(Boolean)
+	.filter(f => EXTS.has(path.extname(f)))
+	.filter(f => !EXCLUDE_DIRS.some(d => f.startsWith(d)))
+	.filter(f => !EXCLUDE_FILES.has(f))
+	.filter(f => fs.existsSync(f));
+
+const counts = Object.fromEntries(RULES.map(r => [r.name, 0]));
+let filesChanged = 0;
+
+for (const f of files) {
+	const orig = fs.readFileSync(f, "utf8");
+	let txt = orig;
+	for (const rule of RULES) {
+		if (rule.files && !rule.files(f)) continue;
+		txt = txt.replace(rule.find, (...args) => {
+			counts[rule.name]++;
+			if (typeof rule.replace === "function") return rule.replace(...args);
+			// Expand $1.. groups manually, since we're using a callback
+			return rule.replace.replace(/\$(\d)/g, (_, i) => args[Number(i)] ?? "");
+		});
+	}
+	if (txt !== orig) {
+		fs.writeFileSync(f, txt, "utf8");
+		filesChanged++;
+	}
+}
+
+console.log(`\nRebrand applied to ${filesChanged} file(s). Replacements per rule:`);
+for (const [name, n] of Object.entries(counts)) console.log(`${String(n).padStart(5)}  ${n === 0 ? "(!) " : ""}${name}`);
+console.log(`\nRules marked (!) matched nothing: fine on a re-run, but on a fresh upstream checkout check whether upstream changed that text.`);
