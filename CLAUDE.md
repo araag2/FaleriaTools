@@ -2,6 +2,13 @@
 
 FaleriaTools is a fork of **5etools, 2014 edition** (`5etools-mirror-3/5etools-2014-src`, versions `1.2xx`). It is **not** the 2024 `5etools-src` (versions `2.x`). The only difference from upstream is branding ("5etools" → "FaleriaTools"), and that branding is applied by a script.
 
+## Public repository: never commit secrets or private info
+
+`araag2/FaleriaTools` and its GitHub Pages site are **public**. Every commit is world-readable, and so is everything in history.
+- Never commit API keys, tokens, passwords, credentials, `.env` files, certificates or private keys.
+- Never commit personal information such as email addresses, real names (beyond the existing git author), or local machine paths.
+- Before committing, review `git diff --cached` for anything like this. If a secret was ever pushed, it must be rotated: removing it in a later commit is not enough, because it stays in history.
+
 ## Remotes
 
 | Remote | URL | Purpose |
@@ -9,7 +16,9 @@ FaleriaTools is a fork of **5etools, 2014 edition** (`5etools-mirror-3/5etools-2
 | `origin` | `https://github.com/araag2/FaleriaTools.git` | This fork. GitHub Pages serves its `main` branch. |
 | `upstream` | `https://github.com/5etools-mirror-3/5etools-2014-src.git` | Source of truth for code and data. |
 
-If `upstream` is missing: `git remote add upstream https://github.com/5etools-mirror-3/5etools-2014-src.git`
+If `upstream` is missing: `git remote add upstream https://github.com/5etools-mirror-3/5etools-2014-src.git && git remote set-url --push upstream no-push-to-upstream`
+
+Always push to `origin` (for example `git push origin main`). We have no write access to `upstream`, so its push URL is deliberately invalid.
 
 ## Local environment gotchas (Windows, this machine)
 
