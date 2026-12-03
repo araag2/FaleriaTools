@@ -12,7 +12,7 @@
 			}
 		],
 		"dateAdded": 1796326359,
-		"dateLastModified": 1796326530,
+		"dateLastModified": 1796327692,
 		"edition": "classic"
 	},
 	"monster": [
@@ -54,6 +54,19 @@
 						"{@atk mw} {@hit 2} to hit, reach 5 ft., one target. {@h}3 ({@damage 1d4}) bludgeoning damage."
 					]
 				}
+			]
+		}
+	],
+	"race": [
+		{
+			"name": "ewr23r23r23r",
+			"source": "FWL",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
 			]
 		}
 	]
