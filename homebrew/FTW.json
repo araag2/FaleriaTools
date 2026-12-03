@@ -1,0 +1,18 @@
+{
+	"_meta": {
+		"sources": [
+			{
+				"json": "FTW",
+				"abbreviation": "FTW",
+				"full": "Faleria: Tropical Wasteland",
+				"version": "1.0.0",
+				"authors": [
+					"LuckyCrow"
+				]
+			}
+		],
+		"dateAdded": 1796339745,
+		"dateLastModified": 1796339745,
+		"edition": "classic"
+	}
+}

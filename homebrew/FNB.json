@@ -1,0 +1,18 @@
+{
+	"_meta": {
+		"sources": [
+			{
+				"json": "FNB",
+				"abbreviation": "FNB",
+				"full": "Faleria: The Nothing Beyond",
+				"version": "1.0.0",
+				"authors": [
+					"LuckyCrow"
+				]
+			}
+		],
+		"dateAdded": 1796339659,
+		"dateLastModified": 1796339659,
+		"edition": "classic"
+	}
+}

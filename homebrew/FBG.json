@@ -1,0 +1,18 @@
+{
+	"_meta": {
+		"sources": [
+			{
+				"json": "FBG",
+				"abbreviation": "FBG",
+				"full": "Faleria: Beginner's Guide",
+				"version": "1.0.0",
+				"authors": [
+					"LuckyCrow"
+				]
+			}
+		],
+		"dateAdded": 1796339445,
+		"dateLastModified": 1796339445,
+		"edition": "classic"
+	}
+}

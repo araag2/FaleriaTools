@@ -12,61 +12,68 @@
 			}
 		],
 		"dateAdded": 1796326359,
-		"dateLastModified": 1796327692,
+		"dateLastModified": 1796340290,
 		"edition": "classic"
 	},
 	"monster": [
 		{
-			"name": "TESTE2133113",
+			"name": "Crystal Beetle",
 			"source": "FWL",
 			"size": [
-				"M"
+				"L"
 			],
-			"type": "humanoid",
+			"type": "beast",
 			"alignment": [
-				"N"
+				"U"
 			],
 			"ac": [
-				12
+				{
+					"ac": 16,
+					"from": [
+						"natural armor"
+					]
+				}
 			],
 			"hp": {
-				"average": 11,
-				"formula": "2d8 + 2"
+				"average": 60,
+				"formula": "8d10 + 16"
 			},
 			"speed": {
 				"walk": 30
 			},
-			"str": 10,
-			"dex": 12,
-			"con": 12,
-			"int": 10,
+			"str": 19,
+			"dex": 9,
+			"con": 15,
+			"int": 1,
 			"wis": 10,
-			"cha": 10,
+			"cha": 3,
 			"passive": 10,
-			"languages": [
-				"Common"
-			],
-			"cr": "1/4",
+			"cr": "1",
 			"action": [
 				{
-					"name": "Club",
+					"name": "Bite",
 					"entries": [
-						"{@atk mw} {@hit 2} to hit, reach 5 ft., one target. {@h}3 ({@damage 1d4}) bludgeoning damage."
+						"{@atk mw} {@hit 6} to hit, reach 5 ft., one target. {@h}11 ({@damage 2d6 + 4}) slashing damage."
 					]
 				}
-			]
-		}
-	],
-	"race": [
-		{
-			"name": "ewr23r23r23r",
-			"source": "FWL",
-			"size": [
-				"M"
 			],
-			"speed": 30,
-			"entries": [
-				"Describe the race."
+			"senses": [
+				"blindsight 30 feet",
+				"darkvision 60 feet"
+			],
+			"trait": [
+				{
+					"name": "Siege Monster.",
+					"entries": [
+						"The beetle deals double damage to objects and structures."
+					]
+				},
+				{
+					"name": "Sand Surfer",
+					"entries": [
+						"The beetle moves 10 feet per each 5 feet of movement used when walking on malleable surfaces such as sand, mud or snow."
+					]
+				}
 			]
 		}
 	]

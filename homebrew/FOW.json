@@ -1,0 +1,18 @@
+{
+	"_meta": {
+		"sources": [
+			{
+				"json": "FOW",
+				"abbreviation": "FOW",
+				"full": "Faleria: The Old World",
+				"version": "1.0.0",
+				"authors": [
+					"LuckyCrow"
+				]
+			}
+		],
+		"dateAdded": 1796339682,
+		"dateLastModified": 1796339682,
+		"edition": "classic"
+	}
+}

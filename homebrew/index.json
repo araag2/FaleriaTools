@@ -7,6 +7,16 @@
 	],
 	"toImport": [
 		"TBook.json",
-		"FWL.json"
+		"FWL.json",
+		"FBG.json",
+		"LoV.json",
+		"LGF.json",
+		"FBoG.json",
+		"FNB.json",
+		"FOW.json",
+		"FUkd.json",
+		"FTW.json",
+		"FWGE.json",
+		"FYLT.json"
 	]
 }

@@ -1,0 +1,18 @@
+{
+	"_meta": {
+		"sources": [
+			{
+				"json": "FWGE",
+				"abbreviation": "FWGE",
+				"full": "Faleria: War God's Envoy",
+				"version": "1.0.0",
+				"authors": [
+					"LuckyCrow"
+				]
+			}
+		],
+		"dateAdded": 1796339786,
+		"dateLastModified": 1796339786,
+		"edition": "classic"
+	}
+}
