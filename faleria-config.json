@@ -146,5 +146,11 @@
 		"FWL",
 		"TBook"
 	],
-	"disabledEntries": []
+	"disabledEntries": [
+		{
+			"category": "race",
+			"source": "TCE",
+			"name": "Custom Lineage"
+		}
+	]
 }
