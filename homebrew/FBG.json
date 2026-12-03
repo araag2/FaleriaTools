@@ -12,7 +12,20 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1796339445,
+		"dateLastModified": 1796340525,
 		"edition": "classic"
-	}
+	},
+	"race": [
+		{
+			"name": "New Race",
+			"source": "FBG",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		}
+	]
 }
