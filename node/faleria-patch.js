@@ -1,13 +1,16 @@
 /**
- * FaleriaTools rebrand script.
+ * FaleriaTools patch script.
  *
- * Re-applies the "5etools" -> "FaleriaTools" branding on top of a fresh upstream
+ * Re-applies everything FaleriaTools changes in upstream files, on top of a fresh upstream
  * (5etools-mirror-3/5etools-2014-src) checkout. Safe to run more than once.
+ *   1. RULES:  the "5etools" -> "FaleriaTools" branding (regex replacements).
+ *   2. HOOKS:  small code insertions that call into our own `js/faleria.js`
+ *              (site-wide disabled sources + the "Faleria" source filter group).
  *
- * Usage (from repo root):  node node/faleria-rebrand.js
+ * Usage (from repo root):  node node/faleria-patch.js
  *
- * Every rule reports how many replacements it made. A rule reporting 0 on a fresh
- * upstream checkout means upstream changed that text: inspect it by hand.
+ * Every rule/hook reports what it did. On a fresh upstream checkout, a rule reporting 0, or a hook
+ * reporting a missing anchor, means upstream changed that code: update the rule/hook by hand.
  *
  * Deliberately NOT touched (functional identifiers, not branding):
  *   - `{@5etools ...}` / `{@5etoolsImg ...}` / `{@5etoolsAudio ...}` render tags
@@ -27,7 +30,7 @@ const DESCRIPTION = "A suite of tools for the Adventurers of Faleria to use.";
 
 const EXTS = new Set([".html", ".hbs", ".js", ".mjs", ".xml", ".webmanifest", ".md"]);
 const EXCLUDE_DIRS = ["data/", "search/", "lib/", "test/", "homebrew/", "prerelease/", "node_modules/", "spellcheck/"];
-const EXCLUDE_FILES = new Set(["node/faleria-rebrand.js", "CLAUDE.md"]);
+const EXCLUDE_FILES = new Set(["node/faleria-patch.js", "js/faleria.js", "CLAUDE.md"]);
 
 const isPage = f => f.endsWith(".html") || f.endsWith(".hbs");
 
@@ -90,6 +93,163 @@ const RULES = [
 	// endregion
 ];
 
+/**
+ * Code hooks into upstream files. Each inserts `text` before/after a unique `anchor` (or replaces it, with `replace`).
+ * A hook is skipped in a file that already contains its `text`, so re-runs are no-ops.
+ * `files`: exact paths (each one must contain the anchor), or a predicate (applied where the anchor is found).
+ * @type {Array<{name: string, files: string[] | ((f: string) => boolean), anchor: string, text: string, position: "before" | "after" | "replace"}>}
+ */
+const HOOKS = [
+	// region `js/faleria.js` on every page (right after `js/utils.js`)
+	{
+		name: "load js/faleria.js",
+		files: f => isPage(f),
+		anchor: `<script type="text/javascript" defer src="js/utils.js"></script>\n`,
+		position: "after",
+		text: `<script type="text/javascript" defer src="js/faleria.js"></script>\n`,
+	},
+	// endregion
+
+	// region Site-wide disabled sources (`ExcludeUtil`, js/utils.js)
+	{
+		name: "ExcludeUtil: load config before building blocklist",
+		files: ["js/utils.js"],
+		anchor: `\t\tExcludeUtil.pSave = MiscUtil.throttle(ExcludeUtil._pSave, 50);\n`,
+		position: "after",
+		text: `\t\tawait globalThis.FaleriaUtil?.pInit(); // FaleriaTools\n`,
+	},
+	{
+		name: "ExcludeUtil: add disabled sources to blocklist cache",
+		files: ["js/utils.js"],
+		anchor: `\t\tExcludeUtil._excludes
+			.forEach(({source, category, hash}) => {
+				const [cacheUid] = ExcludeUtil._getCacheUids(hash, category, source, {isExact: true});
+				ExcludeUtil._cache_excludesLookup[cacheUid] = true;
+			});\n`,
+		position: "after",
+		text: `\t\t// FaleriaTools: site-wide disabled sources (from \`faleria-config.json\`)
+		(globalThis.FaleriaUtil?.getSiteExcludes() || [])
+			.forEach(({source, category, hash}) => {
+				const [cacheUid] = ExcludeUtil._getCacheUids(hash, category, source, {isExact: true});
+				ExcludeUtil._cache_excludesLookup[cacheUid] = true;
+			});\n`,
+	},
+	{
+		name: "ExcludeUtil: don't skip checks when only site excludes exist",
+		files: ["js/utils.js"],
+		anchor: `\t\tif (!ExcludeUtil._excludes || !ExcludeUtil._excludes.length) return false;\n`,
+		position: "replace",
+		text: `\t\tif (!ExcludeUtil._excludes || (!ExcludeUtil._excludes.length && !globalThis.FaleriaUtil?.getSiteExcludes().length)) return false; // FaleriaTools\n`,
+	},
+	{
+		name: "ExcludeUtil: isAnyExcludes counts site excludes",
+		files: ["js/utils.js"],
+		anchor: `\tstatic isAnyExcludes () { return !!ExcludeUtil._excludes?.length; }\n`,
+		position: "replace",
+		text: `\tstatic isAnyExcludes () { return !!ExcludeUtil._excludes?.length || !!globalThis.FaleriaUtil?.getSiteExcludes().length; } // FaleriaTools\n`,
+	},
+	// endregion
+
+	// region "Faleria" source filter group (js/utils.js `SourceUtil`)
+	{
+		name: "SourceUtil: FILTER_GROUP_FALERIA constant",
+		files: ["js/utils.js"],
+		anchor: `\tstatic FILTER_GROUP_HOMEBREW = 5;\n`,
+		position: "after",
+		text: `\tstatic FILTER_GROUP_FALERIA = 6; // FaleriaTools\n`,
+	},
+	{
+		name: "SourceUtil: getFilterGroup -> Faleria",
+		files: ["js/utils.js"],
+		anchor: `\t\tif (typeof PrereleaseUtil !== "undefined" && PrereleaseUtil.hasSourceJson(source)) return SourceUtil.FILTER_GROUP_PRERELEASE;\n`,
+		position: "before",
+		text: `\t\tif (globalThis.FaleriaUtil?.isFaleriaSource(source)) return SourceUtil.FILTER_GROUP_FALERIA; // FaleriaTools\n`,
+	},
+	{
+		name: "SourceUtil: getFilterGroupName -> Faleria",
+		files: ["js/utils.js"],
+		anchor: `\t\t\tcase SourceUtil.FILTER_GROUP_HOMEBREW: return "Homebrew";\n`,
+		position: "after",
+		text: `\t\t\tcase SourceUtil.FILTER_GROUP_FALERIA: return "Faleria"; // FaleriaTools\n`,
+	},
+	// endregion
+
+	// region "Faleria" source filter group (filter UI)
+	{
+		name: "SourceFilter: Faleria pill icon",
+		files: ["js/filter/filter/filter-filter-source.js"],
+		anchor: `\t\t\tcase SourceUtil.FILTER_GROUP_HOMEBREW: return \`<span title="(Homebrew)" class="glyphicon glyphicon-glass"></span>\`;\n`,
+		position: "after",
+		text: `\t\t\tcase SourceUtil.FILTER_GROUP_FALERIA: return \`<span title="(Faleria)" class="glyphicon glyphicon-tower"></span>\`; // FaleriaTools\n`,
+	},
+	{
+		name: "SourceFilter: Faleria button",
+		files: ["js/filter/filter/filter-filter-source.js"],
+		anchor: `\t\tconst hkIsButtonsActive = () => {\n`,
+		position: "before",
+		text: `\t\t// FaleriaTools
+		const btnFaleria = veE({
+			tag: "button",
+			clazz: \`ve-btn ve-btn-default ve-w-100 \${opts.isMulti ? "ve-btn-xxs" : "ve-btn-xs"}\`,
+			title: \`Select Faleria sources. SHIFT to add to existing selection; ALT to intersect\`,
+			html: \`Faleria\`,
+			click: evt => this._doSetPinsFaleria({isAdditive: evt.shiftKey, isIntersection: EventUtil.isAltOptionKey(evt)}),
+		});
+
+`,
+	},
+	{
+		name: "SourceFilter: show Faleria button only when needed",
+		files: ["js/filter/filter/filter-filter-source.js"],
+		anchor: `\t\t\tbtnHomebrew.vee.toggleClass("ve-hidden", !hasBrew);\n`,
+		position: "after",
+		text: `
+			// FaleriaTools
+			const hasFaleria = Object.keys(this.__state).some(src => SourceUtil.getFilterGroup(src) === SourceUtil.FILTER_GROUP_FALERIA);
+			btnFaleria.vee.toggleClass("ve-hidden", !hasFaleria);
+`,
+	},
+	{
+		name: "SourceFilter: add Faleria button to button group",
+		files: ["js/filter/filter/filter-filter-source.js"],
+		anchor: `\t\t\t\tbtnHomebrew,\n`,
+		position: "before",
+		text: `\t\t\t\tbtnFaleria, // FaleriaTools\n`,
+	},
+	{
+		name: "SourceFilter: 'Select All Faleria Sources' menu item",
+		files: ["js/filter/filter/filter-filter-source.js"],
+		anchor: `\t\t\tnew ContextUtil.Action(\n\t\t\t\t"Select All Homebrew Sources",\n`,
+		position: "before",
+		text: `\t\t\tnew ContextUtil.Action( // FaleriaTools
+				"Select All Faleria Sources",
+				(evt) => this._doSetPinsFaleria({isAdditive: evt.shiftKey, isIntersection: EventUtil.isAltOptionKey(evt), isExclusive: EventUtil.isCtrlMetaKey(evt)}),
+				{title: this.constructor._TITLE_CONTEXT_SOURCE_SET},
+			),
+`,
+	},
+	{
+		name: "SourceFilter: _doSetPinsFaleria",
+		files: ["js/filter/filter/filter-filter-source.js"],
+		anchor: `\t_doSetPinsHomebrew (opts) {\n`,
+		position: "before",
+		text: `\t// FaleriaTools
+	_doSetPinsFaleria (opts) {
+		this._doSetPins({...opts, fnIsMatch: k => SourceUtil.getFilterGroup(k) === SourceUtil.FILTER_GROUP_FALERIA});
+	}
+
+`,
+	},
+	{
+		name: "PageFilterBase: Faleria sources selected by default",
+		files: ["js/filter/filter-page-filter-base.js"],
+		anchor: `\t\treturn SourceUtil.getFilterGroup(val) === SourceUtil.FILTER_GROUP_STANDARD\n`,
+		position: "after",
+		text: `\t\t\t|| SourceUtil.getFilterGroup(val) === SourceUtil.FILTER_GROUP_FALERIA // FaleriaTools\n`,
+	},
+	// endregion
+];
+
 const root = process.cwd();
 if (!fs.existsSync(path.join(root, "package.json"))) throw new Error("Run from the repository root.");
 
@@ -129,6 +289,47 @@ for (const f of files) {
 	}
 }
 
-console.log(`\nRebrand applied to ${filesChanged} file(s). Replacements per rule:`);
+console.log(`\nBranding applied to ${filesChanged} file(s). Replacements per rule:`);
 for (const [name, n] of Object.entries(counts)) console.log(`${String(n).padStart(5)}  ${n === 0 ? "(!) " : ""}${name}`);
 console.log(`\nRules marked (!) matched nothing: fine on a re-run, but on a fresh upstream checkout check whether upstream changed that text.`);
+
+// region Hooks
+let isHookProblem = false;
+console.log(`\nCode hooks (applied / already present / anchor missing):`);
+for (const hook of HOOKS) {
+	const isExplicit = Array.isArray(hook.files);
+	const hookFiles = isExplicit ? hook.files : files.filter(hook.files);
+	let nApplied = 0;
+	let nPresent = 0;
+	const missing = [];
+	const ambiguous = [];
+
+	for (const f of hookFiles) {
+		if (!fs.existsSync(f)) { missing.push(f); continue; }
+		const txt = fs.readFileSync(f, "utf8");
+		if (txt.includes(hook.text)) { nPresent++; continue; }
+
+		const ix = txt.indexOf(hook.anchor);
+		if (!~ix) { if (isExplicit) missing.push(f); continue; }
+		if (txt.indexOf(hook.anchor, ix + 1) !== -1) { ambiguous.push(f); continue; }
+
+		const out = hook.position === "before"
+			? txt.slice(0, ix) + hook.text + txt.slice(ix)
+			: hook.position === "after"
+				? txt.slice(0, ix + hook.anchor.length) + hook.text + txt.slice(ix + hook.anchor.length)
+				: txt.slice(0, ix) + hook.text + txt.slice(ix + hook.anchor.length);
+		fs.writeFileSync(f, out, "utf8");
+		nApplied++;
+	}
+
+	const isProblem = missing.length || ambiguous.length || (nApplied + nPresent === 0);
+	if (isProblem) isHookProblem = true;
+	console.log(`${String(nApplied).padStart(5)} /${String(nPresent).padStart(4)} /${String(missing.length).padStart(3)}  ${isProblem ? "(!) " : ""}${hook.name}`);
+	if (missing.length) console.log(`         anchor missing in: ${missing.join(", ")}`);
+	if (ambiguous.length) console.log(`         anchor not unique in: ${ambiguous.join(", ")}`);
+}
+if (isHookProblem) {
+	console.log(`\n(!) Some hooks could not be applied: upstream changed the anchored code. Update HOOKS in node/faleria-patch.js.`);
+	process.exitCode = 1;
+}
+// endregion

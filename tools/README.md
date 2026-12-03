@@ -1,0 +1,105 @@
+# FaleriaTools applets
+
+Two small desktop apps for managing the site's content. They need [Python 3](https://www.python.org/downloads/) (the python.org installer includes everything they use). Double-click the `.bat` file to open each one.
+
+| App | Open with | What it does |
+|---|---|---|
+| **Source Manager** | `faleria-manager.bat` | Turn official books on or off for the whole site. Create, edit and delete your own books, and tag them "Faleria". |
+| **Content Editor** | `faleria-content.bat` | Browse any book, your own or official. Add, import, edit, duplicate or delete content in your books. Hide any part of any book on the site. |
+
+Both apps only change files in this folder (`faleria-config.json` and `homebrew/`). **The live site only changes after you publish** (see below).
+
+## Source Manager
+
+- **Sources tab:** double-click a row to turn a book on or off, then click **Save**. Turned-off books are hidden for everyone.
+  - **Disable all official** turns off every official book and adventure, so only your own books are left. This is handy for testing.
+  - **Enable all** undoes it.
+- **Custom books tab:** create a book with a name and a short ID (for example `FalBG`). Tick **Tag as Faleria** to give it its own "Faleria" button in the site's filters.
+
+## Content Editor
+
+The editor has two tabs: **My books** for your own books, and **Official books** for everything that comes with the site.
+
+### My books
+
+1. Pick a book at the top.
+2. **+ New** creates an entry of the chosen type. **Import...** takes JSON pasted in or loaded from a `.json` file: one entry, a list of entries, or a whole homebrew file, such as one saved from the site's homebrew builder.
+3. Fill in the form, then click **Save entry** (or press Ctrl+S). Each save is written straight to the book's file.
+4. Every entry has a **JSON** tab for anything the form doesn't cover. Fields the form can't show are marked `(custom, see JSON)` and are never lost.
+
+Text boxes use a simple format. Leave a blank line between paragraphs. Start a line with `- ` for a bullet or `## ` for a heading. **Insert tag** adds dice rolls, attacks and links, for example `{@damage 2d6}` or `{@spell fireball}`.
+
+### Official books
+
+The official files are never changed. You can do two things with them:
+
+- **Change an entry:** open it, edit it in the form, then click **Save as my version...**. Pick one of your books. Your version is saved there, opens in **My books**, and the original is hidden, so the site doesn't list both. Classes and subclasses can be hidden but not copied, because each one is spread over many linked entries.
+- **Hide parts of a book** (see below).
+
+### Hiding content on the site
+
+Hiding works the same way in both tabs:
+
+| To hide... | Do this |
+|---|---|
+| A whole book | Untick **Show this book on the site** at the top. This is the same setting as in the Source Manager. |
+| A section of a book, e.g. all of Xanathar's spells | Click the section's heading in the list (**Spells**), then **Hide all on the site**. |
+| One entry | **Double-click** it in the list, or select it and press **Space**. You can also untick **Shown on the site** in its header. |
+| Several entries | Select them with Ctrl+click or Shift+click, then press **Space**, right-click, or click **Hide these on the site**. |
+| Everything matching a filter, e.g. all 9th-level spells | Set the filters (see below), click the heading, then **Hide these on the site**. |
+
+The filters sit under the search box:
+- **Type** (Spells, Items, ...) and **status** (shown only / hidden only).
+- Once you pick a type, extra filters appear for it:
+  - **Spells:** level, school, class
+  - **Items:** rarity, kind, attunement
+  - **Creatures:** CR, creature type, size
+  - **Deities:** pantheon
+  - **Subclasses:** class
+- **Clear** resets all the filters.
+- While filters are on, a heading stands for only the entries listed under it.
+
+Hidden entries are greyed out in the list. Double-clicking or pressing Space again, or **Show**, undoes any of these.
+
+- Hiding a class, subclass or race also hides its features or subraces.
+- Hidden content stays in the files, but disappears from every page of the site: lists, search, filters and links.
+- Each change is saved to `faleria-config.json` straight away.
+
+## Check your changes locally (optional)
+
+From the repository folder, run:
+
+```bash
+npm ci --ignore-scripts --engine-strict=false   # first time only
+volta run --node 24 node node_modules/http-server/bin/http-server -c-1 --port 5050
+```
+
+Then open http://localhost:5050, and press Ctrl+F5 to reload if you don't see your changes. Without Volta, run the same `node ...` command with Node 24 or newer.
+
+## Publish to the live site
+
+The site (https://araag2.github.io/FaleriaTools/) is served straight from the `main` branch on GitHub. There is no build step, so to publish you commit the changed files and push.
+
+**With GitHub Desktop or VS Code:** commit the changed files with a short message, then click **Push**.
+
+**With the command line:**
+
+```bash
+git add faleria-config.json homebrew
+git commit -m "Add Faleria spells"
+git push origin main
+```
+
+GitHub takes about a minute to update the site. Check progress in the repository's **Actions** tab ("pages build and deployment"). Then reload the site with Ctrl+F5.
+
+Before pushing, remember:
+- The repository is **public**. Never commit passwords, keys or private information.
+- Only `faleria-config.json` and `homebrew/` should change when you edit content. If other files show up as changed and you didn't mean to change them, leave them out of the commit.
+
+## Tests
+
+```bash
+python tools/test_faleria_tools.py
+```
+
+This checks that every official spell, item and creature opens in the forms and saves back unchanged. It also tests the forms, import, hiding content, both tabs of the editor and the Source Manager's Disable/Enable all, all against temporary copies of the files.

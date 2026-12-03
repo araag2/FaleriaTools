@@ -16,6 +16,7 @@ export class PageFilterBase {
 
 	static defaultSourceSelFnStandardPartnered (val) {
 		return SourceUtil.getFilterGroup(val) === SourceUtil.FILTER_GROUP_STANDARD
+			|| SourceUtil.getFilterGroup(val) === SourceUtil.FILTER_GROUP_FALERIA // FaleriaTools
 			|| (SourceUtil.getFilterGroup(val) === SourceUtil.FILTER_GROUP_PARTNERED && (typeof BrewUtil2 === "undefined" || BrewUtil2.hasSourceJson(val)));
 	}
 

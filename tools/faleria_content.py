@@ -1,0 +1,3165 @@
+"""
+FaleriaTools content editor.
+
+A desktop app (Python 3 standard library only: tkinter) with two tabs:
+
+  My books        the custom books in `homebrew/` (created with the source manager, `faleria_manager.py`):
+                  new / import (paste JSON or load a .json file) / duplicate / delete / edit spells, items, creatures, ...
+  Official books  the official content in `data/` (never changed): browse it, hide any part of it on the site, or
+                  edit an entry and save it as your own version in one of your books (the original is then hidden).
+
+  - Forms with dropdowns for the common types (spells, items, creatures); a simple form for the rest.
+  - A JSON tab for every entry, for anything the forms don't cover.
+  - Hide / show on the site: a whole book, a section of a book (e.g. its spells), or single entries. This is stored
+    in `faleria-config.json` ("disabledSources" and "disabledEntries"); `js/faleria.js` applies it on the site.
+
+Run it:  double-click tools/faleria-content.bat, or:  python tools/faleria_content.py
+Changes are written to homebrew/<ID>.json and faleria-config.json; they only reach the live site once committed and pushed.
+
+Forms never lose data: fields they can't show (unusual formats, extra keys) are kept exactly as they are,
+and marked "(custom, see JSON)" so they can be edited in the JSON tab.
+"""
+
+import copy
+import json
+import re
+import time
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+from tkinter import font as tkfont
+
+from faleria_manager import BREW_DIR, BREW_INDEX_PATH, CONFIG_PATH, CORE_SOURCES, REPO, load_official_sources, read_json, write_json
+
+# region Constants
+
+CUSTOM = object()  # "keep the original value": the form can't represent it
+CUSTOM_LABEL = "(custom, see JSON)"
+
+ABILITIES = ["str", "dex", "con", "int", "wis", "cha"]
+ABILITY_FULL = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"]
+DAMAGE_TYPES = ["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"]
+DAMAGE_CODES = [("B", "Bludgeoning"), ("P", "Piercing"), ("S", "Slashing"), ("A", "Acid"), ("C", "Cold"), ("F", "Fire"), ("O", "Force"),
+                ("L", "Lightning"), ("N", "Necrotic"), ("I", "Poison"), ("Y", "Psychic"), ("R", "Radiant"), ("T", "Thunder")]
+
+SPELL_LEVELS = [(0, "Cantrip")] + [(i, f"{i}{'st' if i == 1 else 'nd' if i == 2 else 'rd' if i == 3 else 'th'} level") for i in range(1, 10)]
+SPELL_SCHOOLS = [("A", "Abjuration"), ("C", "Conjuration"), ("D", "Divination"), ("E", "Enchantment"), ("V", "Evocation"),
+                 ("I", "Illusion"), ("N", "Necromancy"), ("T", "Transmutation")]
+SPELL_TIME_UNITS = [("action", "Action"), ("bonus", "Bonus action"), ("reaction", "Reaction"), ("minute", "Minute(s)"), ("hour", "Hour(s)")]
+SPELL_RANGE_POINT = ["self", "touch", "sight", "unlimited"]
+SPELL_RANGE_AREA = ["radius", "sphere", "cone", "line", "cube", "hemisphere"]
+SPELL_RANGES = [("self", "Self"), ("touch", "Touch"), ("feet", "Feet"), ("miles", "Miles"), ("sight", "Sight"), ("unlimited", "Unlimited"),
+                ("special", "Special")] + [(a, f"Self ({a})") for a in SPELL_RANGE_AREA]
+SPELL_DURATION_TIMED = ["round", "minute", "hour", "day", "week", "year"]
+SPELL_DURATIONS = [("instant", "Instantaneous")] + [(u, f"{u.title()}s") for u in SPELL_DURATION_TIMED] + [("permanent", "Until dispelled"), ("special", "Special")]
+SPELL_CLASSES = [("Artificer", "TCE"), ("Bard", "PHB"), ("Cleric", "PHB"), ("Druid", "PHB"), ("Paladin", "PHB"), ("Ranger", "PHB"),
+                 ("Sorcerer", "PHB"), ("Warlock", "PHB"), ("Wizard", "PHB")]
+
+ITEM_CATEGORIES = [("wondrous", "Wondrous item"), ("M", "Melee weapon"), ("R", "Ranged weapon"), ("LA", "Light armor"), ("MA", "Medium armor"),
+                   ("HA", "Heavy armor"), ("S", "Shield"), ("P", "Potion"), ("RG", "Ring"), ("RD", "Rod"), ("WD", "Wand"), ("SC", "Scroll"),
+                   ("SCF", "Spellcasting focus"), ("A", "Ammunition"), ("G", "Adventuring gear"), ("T", "Tool"), ("AT", "Artisan's tools"),
+                   ("INS", "Instrument"), ("GS", "Gaming set"), ("FD", "Food and drink"), ("TG", "Trade good"), ("$", "Treasure"), ("OTH", "Other"),
+                   ("", "No type")]
+ITEM_WEAPONS = {"M", "R"}
+ITEM_ARMORS = {"LA", "MA", "HA", "S"}
+ITEM_RARITIES = [(r, r.title() if r != "none" else "None (mundane)") for r in
+                 ["none", "common", "uncommon", "rare", "very rare", "legendary", "artifact", "varies", "unknown", "unknown (magic)", "other"]]
+ITEM_ATTUNE = [("no", "No"), ("yes", "Yes"), ("by", "Yes, by...")]
+ITEM_WEAPON_CATEGORIES = [("", "-"), ("simple", "Simple"), ("martial", "Martial")]
+ITEM_PROPERTIES = [("L", "Light"), ("F", "Finesse"), ("T", "Thrown"), ("V", "Versatile"), ("2H", "Two-handed"), ("H", "Heavy"), ("R", "Reach"),
+                   ("A", "Ammunition"), ("LD", "Loading"), ("S", "Special")]
+
+SIZES = [("T", "Tiny"), ("S", "Small"), ("M", "Medium"), ("L", "Large"), ("H", "Huge"), ("G", "Gargantuan")]
+CREATURE_TYPES = [(t, t.title()) for t in ["aberration", "beast", "celestial", "construct", "dragon", "elemental", "fey", "fiend", "giant",
+                                           "humanoid", "monstrosity", "ooze", "plant", "undead"]]
+ALIGNMENTS = [(["L", "G"], "Lawful good"), (["N", "G"], "Neutral good"), (["C", "G"], "Chaotic good"), (["L", "N"], "Lawful neutral"),
+              (["N"], "Neutral"), (["C", "N"], "Chaotic neutral"), (["L", "E"], "Lawful evil"), (["N", "E"], "Neutral evil"),
+              (["C", "E"], "Chaotic evil"), (["U"], "Unaligned"), (["A"], "Any alignment")]
+CRS = [(c, c) for c in ["0", "1/8", "1/4", "1/2"] + [str(i) for i in range(1, 31)]]
+SPEEDS = ["walk", "fly", "swim", "climb", "burrow"]
+MONSTER_SECTIONS = [("trait", "Traits"), ("action", "Actions"), ("bonus", "Bonus actions"), ("reaction", "Reactions"), ("legendary", "Legendary actions")]
+
+# Keys that only make sense for official content (page numbers, art, reprints, ...). Dropped when importing into a book.
+IMPORT_DROP_KEYS = ["page", "srd", "basicRules", "otherSources", "additionalSources", "referenceSources", "reprintedAs", "isReprinted",
+                    "hasToken", "hasFluff", "hasFluffImages", "soundClip", "altArt", "tokenUrl", "foundryTokenScale"]
+
+SNIPPETS = [
+    ("Dice roll", "{@dice 1d6}"),
+    ("Damage roll", "{@damage 2d6}"),
+    ("Scaling damage (spell)", "{@scaledamage 2d6|1-9|1d6}"),
+    ("Saving throw DC", "{@dc 13}"),
+    ("Melee attack", "{@atk mw} {@hit 4} to hit, reach 5 ft., one target. {@h}5 ({@damage 1d6 + 2}) slashing damage."),
+    ("Ranged attack", "{@atk rw} {@hit 4} to hit, range 80/320 ft., one target. {@h}5 ({@damage 1d6 + 2}) piercing damage."),
+    (None, None),
+    ("Link: condition", "{@condition poisoned}"),
+    ("Link: spell", "{@spell fireball}"),
+    ("Link: item", "{@item longsword}"),
+    ("Link: creature", "{@creature goblin}"),
+    ("Link: from this book", "{@spell Name|SOURCE}"),
+    (None, None),
+    ("Bold", "{@b text}"),
+    ("Italic", "{@i text}"),
+    ("Bullet list", "\n- First item\n- Second item\n"),
+    ("Heading", "\n## Heading\n"),
+]
+
+# endregion
+
+
+# region Entries <-> text
+
+def _is_plain_str(s):
+    return isinstance(s, str) and s and s == s.strip() and "\n" not in s and not s.startswith(("- ", "## "))
+
+
+def _is_simple_list(e):
+    return (isinstance(e, dict) and set(e) == {"type", "items"} and e["type"] == "list"
+            and isinstance(e["items"], list) and e["items"] and all(_is_plain_str(i) for i in e["items"]))
+
+
+def entries_to_text(entries):
+    """
+    Show "entries" as plain text. Returns None if they use anything beyond the simple text format:
+      paragraphs separated by a blank line;  "- item" lines for a bullet list;  "## Name" for a named section.
+    """
+    if entries is None:
+        return ""
+    if not isinstance(entries, list):
+        return None
+    blocks = []
+    in_section = False
+    for e in entries:
+        if _is_plain_str(e) and not in_section:
+            blocks.append(e)
+        elif _is_simple_list(e) and not in_section:
+            blocks.append("\n".join(f"- {i}" for i in e["items"]))
+        elif (isinstance(e, dict) and set(e) == {"type", "name", "entries"} and e["type"] == "entries"
+              and _is_plain_str(e["name"]) and isinstance(e["entries"], list)):
+            blocks.append(f"## {e['name']}")
+            for sub in e["entries"]:
+                if _is_plain_str(sub):
+                    blocks.append(sub)
+                elif _is_simple_list(sub):
+                    blocks.append("\n".join(f"- {i}" for i in sub["items"]))
+                else:
+                    return None
+            in_section = True
+        else:
+            return None
+    return "\n\n".join(blocks)
+
+
+def text_to_entries(text):
+    out = []
+    section = None
+    for block in re.split(r"\n[ \t]*\n", text.strip()):
+        lines = [ln.strip() for ln in block.splitlines() if ln.strip()]
+        if not lines:
+            continue
+        if lines[0].startswith("## "):
+            section = {"type": "entries", "name": lines[0][3:].strip(), "entries": []}
+            out.append(section)
+            lines = lines[1:]
+            if not lines:
+                continue
+        target = section["entries"] if section else out
+        if lines[0].startswith("- "):
+            items = []
+            for ln in lines:
+                if ln.startswith("- "):
+                    items.append(ln[2:].strip())
+                else:
+                    items[-1] += " " + ln
+            target.append({"type": "list", "items": items})
+        else:
+            target.append(" ".join(lines))
+    return out
+
+# endregion
+
+
+# region Small helpers
+
+class FormError(Exception):
+    """A user-facing validation message."""
+
+
+def fmt_num(n):
+    if isinstance(n, bool) or n is None:
+        return ""
+    if isinstance(n, float) and n.is_integer():
+        return str(int(n))
+    return str(n)
+
+
+def parse_num(text, label, required=False, integer=False):
+    text = (text or "").strip()
+    if not text:
+        if required:
+            raise FormError(f"\"{label}\" is required.")
+        return None
+    try:
+        return int(text)
+    except ValueError:
+        pass
+    if not integer:
+        try:
+            return float(text)
+        except ValueError:
+            pass
+    raise FormError(f"\"{label}\" must be a {'whole ' if integer else ''}number (got \"{text}\").")
+
+
+def set_or_pop(d, key, val):
+    if val is None or val == "" or val == [] or val == {}:
+        d.pop(key, None)
+    else:
+        d[key] = val
+
+
+def comma_list_to_text(lst):
+    """Show a list of plain strings as "a, b, c". None if it can't be shown that way."""
+    if lst is None:
+        return ""
+    if not isinstance(lst, list) or not all(isinstance(x, str) and x and "," not in x and x == x.strip() for x in lst):
+        return None
+    return ", ".join(lst)
+
+
+def text_to_comma_list(text):
+    return [x.strip() for x in text.split(",") if x.strip()]
+
+
+def merge_checked(orig, options, checked):
+    """New list for a set of checkboxes. Keeps the original list (and order) if the checked set didn't change."""
+    orig = orig if isinstance(orig, list) else []
+    if {x for x in orig if x in options} == set(checked):
+        return orig
+    return [x for x in orig if x not in options] + [o for o in options if o in checked]
+
+# endregion
+
+
+# region Widgets
+
+class Field(ttk.Entry):
+    """Single-line text field that can be put in a read-only "custom" state."""
+
+    def __init__(self, master, width=10, **kw):
+        self.var = tk.StringVar()
+        super().__init__(master, textvariable=self.var, width=width, **kw)
+        self.custom = False
+
+    def set_text(self, text):
+        self.custom = False
+        self.state(["!disabled"])
+        self.var.set("" if text is None else str(text))
+
+    def set_custom(self):
+        self.custom = True
+        self.var.set(CUSTOM_LABEL)
+        self.state(["disabled"])
+
+    def get_text(self):
+        return CUSTOM if self.custom else self.var.get().strip()
+
+    def set_enabled(self, enabled):
+        if not self.custom:
+            self.state(["!disabled"] if enabled else ["disabled"])
+
+
+class Choice(ttk.Combobox):
+    """Read-only dropdown over (value, label) pairs. Unknown values show as "(custom, see JSON)" and are kept."""
+
+    def __init__(self, master, options, width=None, on_change=None):
+        self.options = list(options)
+        self.labels = [label for _, label in self.options]
+        width = width or max(len(label) for label in self.labels) + 2
+        super().__init__(master, values=self.labels, state="readonly", width=width)
+        self._on_change = on_change
+        self.bind("<<ComboboxSelected>>", self._changed)
+
+    def _changed(self, _=None):
+        if self.get() != CUSTOM_LABEL:
+            self.configure(values=self.labels)
+        if self._on_change:
+            self._on_change()
+
+    def set_value(self, value):
+        for v, label in self.options:
+            if v == value and type(v) is type(value):
+                self.configure(values=self.labels)
+                self.set(label)
+                return True
+        self.set_custom()
+        return False
+
+    def set_custom(self):
+        self.configure(values=[CUSTOM_LABEL] + self.labels)
+        self.set(CUSTOM_LABEL)
+
+    def set_options(self, options, keep=True):
+        """Replace the options; keeps the selected value if it is still there, else selects the first option."""
+        current = self.get_value() if keep else CUSTOM
+        self.options = list(options)
+        self.labels = [label for _, label in self.options]
+        self.configure(values=self.labels)
+        if current is CUSTOM or not any(v == current and type(v) is type(current) for v, _ in self.options):
+            current = self.options[0][0] if self.options else None
+        if self.options:
+            self.set_value(current)
+        else:
+            self.set("")
+
+    def get_value(self):
+        label = self.get()
+        for v, lab in self.options:
+            if lab == label:
+                return v
+        return CUSTOM
+
+
+class EntriesField(ttk.Frame):
+    """Multi-line text for an "entries" array, with an "Insert" menu of 5etools tags."""
+
+    HINT = "Blank line = new paragraph   ·   \"- \" = bullet   ·   \"## \" = heading"
+
+    def __init__(self, master, height=8, hint=True):
+        super().__init__(master)
+        self.custom = False
+        bar = ttk.Frame(self)
+        bar.pack(fill="x")
+        if hint:
+            ttk.Label(bar, text=self.HINT, style="Hint.TLabel").pack(side="left")
+        btn = ttk.Menubutton(bar, text="Insert tag")
+        menu = tk.Menu(btn, tearoff=False)
+        for label, snippet in SNIPPETS:
+            if label is None:
+                menu.add_separator()
+            else:
+                menu.add_command(label=label, command=lambda s=snippet: self.insert(s))
+        btn["menu"] = menu
+        btn.pack(side="right")
+        self.btn_insert = btn
+
+        box = ttk.Frame(self)
+        box.pack(fill="both", expand=True, pady=(2, 0))
+        self.text = tk.Text(box, height=height, wrap="word", undo=True, relief="solid", borderwidth=1,
+                            padx=6, pady=4, font="TkTextFont", highlightthickness=0)
+        scroll = ttk.Scrollbar(box, orient="vertical", command=self.text.yview)
+        self.text.configure(yscrollcommand=scroll.set)
+        self.text.pack(side="left", fill="both", expand=True)
+        scroll.pack(side="right", fill="y")
+
+    def insert(self, snippet):
+        if not self.custom:
+            self.text.insert("insert", snippet)
+            self.text.focus_set()
+
+    def set_entries(self, entries):
+        text = entries_to_text(entries)
+        self.text.configure(state="normal", foreground="black")
+        self.text.delete("1.0", "end")
+        if text is None:
+            self.custom = True
+            self.text.insert("1.0", "This uses advanced formatting (tables, nested blocks, ...). Edit it in the JSON tab.")
+            self.text.configure(state="disabled", foreground="#888888")
+            self.btn_insert.state(["disabled"])
+        else:
+            self.custom = False
+            self.text.insert("1.0", text)
+            self.text.edit_reset()
+            self.btn_insert.state(["!disabled"])
+
+    def set_custom(self):
+        self.set_entries(CUSTOM)
+
+    def get_entries(self):
+        if self.custom:
+            return CUSTOM
+        return text_to_entries(self.text.get("1.0", "end"))
+
+
+class ScrollFrame(ttk.Frame):
+    """A vertically scrolling frame; put widgets in `.inner`. Mouse wheel is routed here by the App."""
+
+    def __init__(self, master, padding=(16, 12)):
+        super().__init__(master)
+        bg = ttk.Style().lookup("TFrame", "background") or "#f0f0f0"
+        self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0, background=bg)
+        self.vsb = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
+        self.inner = ttk.Frame(self.canvas, padding=padding)
+        self._win = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
+        self.canvas.configure(yscrollcommand=self.vsb.set)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        self.vsb.pack(side="right", fill="y")
+        self.inner.bind("<Configure>", lambda _: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(self._win, width=e.width))
+
+    def scroll(self, delta):
+        if self.inner.winfo_reqheight() > self.canvas.winfo_height():
+            self.canvas.yview_scroll(int(-delta / 120) or (-1 if delta > 0 else 1), "units")
+
+
+class Grid:
+    """Label / widget rows on a two-column grid."""
+
+    def __init__(self, parent):
+        self.p = parent
+        self.r = 0
+        parent.columnconfigure(1, weight=1)
+
+    def row(self, label, widget, sticky="w"):
+        ttk.Label(self.p, text=label).grid(row=self.r, column=0, sticky="w", padx=(0, 14), pady=4)
+        widget.grid(row=self.r, column=1, sticky=sticky, pady=4)
+        self.r += 1
+        return widget
+
+    def section(self, title, hint=None):
+        ttk.Label(self.p, text=title, style="Section.TLabel").grid(row=self.r, column=0, columnspan=2, sticky="w", pady=(16, 2))
+        self.r += 1
+        if hint:
+            ttk.Label(self.p, text=hint, style="Hint.TLabel").grid(row=self.r, column=0, columnspan=2, sticky="w", pady=(0, 4))
+            self.r += 1
+
+    def full(self, widget):
+        widget.grid(row=self.r, column=0, columnspan=2, sticky="nsew", pady=4)
+        self.r += 1
+        return widget
+
+    def line(self):
+        return ttk.Frame(self.p)
+
+
+def pack_label(parent, text, padx=(14, 6)):
+    ttk.Label(parent, text=text).pack(side="left", padx=padx)
+
+
+def check_grid(parent, options, columns):
+    """Checkbuttons on a grid; returns {value: BooleanVar}."""
+    frame = ttk.Frame(parent)
+    out = {}
+    for i, (value, label) in enumerate(options):
+        var = tk.BooleanVar()
+        ttk.Checkbutton(frame, text=label, variable=var).grid(row=i // columns, column=i % columns, sticky="w", padx=(0, 14), pady=1)
+        out[value] = var
+    return frame, out
+
+# endregion
+
+
+# region Forms
+
+class FormBase:
+    """A form edits a copy of the original entity: keys it doesn't know (or can't show) are kept as they are."""
+
+    TAB_TITLES = ("Details",)
+
+    def __init__(self, notebook):
+        self.frames = [ScrollFrame(notebook) for _ in self.TAB_TITLES]
+        self.tabs = list(zip(self.TAB_TITLES, self.frames))
+        self.orig = {}
+        self._build()
+
+    def load(self, ent):
+        self.orig = copy.deepcopy(ent)
+        self._load(ent)
+
+    def dump(self):
+        out = copy.deepcopy(self.orig)
+        name = self.f_name.get_text()
+        if name is not CUSTOM:
+            if not name:
+                raise FormError("The name can't be empty.")
+            out["name"] = name
+        self._dump(out)
+        for key, val in self.orig.items():  # explicit nulls in the original stay as they are
+            if val is None and key not in out:
+                out[key] = None
+        return out
+
+    def _entries(self, out, key, field):
+        val = field.get_entries()
+        if val is not CUSTOM:
+            set_or_pop(out, key, val)
+
+    def _build(self):
+        raise NotImplementedError
+
+    def _load(self, ent):
+        raise NotImplementedError
+
+    def _dump(self, out):
+        raise NotImplementedError
+
+
+class GenericForm(FormBase):
+    def _build(self):
+        g = Grid(self.frames[0].inner)
+        self.f_name = g.row("Name", Field(g.p, width=50), sticky="we")
+        g.section("Description")
+        self.e_desc = g.full(EntriesField(g.p, height=16))
+        ttk.Label(g.p, text="Other fields of this type (prerequisites, proficiencies, ...) are edited in the JSON tab.",
+                  style="Hint.TLabel").grid(row=g.r, column=0, columnspan=2, sticky="w", pady=(8, 0))
+
+    def _load(self, ent):
+        self.f_name.set_text(ent.get("name", ""))
+        self.e_desc.set_entries(ent.get("entries"))
+
+    def _dump(self, out):
+        self._entries(out, "entries", self.e_desc)
+
+
+class SpellForm(FormBase):
+    TAB_TITLES = ("Spell",)
+
+    def _build(self):
+        g = Grid(self.frames[0].inner)
+        self.f_name = g.row("Name", Field(g.p, width=50), sticky="we")
+
+        line = g.line()
+        self.c_level = Choice(line, SPELL_LEVELS)
+        self.c_level.pack(side="left")
+        pack_label(line, "School")
+        self.c_school = Choice(line, SPELL_SCHOOLS)
+        self.c_school.pack(side="left")
+        self.v_ritual = tk.BooleanVar()
+        ttk.Checkbutton(line, text="Ritual", variable=self.v_ritual).pack(side="left", padx=14)
+        g.row("Level", line)
+
+        line = g.line()
+        self.f_time_n = Field(line, width=5)
+        self.f_time_n.pack(side="left")
+        self.c_time = Choice(line, SPELL_TIME_UNITS, on_change=self._sync)
+        self.c_time.pack(side="left", padx=(6, 0))
+        self.l_trigger = ttk.Label(line, text="Trigger")
+        self.l_trigger.pack(side="left", padx=(14, 6))
+        self.f_trigger = Field(line, width=40)
+        self.f_trigger.pack(side="left", fill="x", expand=True)
+        g.row("Casting time", line, sticky="we")
+
+        line = g.line()
+        self.c_range = Choice(line, SPELL_RANGES, on_change=self._sync)
+        self.c_range.pack(side="left")
+        self.f_range_n = Field(line, width=6)
+        self.f_range_n.pack(side="left", padx=(6, 4))
+        self.l_range_unit = ttk.Label(line, text="feet")
+        self.l_range_unit.pack(side="left")
+        g.row("Range", line)
+
+        line = g.line()
+        self.v_v, self.v_s, self.v_m = tk.BooleanVar(), tk.BooleanVar(), tk.BooleanVar()
+        self.chk_comps = []
+        for text, var in (("V", self.v_v), ("S", self.v_s), ("M", self.v_m)):
+            chk = ttk.Checkbutton(line, text=text, variable=var, command=self._sync)
+            chk.pack(side="left", padx=(0, 8))
+            self.chk_comps.append(chk)
+        pack_label(line, "Material", padx=(8, 6))
+        self.f_material = Field(line, width=40)
+        self.f_material.pack(side="left", fill="x", expand=True)
+        g.row("Components", line, sticky="we")
+
+        line = g.line()
+        self.c_dur = Choice(line, SPELL_DURATIONS, on_change=self._sync)
+        self.c_dur.pack(side="left")
+        self.f_dur_n = Field(line, width=5)
+        self.f_dur_n.pack(side="left", padx=6)
+        self.v_conc = tk.BooleanVar()
+        self.chk_conc = ttk.Checkbutton(line, text="Concentration", variable=self.v_conc)
+        self.chk_conc.pack(side="left", padx=8)
+        g.row("Duration", line)
+
+        frame, self.v_classes = check_grid(g.p, [(c, c[0]) for c in SPELL_CLASSES], 5)
+        g.row("Classes", frame)
+
+        g.section("Description")
+        self.e_desc = g.full(EntriesField(g.p, height=9))
+        g.section("At higher levels", "Optional. Leave empty if the spell doesn't scale.")
+        self.e_higher = g.full(EntriesField(g.p, height=3, hint=False))
+
+        g.section("Search filters", "Used by the filters on the Spells page.")
+        frame, self.v_damage = check_grid(g.p, [(d, d.title()) for d in DAMAGE_TYPES], 7)
+        g.row("Damage types", frame)
+        frame, self.v_saves = check_grid(g.p, [(a, a.title()) for a in ABILITY_FULL], 6)
+        g.row("Saving throws", frame)
+
+    def _sync(self):
+        unit = self.c_time.get_value()
+        for field in (self.f_time_n, self.f_trigger):
+            if field.custom and unit is not CUSTOM:
+                field.set_text("1" if field is self.f_time_n else "")
+        self.f_trigger.set_enabled(unit == "reaction")
+
+        kind = self.c_range.get_value()
+        if self.f_range_n.custom and kind is not CUSTOM:
+            self.f_range_n.set_text("")
+        has_amount = kind in ("feet", "miles") or kind in SPELL_RANGE_AREA
+        self.f_range_n.set_enabled(has_amount)
+        self.l_range_unit.configure(text="miles" if kind == "miles" else "feet" if has_amount else "")
+
+        dur = self.c_dur.get_value()
+        if self.f_dur_n.custom and dur is not CUSTOM:
+            self.f_dur_n.set_text("1")
+        self.f_dur_n.set_enabled(dur in SPELL_DURATION_TIMED)
+        self.chk_conc.state(["!disabled"] if dur in SPELL_DURATION_TIMED else ["disabled"])
+
+        if not self._comp_custom:
+            self.f_material.set_enabled(self.v_m.get())
+
+    def _load(self, e):
+        self.f_name.set_text(e.get("name", ""))
+        self.c_level.set_value(e.get("level"))
+        self.c_school.set_value(e.get("school"))
+        self.v_ritual.set(bool((e.get("meta") or {}).get("ritual")))
+
+        # Casting time
+        t = e.get("time")
+        t0 = t[0] if isinstance(t, list) and len(t) == 1 and isinstance(t[0], dict) else None
+        if (t0 and set(t0) <= {"number", "unit", "condition"} and isinstance(t0.get("number"), int)
+                and isinstance(t0.get("condition", ""), str) and self.c_time.set_value(t0.get("unit"))):
+            self.f_time_n.set_text(t0["number"])
+            self.f_trigger.set_text(t0.get("condition", ""))
+        else:
+            self.c_time.set_custom()
+            self.f_time_n.set_custom()
+            self.f_trigger.set_custom()
+
+        # Range
+        r = e.get("range")
+        kind, amount = None, None
+        if isinstance(r, dict) and set(r) <= {"type", "distance"}:
+            d = r.get("distance")
+            if r.get("type") == "special" and d is None:
+                kind = "special"
+            elif isinstance(d, dict) and set(d) <= {"type", "amount"}:
+                if r["type"] == "point" and d.get("type") in SPELL_RANGE_POINT and "amount" not in d:
+                    kind = d["type"]
+                elif r["type"] == "point" and d.get("type") in ("feet", "miles") and isinstance(d.get("amount"), int):
+                    kind, amount = d["type"], d["amount"]
+                elif r["type"] in SPELL_RANGE_AREA and d.get("type") == "feet" and isinstance(d.get("amount"), int):
+                    kind, amount = r["type"], d["amount"]
+        if kind:
+            self.c_range.set_value(kind)
+            self.f_range_n.set_text(fmt_num(amount))
+        else:
+            self.c_range.set_custom()
+            self.f_range_n.set_custom()
+
+        # Components
+        c = e.get("components")
+        self._comp_custom = c is not None and not isinstance(c, dict)
+        c = c if isinstance(c, dict) else {}
+        m = c.get("m")
+        self.v_v.set(bool(c.get("v")))
+        self.v_s.set(bool(c.get("s")))
+        self.v_m.set(m is not None and m is not False)
+        mtext = m if isinstance(m, str) else m.get("text", "") if isinstance(m, dict) else ""
+        if self._comp_custom or not isinstance(mtext, str):
+            self._comp_custom = True
+            self.f_material.set_custom()
+        else:
+            self.f_material.set_text(mtext)
+        for chk in self.chk_comps:
+            chk.state(["disabled"] if self._comp_custom else ["!disabled"])
+
+        # Duration
+        d = e.get("duration")
+        d0 = d[0] if isinstance(d, list) and len(d) == 1 and isinstance(d[0], dict) else None
+        kind, amount, conc = None, None, False
+        if d0 == {"type": "instant"}:
+            kind = "instant"
+        elif d0 == {"type": "permanent", "ends": ["dispel"]}:
+            kind = "permanent"
+        elif d0 == {"type": "special"}:
+            kind = "special"
+        elif (d0 and d0.get("type") == "timed" and set(d0) <= {"type", "duration", "concentration"} and d0.get("concentration", True) is True
+              and isinstance(d0.get("duration"), dict) and set(d0["duration"]) <= {"type", "amount"}
+              and d0["duration"].get("type") in SPELL_DURATION_TIMED and isinstance(d0["duration"].get("amount"), int)):
+            kind, amount, conc = d0["duration"]["type"], d0["duration"]["amount"], bool(d0.get("concentration"))
+        if kind:
+            self.c_dur.set_value(kind)
+            self.f_dur_n.set_text(fmt_num(amount))
+            self.v_conc.set(conc)
+        else:
+            self.c_dur.set_custom()
+            self.f_dur_n.set_custom()
+            self.v_conc.set(False)
+
+        # Classes
+        fcl = (e.get("classes") or {}).get("fromClassList") or [] if isinstance(e.get("classes"), dict) else []
+        have = {(x.get("name"), x.get("source")) for x in fcl if isinstance(x, dict)}
+        for key, var in self.v_classes.items():
+            var.set(key in have)
+
+        self.e_desc.set_entries(e.get("entries"))
+        ehl = e.get("entriesHigherLevel")
+        if not ehl:
+            self.e_higher.set_entries([] if ehl is None else CUSTOM)
+        elif (isinstance(ehl, list) and len(ehl) == 1 and isinstance(ehl[0], dict) and set(ehl[0]) == {"type", "name", "entries"}
+              and ehl[0]["type"] == "entries" and ehl[0]["name"] == "At Higher Levels"):
+            self.e_higher.set_entries(ehl[0]["entries"])
+        else:
+            self.e_higher.set_custom()
+
+        dmg = e.get("damageInflict") if isinstance(e.get("damageInflict"), list) else []
+        for key, var in self.v_damage.items():
+            var.set(key in dmg)
+        saves = e.get("savingThrow") if isinstance(e.get("savingThrow"), list) else []
+        for key, var in self.v_saves.items():
+            var.set(key in saves)
+        self._sync()
+
+    def _dump(self, out):
+        for key, choice in (("level", self.c_level), ("school", self.c_school)):
+            val = choice.get_value()
+            if val is not CUSTOM:
+                out[key] = val
+
+        meta = out.get("meta") if isinstance(out.get("meta"), dict) else {}
+        if self.v_ritual.get():
+            meta["ritual"] = True
+        else:
+            meta.pop("ritual", None)
+        set_or_pop(out, "meta", meta)
+
+        unit = self.c_time.get_value()
+        if unit is not CUSTOM:
+            t = {"number": parse_num(self.f_time_n.get_text(), "Casting time", required=True, integer=True), "unit": unit}
+            trigger = self.f_trigger.get_text()
+            if unit == "reaction" and trigger:
+                t["condition"] = trigger
+            out["time"] = [t]
+
+        kind = self.c_range.get_value()
+        if kind is not CUSTOM:
+            if kind == "special":
+                out["range"] = {"type": "special"}
+            elif kind in SPELL_RANGE_POINT:
+                out["range"] = {"type": "point", "distance": {"type": kind}}
+            else:
+                n = parse_num(self.f_range_n.get_text(), "Range", required=True, integer=True)
+                out["range"] = ({"type": "point", "distance": {"type": kind, "amount": n}} if kind in ("feet", "miles")
+                                else {"type": kind, "distance": {"type": "feet", "amount": n}})
+
+        if not self._comp_custom:
+            comp = copy.deepcopy(self.orig.get("components")) if isinstance(self.orig.get("components"), dict) else {}
+            for key, var in (("v", self.v_v), ("s", self.v_s)):
+                if var.get():
+                    comp[key] = True
+                else:
+                    comp.pop(key, None)
+            if self.v_m.get():
+                text = self.f_material.get_text()
+                orig_m = comp.get("m")
+                if isinstance(orig_m, dict):
+                    comp["m"] = {**orig_m, "text": text}
+                else:
+                    comp["m"] = text or True
+            else:
+                comp.pop("m", None)
+            set_or_pop(out, "components", comp)
+
+        dur = self.c_dur.get_value()
+        if dur is not CUSTOM:
+            if dur in SPELL_DURATION_TIMED:
+                d = {"type": "timed", "duration": {"type": dur, "amount": parse_num(self.f_dur_n.get_text(), "Duration", required=True, integer=True)}}
+                if self.v_conc.get():
+                    d["concentration"] = True
+            elif dur == "permanent":
+                d = {"type": "permanent", "ends": ["dispel"]}
+            else:
+                d = {"type": dur}
+            out["duration"] = [d]
+
+        classes = copy.deepcopy(self.orig.get("classes")) if isinstance(self.orig.get("classes"), dict) else {}
+        fcl = classes.get("fromClassList") if isinstance(classes.get("fromClassList"), list) else []
+        ours = {(x.get("name"), x.get("source")) for x in fcl if isinstance(x, dict) and (x.get("name"), x.get("source")) in self.v_classes}
+        chosen = [key for key, var in self.v_classes.items() if var.get()]
+        if ours != set(chosen):
+            fcl = [x for x in fcl if not (isinstance(x, dict) and (x.get("name"), x.get("source")) in self.v_classes)]
+            fcl += [{"name": n, "source": s} for n, s in chosen]
+        set_or_pop(classes, "fromClassList", fcl)
+        set_or_pop(out, "classes", classes)
+
+        self._entries(out, "entries", self.e_desc)
+        higher = self.e_higher.get_entries()
+        if higher is not CUSTOM:
+            set_or_pop(out, "entriesHigherLevel", [{"type": "entries", "name": "At Higher Levels", "entries": higher}] if higher else None)
+
+        set_or_pop(out, "damageInflict", merge_checked(self.orig.get("damageInflict"), DAMAGE_TYPES, [k for k, v in self.v_damage.items() if v.get()]))
+        set_or_pop(out, "savingThrow", merge_checked(self.orig.get("savingThrow"), ABILITY_FULL, [k for k, v in self.v_saves.items() if v.get()]))
+
+
+class ItemForm(FormBase):
+    TAB_TITLES = ("Item",)
+
+    def _build(self):
+        g = Grid(self.frames[0].inner)
+        self.f_name = g.row("Name", Field(g.p, width=50), sticky="we")
+
+        line = g.line()
+        self.c_cat = Choice(line, ITEM_CATEGORIES, on_change=self._sync)
+        self.c_cat.pack(side="left")
+        pack_label(line, "Rarity")
+        self.c_rarity = Choice(line, ITEM_RARITIES)
+        self.c_rarity.pack(side="left")
+        g.row("Type", line)
+
+        line = g.line()
+        self.c_attune = Choice(line, ITEM_ATTUNE, on_change=self._sync)
+        self.c_attune.pack(side="left")
+        self.f_attune = Field(line, width=34)
+        self.f_attune.pack(side="left", padx=6)
+        ttk.Label(line, text="e.g. \"by a wizard\"", style="Hint.TLabel").pack(side="left")
+        g.row("Attunement", line)
+
+        line = g.line()
+        self.f_value = Field(line, width=8)
+        self.f_value.pack(side="left")
+        ttk.Label(line, text="gp").pack(side="left", padx=(4, 0))
+        pack_label(line, "Weight", padx=(20, 6))
+        self.f_weight = Field(line, width=6)
+        self.f_weight.pack(side="left")
+        ttk.Label(line, text="lb.").pack(side="left", padx=(4, 0))
+        pack_label(line, "Charges", padx=(20, 6))
+        self.f_charges = Field(line, width=5)
+        self.f_charges.pack(side="left")
+        g.row("Value", line)
+
+        # Weapon
+        self.box_weapon = ttk.LabelFrame(g.p, text="Weapon", padding=(10, 6))
+        gw = Grid(self.box_weapon)
+        line = gw.line()
+        self.c_wcat = Choice(line, ITEM_WEAPON_CATEGORIES)
+        self.c_wcat.pack(side="left")
+        pack_label(line, "Magic bonus")
+        self.f_bonus_weapon = Field(line, width=5)
+        self.f_bonus_weapon.pack(side="left")
+        ttk.Label(line, text="e.g. +1", style="Hint.TLabel").pack(side="left", padx=6)
+        gw.row("Category", line)
+        line = gw.line()
+        self.f_dmg1 = Field(line, width=8)
+        self.f_dmg1.pack(side="left")
+        self.c_dmgtype = Choice(line, [("", "-")] + DAMAGE_CODES)
+        self.c_dmgtype.pack(side="left", padx=6)
+        pack_label(line, "Versatile")
+        self.f_dmg2 = Field(line, width=8)
+        self.f_dmg2.pack(side="left")
+        gw.row("Damage", line)
+        line = gw.line()
+        self.f_range = Field(line, width=10)
+        self.f_range.pack(side="left")
+        ttk.Label(line, text="e.g. 80/320 (ranged and thrown weapons)", style="Hint.TLabel").pack(side="left", padx=6)
+        gw.row("Range", line)
+        frame, self.v_props = check_grid(self.box_weapon, ITEM_PROPERTIES, 5)
+        gw.row("Properties", frame)
+        self.row_weapon = g.full(self.box_weapon)
+
+        # Armor
+        self.box_armor = ttk.LabelFrame(g.p, text="Armor", padding=(10, 6))
+        ga = Grid(self.box_armor)
+        line = ga.line()
+        self.f_ac = Field(line, width=5)
+        self.f_ac.pack(side="left")
+        pack_label(line, "Magic bonus")
+        self.f_bonus_ac = Field(line, width=5)
+        self.f_bonus_ac.pack(side="left")
+        pack_label(line, "Strength needed")
+        self.f_strength = Field(line, width=5)
+        self.f_strength.pack(side="left")
+        self.v_stealth = tk.BooleanVar()
+        ttk.Checkbutton(line, text="Stealth disadvantage", variable=self.v_stealth).pack(side="left", padx=14)
+        ga.row("Armor Class", line)
+        self.row_armor = g.full(self.box_armor)
+
+        g.section("Description")
+        self.e_desc = g.full(EntriesField(g.p, height=10))
+
+    def _sync(self):
+        cat = self.c_cat.get_value()
+        if cat in ITEM_WEAPONS or self._has_weapon_data:
+            self.box_weapon.grid()
+        else:
+            self.box_weapon.grid_remove()
+        if cat in ITEM_ARMORS or self._has_armor_data:
+            self.box_armor.grid()
+        else:
+            self.box_armor.grid_remove()
+        att = self.c_attune.get_value()
+        if self.f_attune.custom and att is not CUSTOM:
+            self.f_attune.set_text("")
+        self.f_attune.set_enabled(att == "by")
+
+    def _load(self, e):
+        self.f_name.set_text(e.get("name", ""))
+        typ = e.get("type")
+        if typ is None:
+            self._cat = "wondrous" if e.get("wondrous") else ""
+        else:
+            self._cat = typ
+        self.c_cat.set_value(self._cat)
+        self.c_rarity.set_value(e.get("rarity", "none") if "rarity" in e else "none")
+        if "rarity" not in e:
+            self.c_rarity.set_custom()  # keep "no rarity" as it is
+
+        att = e.get("reqAttune")
+        if att is None or att is False:
+            self.c_attune.set_value("no")
+            self.f_attune.set_text("")
+        elif att is True:
+            self.c_attune.set_value("yes")
+            self.f_attune.set_text("")
+        elif isinstance(att, str) and att:
+            self.c_attune.set_value("by")
+            self.f_attune.set_text(att)
+        else:
+            self.c_attune.set_custom()
+            self.f_attune.set_custom()
+
+        value = e.get("value")
+        if value is None:
+            self.f_value.set_text("")
+        elif isinstance(value, int) and not isinstance(value, bool):
+            self.f_value.set_text(str(value // 100) if value % 100 == 0 else f"{value / 100:g}")
+        else:
+            self.f_value.set_custom()
+        for field, key in ((self.f_weight, "weight"), (self.f_ac, "ac"), (self.f_charges, "charges")):
+            val = e.get(key)
+            if val is None:
+                field.set_text("")
+            elif isinstance(val, (int, float)) and not isinstance(val, bool) and (key == "weight" or isinstance(val, int)):
+                field.set_text(fmt_num(val))
+            else:
+                field.set_custom()
+        for field, key in ((self.f_bonus_weapon, "bonusWeapon"), (self.f_bonus_ac, "bonusAc"), (self.f_dmg1, "dmg1"),
+                           (self.f_dmg2, "dmg2"), (self.f_range, "range"), (self.f_strength, "strength")):
+            val = e.get(key)
+            if val is None:
+                field.set_text("")
+            elif isinstance(val, str) and val == val.strip():
+                field.set_text(val)
+            else:
+                field.set_custom()
+        self.c_wcat.set_value(e.get("weaponCategory", ""))
+        self.c_dmgtype.set_value(e.get("dmgType", ""))
+        props = e.get("property") if isinstance(e.get("property"), list) else []
+        for key, var in self.v_props.items():
+            var.set(key in props)
+        self.v_stealth.set(bool(e.get("stealth")))
+
+        self._has_weapon_data = any(k in e for k in ("weaponCategory", "dmg1", "dmgType", "property", "bonusWeapon"))
+        self._has_armor_data = any(k in e for k in ("ac", "bonusAc", "strength", "stealth"))
+        self.e_desc.set_entries(e.get("entries"))
+        self._sync()
+
+    def _dump(self, out):
+        cat = self.c_cat.get_value()
+        if cat is not CUSTOM and cat != self._cat:
+            if cat == "wondrous":
+                out.pop("type", None)
+                out["wondrous"] = True
+            else:
+                set_or_pop(out, "type", cat)
+                out.pop("wondrous", None)
+        weapon_shown = cat in ITEM_WEAPONS or self._has_weapon_data
+        armor_shown = cat in ITEM_ARMORS or self._has_armor_data
+
+        rarity = self.c_rarity.get_value()
+        if rarity is not CUSTOM:
+            out["rarity"] = rarity
+
+        att = self.c_attune.get_value()
+        if att == "no":
+            out.pop("reqAttune", None)
+        elif att == "yes":
+            out["reqAttune"] = True
+        elif att == "by":
+            text = self.f_attune.get_text()
+            if not text:
+                raise FormError("Attunement: describe who can attune (e.g. \"by a wizard\"), or pick \"Yes\".")
+            out["reqAttune"] = text
+
+        val = self.f_value.get_text()
+        if val is not CUSTOM:
+            gp = parse_num(val, "Value")
+            set_or_pop(out, "value", None if gp is None else int(round(gp * 100)))
+        for field, key, label, integer, shown in ((self.f_weight, "weight", "Weight", False, True), (self.f_charges, "charges", "Charges", True, True),
+                                                  (self.f_ac, "ac", "Armor Class", True, armor_shown)):
+            val = field.get_text()
+            if val is not CUSTOM and shown:
+                set_or_pop(out, key, parse_num(val, label, integer=integer))
+
+        if weapon_shown:
+            for field, key in ((self.f_bonus_weapon, "bonusWeapon"), (self.f_dmg1, "dmg1"), (self.f_dmg2, "dmg2"), (self.f_range, "range")):
+                val = field.get_text()
+                if val is not CUSTOM:
+                    set_or_pop(out, key, val)
+            for choice, key in ((self.c_wcat, "weaponCategory"), (self.c_dmgtype, "dmgType")):
+                val = choice.get_value()
+                if val is not CUSTOM:
+                    set_or_pop(out, key, val)
+            set_or_pop(out, "property", merge_checked(self.orig.get("property"), [k for k, _ in ITEM_PROPERTIES],
+                                                      [k for k, v in self.v_props.items() if v.get()]))
+        if armor_shown:
+            for field, key in ((self.f_bonus_ac, "bonusAc"), (self.f_strength, "strength")):
+                val = field.get_text()
+                if val is not CUSTOM:
+                    set_or_pop(out, key, val)
+            if self.v_stealth.get():
+                out["stealth"] = True
+            elif self.orig.get("stealth") is not False:
+                out.pop("stealth", None)
+
+        self._entries(out, "entries", self.e_desc)
+
+
+class FeaturesEditor(ttk.Frame):
+    """Edit a creature's traits / actions / bonus actions / reactions / legendary actions."""
+
+    def __init__(self, master):
+        super().__init__(master)
+        self.data = {}
+        self.section = "action"
+        self.index = None
+
+        tabs = ttk.Frame(self)
+        tabs.pack(fill="x", pady=(0, 8))
+        self.v_section = tk.StringVar(value=self.section)
+        self.section_buttons = {}
+        for prop, label in MONSTER_SECTIONS:
+            btn = ttk.Radiobutton(tabs, text=label, value=prop, variable=self.v_section, style="Toolbutton", command=self._on_section)
+            btn.pack(side="left", padx=(0, 2))
+            self.section_buttons[prop] = (btn, label)
+
+        body = ttk.Frame(self)
+        body.pack(fill="both", expand=True)
+        left = ttk.Frame(body)
+        left.pack(side="left", fill="y")
+        self.listbox = tk.Listbox(left, width=26, height=14, exportselection=False, activestyle="none", relief="solid", borderwidth=1,
+                                  highlightthickness=0, selectbackground="#2f6fd0", font="TkDefaultFont")
+        self.listbox.pack(fill="y", expand=True)
+        self.listbox.bind("<<ListboxSelect>>", lambda _: self._on_select())
+        buttons = ttk.Frame(left)
+        buttons.pack(fill="x", pady=(6, 0))
+        for text, cmd in (("+ Add", self.add), ("Remove", self.remove), ("↑", lambda: self.move(-1)), ("↓", lambda: self.move(1))):
+            ttk.Button(buttons, text=text, command=cmd, width=7 if len(text) > 1 else 3).pack(side="left", padx=(0, 4))
+
+        right = ttk.Frame(body)
+        right.pack(side="left", fill="both", expand=True, padx=(14, 0))
+        line = ttk.Frame(right)
+        line.pack(fill="x")
+        ttk.Label(line, text="Name").pack(side="left", padx=(0, 8))
+        self.f_name = Field(line, width=40)
+        self.f_name.pack(side="left", fill="x", expand=True)
+        self.f_name.bind("<KeyRelease>", lambda _: self._update_label())
+        self.e_entries = EntriesField(right, height=12)
+        self.e_entries.pack(fill="both", expand=True, pady=(8, 0))
+        self.l_note = ttk.Label(self, text="", style="Hint.TLabel")
+        self.l_note.pack(fill="x", pady=(8, 0))
+
+    def load(self, ent):
+        self.index = None
+        self.data = {}
+        for prop, _ in MONSTER_SECTIONS:
+            val = ent.get(prop)
+            if val is None or (isinstance(val, list) and all(isinstance(f, dict) for f in val)):
+                self.data[prop] = copy.deepcopy(val)
+            else:
+                self.data[prop] = CUSTOM
+        notes = []
+        if "spellcasting" in ent:
+            notes.append("Spellcasting is edited in the JSON tab.")
+        if any(v is CUSTOM for v in self.data.values()):
+            notes.append("Sections marked * use an advanced format: edit them in the JSON tab.")
+        self.l_note.configure(text="   ".join(notes))
+        self.section = "trait" if self.data.get("trait") else "action"
+        self.v_section.set(self.section)
+        self._refresh_buttons()
+        self._show_section()
+
+    def _refresh_buttons(self):
+        for prop, (btn, label) in self.section_buttons.items():
+            lst = self.data.get(prop)
+            suffix = " *" if lst is CUSTOM else f" ({len(lst)})" if lst else ""
+            btn.configure(text=label + suffix)
+
+    def _on_section(self):
+        self.commit()
+        self.section = self.v_section.get()
+        self._show_section()
+
+    def _items(self):
+        lst = self.data.get(self.section)
+        return None if lst is CUSTOM else (lst or [])
+
+    def _show_section(self):
+        self.index = None
+        self.listbox.delete(0, "end")
+        items = self._items()
+        if items is None:
+            self.listbox.insert("end", "(edit in JSON tab)")
+            self.listbox.configure(state="disabled")
+        else:
+            self.listbox.configure(state="normal")
+            for f in items:
+                self.listbox.insert("end", f.get("name") or "(unnamed)")
+        if items:
+            self.listbox.selection_set(0)
+            self._on_select()
+        else:
+            self.f_name.set_text("")
+            self.f_name.state(["disabled"])
+            self.e_entries.set_entries([])
+            self.e_entries.text.configure(state="disabled")
+
+    def _on_select(self):
+        sel = self.listbox.curselection()
+        items = self._items()
+        if not sel or items is None:
+            return
+        self.commit()
+        self.index = sel[0]
+        f = items[self.index]
+        if "name" in f and not isinstance(f["name"], str):
+            self.f_name.set_custom()
+        else:
+            self.f_name.set_text(f.get("name", ""))
+        self.e_entries.set_entries(f.get("entries"))
+
+    def _update_label(self):
+        items = self._items()
+        if self.index is None or items is None:
+            return
+        name = self.f_name.get_text()
+        if name is not CUSTOM:
+            self.listbox.delete(self.index)
+            self.listbox.insert(self.index, name or "(unnamed)")
+            self.listbox.selection_set(self.index)
+
+    def commit(self):
+        items = self._items()
+        if self.index is None or items is None or self.index >= len(items):
+            return
+        f = items[self.index]
+        name = self.f_name.get_text()
+        if name is not CUSTOM and (name or "name" in f):
+            f["name"] = name
+        entries = self.e_entries.get_entries()
+        if entries is not CUSTOM and (entries or "entries" in f):
+            f["entries"] = entries
+
+    def add(self):
+        if self._items() is None:
+            return
+        self.commit()
+        if self.data.get(self.section) is None:
+            self.data[self.section] = []
+        self.data[self.section].append({"name": "New feature", "entries": ["Description."]})
+        self._refresh_buttons()
+        self._show_section()
+        self.listbox.selection_clear(0, "end")
+        self.listbox.selection_set("end")
+        self.index = None
+        self._on_select()
+        self.f_name.focus_set()
+        self.f_name.select_range(0, "end")
+
+    def remove(self):
+        items = self._items()
+        if self.index is None or not items:
+            return
+        del items[self.index]
+        self.index = None
+        self._refresh_buttons()
+        self._show_section()
+
+    def move(self, delta):
+        items = self._items()
+        if self.index is None or not items:
+            return
+        self.commit()
+        j = self.index + delta
+        if 0 <= j < len(items):
+            items[self.index], items[j] = items[j], items[self.index]
+            self._show_section()
+            self.listbox.selection_clear(0, "end")
+            self.listbox.selection_set(j)
+            self.index = None
+            self._on_select()
+
+    def dump_into(self, out):
+        self.commit()
+        for prop, _ in MONSTER_SECTIONS:
+            val = self.data.get(prop)
+            if val is CUSTOM:
+                continue
+            if val or prop in out and val is not None:
+                out[prop] = val
+            else:
+                out.pop(prop, None)
+
+
+class MonsterForm(FormBase):
+    TAB_TITLES = ("Creature", "Stats", "Traits & actions")
+
+    def _build(self):
+        g = Grid(self.frames[0].inner)
+        self.f_name = g.row("Name", Field(g.p, width=50), sticky="we")
+
+        line = g.line()
+        self.c_size = Choice(line, SIZES)
+        self.c_size.pack(side="left")
+        pack_label(line, "Type")
+        self.c_type = Choice(line, CREATURE_TYPES)
+        self.c_type.pack(side="left")
+        pack_label(line, "Tags")
+        self.f_tags = Field(line, width=18)
+        self.f_tags.pack(side="left")
+        ttk.Label(line, text="e.g. goblinoid", style="Hint.TLabel").pack(side="left", padx=6)
+        g.row("Size", line)
+        self.c_align = g.row("Alignment", Choice(g.p, ALIGNMENTS))
+        line = g.line()
+        self.c_cr = Choice(line, CRS, width=6)
+        self.c_cr.pack(side="left")
+        g.row("Challenge", line)
+
+        line = g.line()
+        self.f_ac = Field(line, width=5)
+        self.f_ac.pack(side="left")
+        pack_label(line, "from")
+        self.f_ac_from = Field(line, width=36)
+        self.f_ac_from.pack(side="left", fill="x", expand=True)
+        g.row("Armor Class", line, sticky="we")
+        ttk.Label(g.p, text="\"from\" is optional, e.g. natural armor  or  {@item leather armor|phb}, {@item shield|phb}",
+                  style="Hint.TLabel").grid(row=g.r, column=1, sticky="w")
+        g.r += 1
+
+        line = g.line()
+        self.f_hp = Field(line, width=5)
+        self.f_hp.pack(side="left")
+        pack_label(line, "formula")
+        self.f_hp_formula = Field(line, width=14)
+        self.f_hp_formula.pack(side="left")
+        ttk.Label(line, text="e.g. 2d8 + 2", style="Hint.TLabel").pack(side="left", padx=6)
+        g.row("Hit Points", line)
+
+        line = g.line()
+        self.f_speeds = {}
+        for i, key in enumerate(SPEEDS):
+            if i:
+                pack_label(line, key.title())
+            field = Field(line, width=4)
+            field.pack(side="left")
+            self.f_speeds[key] = field
+        self.v_hover = tk.BooleanVar()
+        self.chk_hover = ttk.Checkbutton(line, text="Hover", variable=self.v_hover)
+        self.chk_hover.pack(side="left", padx=14)
+        g.row("Speed (walk)", line)
+        ttk.Label(g.p, text="Feet. Leave a speed empty if the creature doesn't have it.", style="Hint.TLabel").grid(row=g.r, column=1, sticky="w")
+        g.r += 1
+
+        # Stats tab
+        g = Grid(self.frames[1].inner)
+        grid = ttk.Frame(g.p)
+        self.f_scores, self.f_saves = {}, {}
+        ttk.Label(grid, text="Score").grid(row=1, column=0, sticky="w", padx=(0, 10))
+        ttk.Label(grid, text="Save").grid(row=2, column=0, sticky="w", padx=(0, 10))
+        for i, ab in enumerate(ABILITIES):
+            ttk.Label(grid, text=ab.upper(), style="Section.TLabel").grid(row=0, column=i + 1)
+            self.f_scores[ab] = Field(grid, width=5, justify="center")
+            self.f_scores[ab].grid(row=1, column=i + 1, padx=3, pady=2)
+            self.f_saves[ab] = Field(grid, width=5, justify="center")
+            self.f_saves[ab].grid(row=2, column=i + 1, padx=3, pady=2)
+        g.full(grid)
+        ttk.Label(g.p, text="Saves are optional and only for proficient saves, e.g. +5", style="Hint.TLabel").grid(row=g.r, column=0, columnspan=2, sticky="w")
+        g.r += 1
+
+        g.section("Senses and skills", "Comma-separated lists.")
+        self.f_skills = g.row("Skills", Field(g.p, width=50), sticky="we")
+        ttk.Label(g.p, text="e.g. perception +5, stealth +6", style="Hint.TLabel").grid(row=g.r, column=1, sticky="w")
+        g.r += 1
+        self.f_senses = g.row("Senses", Field(g.p, width=50), sticky="we")
+        ttk.Label(g.p, text="e.g. darkvision 60 ft.", style="Hint.TLabel").grid(row=g.r, column=1, sticky="w")
+        g.r += 1
+        self.f_passive = g.row("Passive Perception", Field(g.p, width=5))
+        self.f_languages = g.row("Languages", Field(g.p, width=50), sticky="we")
+
+        g.section("Defenses", "Comma-separated, e.g. fire, poison   /   charmed, frightened")
+        self.f_resist = g.row("Resistances", Field(g.p, width=50), sticky="we")
+        self.f_immune = g.row("Immunities", Field(g.p, width=50), sticky="we")
+        self.f_vuln = g.row("Vulnerabilities", Field(g.p, width=50), sticky="we")
+        self.f_cond = g.row("Condition immunities", Field(g.p, width=50), sticky="we")
+
+        # Traits & actions tab
+        self.features = FeaturesEditor(self.frames[2].inner)
+        self.features.pack(fill="both", expand=True)
+
+    def _load(self, e):
+        self.f_name.set_text(e.get("name", ""))
+        size = e.get("size")
+        if not (isinstance(size, list) and len(size) == 1 and self.c_size.set_value(size[0])):
+            self.c_size.set_custom()
+
+        typ = e.get("type")
+        if isinstance(typ, str) and self.c_type.set_value(typ):
+            self.f_tags.set_text("")
+        elif (isinstance(typ, dict) and set(typ) <= {"type", "tags"} and isinstance(typ.get("type"), str)
+              and comma_list_to_text(typ.get("tags")) is not None and self.c_type.set_value(typ["type"])):
+            self.f_tags.set_text(comma_list_to_text(typ.get("tags")))
+        else:
+            self.c_type.set_custom()
+            self.f_tags.set_custom()
+
+        self.c_align.set_value(e.get("alignment"))
+        self.c_cr.set_value(e.get("cr"))
+
+        ac = e.get("ac")
+        ac0 = ac[0] if isinstance(ac, list) and len(ac) == 1 else None
+        if isinstance(ac0, int) and not isinstance(ac0, bool):
+            self.f_ac.set_text(ac0)
+            self.f_ac_from.set_text("")
+        elif (isinstance(ac0, dict) and set(ac0) <= {"ac", "from"} and isinstance(ac0.get("ac"), int)
+              and comma_list_to_text(ac0.get("from")) is not None):
+            self.f_ac.set_text(ac0["ac"])
+            self.f_ac_from.set_text(comma_list_to_text(ac0.get("from")))
+        else:
+            self.f_ac.set_custom()
+            self.f_ac_from.set_custom()
+
+        hp = e.get("hp")
+        if isinstance(hp, dict) and set(hp) <= {"average", "formula"} and isinstance(hp.get("average"), int) and isinstance(hp.get("formula", ""), str):
+            self.f_hp.set_text(hp["average"])
+            self.f_hp_formula.set_text(hp.get("formula", ""))
+        else:
+            self.f_hp.set_custom()
+            self.f_hp_formula.set_custom()
+
+        speed = e.get("speed")
+        if (isinstance(speed, dict) and set(speed) <= set(SPEEDS) | {"canHover"} and speed.get("canHover", True) is True
+                and all(isinstance(speed[k], int) and not isinstance(speed[k], bool) for k in SPEEDS if k in speed)):
+            for key, field in self.f_speeds.items():
+                field.set_text(fmt_num(speed.get(key)))
+            self.v_hover.set(bool(speed.get("canHover")))
+            self._speed_custom = False
+        else:
+            for field in self.f_speeds.values():
+                field.set_custom()
+            self.v_hover.set(False)
+            self._speed_custom = True
+        self.chk_hover.state(["disabled"] if self._speed_custom else ["!disabled"])
+
+        for ab in ABILITIES:
+            val = e.get(ab)
+            if isinstance(val, int) and not isinstance(val, bool):
+                self.f_scores[ab].set_text(val)
+            elif val is None:
+                self.f_scores[ab].set_text("")
+            else:
+                self.f_scores[ab].set_custom()
+        save = e.get("save")
+        if save is None or (isinstance(save, dict) and set(save) <= set(ABILITIES) and all(isinstance(v, str) and re.fullmatch(r"[+-]\d+", v) for v in save.values())):
+            for ab in ABILITIES:
+                self.f_saves[ab].set_text((save or {}).get(ab, ""))
+        else:
+            for ab in ABILITIES:
+                self.f_saves[ab].set_custom()
+
+        skill = e.get("skill")
+        if skill is None:
+            self.f_skills.set_text("")
+        elif isinstance(skill, dict) and all(isinstance(k, str) and "," not in k and k == k.lower().strip() and isinstance(v, str)
+                                             and re.fullmatch(r"[+-]\d+", v) for k, v in skill.items()):
+            self.f_skills.set_text(", ".join(f"{k} {v}" for k, v in skill.items()))
+        else:
+            self.f_skills.set_custom()
+
+        for field, key in ((self.f_senses, "senses"), (self.f_languages, "languages"), (self.f_resist, "resist"), (self.f_immune, "immune"),
+                           (self.f_vuln, "vulnerable"), (self.f_cond, "conditionImmune")):
+            text = comma_list_to_text(e.get(key))
+            if text is None:
+                field.set_custom()
+            else:
+                field.set_text(text)
+        passive = e.get("passive")
+        if passive is None or (isinstance(passive, int) and not isinstance(passive, bool)):
+            self.f_passive.set_text(fmt_num(passive))
+        else:
+            self.f_passive.set_custom()
+
+        self.features.load(e)
+
+    def _dump(self, out):
+        size = self.c_size.get_value()
+        if size is not CUSTOM:
+            out["size"] = [size]
+
+        typ, tags = self.c_type.get_value(), self.f_tags.get_text()
+        if typ is not CUSTOM:
+            tags = [] if tags is CUSTOM else text_to_comma_list(tags)
+            orig_type = self.orig.get("type")
+            if tags:
+                out["type"] = {**orig_type, "type": typ, "tags": tags} if isinstance(orig_type, dict) else {"type": typ, "tags": tags}
+            elif isinstance(orig_type, dict) and set(orig_type) == {"type"}:
+                out["type"] = {"type": typ}
+            else:
+                out["type"] = typ
+
+        for key, choice in (("alignment", self.c_align), ("cr", self.c_cr)):
+            val = choice.get_value()
+            if val is not CUSTOM:
+                out[key] = val
+
+        ac = self.f_ac.get_text()
+        if ac is not CUSTOM:
+            n = parse_num(ac, "Armor Class", required=True, integer=True)
+            src = text_to_comma_list(self.f_ac_from.get_text() or "")
+            out["ac"] = [{"ac": n, "from": src}] if src else [n]
+
+        hp = self.f_hp.get_text()
+        if hp is not CUSTOM:
+            h = {"average": parse_num(hp, "Hit Points", required=True, integer=True)}
+            formula = self.f_hp_formula.get_text()
+            if formula:
+                h["formula"] = formula
+            out["hp"] = h
+
+        if not self._speed_custom:
+            speed = {}
+            for key, field in self.f_speeds.items():
+                n = parse_num(field.get_text(), f"{key.title()} speed", integer=True)
+                if n is not None:
+                    speed[key] = n
+            if self.v_hover.get():
+                speed["canHover"] = True
+            out["speed"] = speed
+
+        for ab in ABILITIES:
+            val = self.f_scores[ab].get_text()
+            if val is not CUSTOM:
+                set_or_pop(out, ab, parse_num(val, ab.upper(), integer=True))
+        if not self.f_saves["str"].custom:
+            save = {}
+            for ab in ABILITIES:
+                val = self.f_saves[ab].get_text()
+                if val:
+                    if not re.fullmatch(r"[+-]\d+", val):
+                        raise FormError(f"{ab.upper()} save must look like +5 or -1 (got \"{val}\").")
+                    save[ab] = val
+            set_or_pop(out, "save", save)
+
+        skills = self.f_skills.get_text()
+        if skills is not CUSTOM:
+            skill = {}
+            for part in text_to_comma_list(skills):
+                m = re.fullmatch(r"(.+?)\s+([+-]\d+)", part)
+                if not m:
+                    raise FormError(f"Skills: \"{part}\" should look like \"perception +5\".")
+                skill[m.group(1).strip().lower()] = m.group(2)
+            set_or_pop(out, "skill", skill)
+
+        for field, key in ((self.f_senses, "senses"), (self.f_languages, "languages"), (self.f_resist, "resist"), (self.f_immune, "immune"),
+                           (self.f_vuln, "vulnerable"), (self.f_cond, "conditionImmune")):
+            val = field.get_text()
+            if val is not CUSTOM:
+                set_or_pop(out, key, text_to_comma_list(val))
+        passive = self.f_passive.get_text()
+        if passive is not CUSTOM:
+            set_or_pop(out, "passive", parse_num(passive, "Passive Perception", integer=True))
+
+        self.features.dump_into(out)
+
+# endregion
+
+
+# region Types
+
+class TypeInfo:
+    def __init__(self, label, plural, form, template, info=None):
+        self.label, self.plural, self.form, self.template, self.info = label, plural, form, template, info
+
+
+def _spell_info(e):
+    level = e.get("level")
+    school = dict(SPELL_SCHOOLS).get(e.get("school"), "")
+    return f"{'Cantrip' if level == 0 else f'Level {level}'} · {school}" if isinstance(level, int) else school
+
+
+def _monster_info(e):
+    cr = e.get("cr")
+    cr = cr.get("cr") if isinstance(cr, dict) else cr
+    return f"CR {cr}" if cr else ""
+
+
+def _named(name, **extra):
+    return lambda src: {"name": name, "source": src, **copy.deepcopy(extra)}
+
+
+TYPES = {
+    "spell": TypeInfo("Spell", "Spells", SpellForm, _named(
+        "New Spell", level=1, school="V", time=[{"number": 1, "unit": "action"}], range={"type": "point", "distance": {"type": "feet", "amount": 60}},
+        components={"v": True, "s": True}, duration=[{"type": "instant"}], entries=["Describe what the spell does."]), _spell_info),
+    "item": TypeInfo("Item", "Items", ItemForm, _named(
+        "New Item", rarity="uncommon", wondrous=True, entries=["Describe what the item does."]), lambda e: str(e.get("rarity", "")).title()),
+    "monster": TypeInfo("Creature", "Creatures", MonsterForm, _named(
+        "New Creature", size=["M"], type="humanoid", alignment=["N"], ac=[12], hp={"average": 11, "formula": "2d8 + 2"}, speed={"walk": 30},
+        str=10, dex=12, con=12, int=10, wis=10, cha=10, passive=10, languages=["Common"], cr="1/4",
+        action=[{"name": "Club", "entries": ["{@atk mw} {@hit 2} to hit, reach 5 ft., one target. {@h}3 ({@damage 1d4}) bludgeoning damage."]}]),
+        _monster_info),
+    "feat": TypeInfo("Feat", "Feats", GenericForm, _named("New Feat", entries=["Describe the feat."])),
+    "background": TypeInfo("Background", "Backgrounds", GenericForm, _named("New Background", entries=["Describe the background."])),
+    "race": TypeInfo("Race", "Races", GenericForm, _named("New Race", size=["M"], speed=30, entries=["Describe the race."])),
+    "optionalfeature": TypeInfo("Optional feature", "Optional features", GenericForm, _named(
+        "New Optional Feature", featureType=["OTH"], entries=["Describe the feature."])),
+    "condition": TypeInfo("Condition", "Conditions", GenericForm, _named("New Condition", entries=["Describe the condition."])),
+    "disease": TypeInfo("Disease", "Diseases", GenericForm, _named("New Disease", entries=["Describe the disease."])),
+    "reward": TypeInfo("Supernatural gift", "Supernatural gifts", GenericForm, _named("New Blessing", type="Blessing", entries=["Describe the gift."])),
+    "deity": TypeInfo("Deity", "Deities", GenericForm, _named("New Deity", pantheon="Faleria", alignment=["N"], domains=["Knowledge"], entries=["Describe the deity."])),
+    "variantrule": TypeInfo("Rule", "Rules", GenericForm, _named("New Rule", entries=["Describe the rule."])),
+    "trap": TypeInfo("Trap", "Traps", GenericForm, _named("New Trap", trapHazType="MECH", entries=["Describe the trap."])),
+    "hazard": TypeInfo("Hazard", "Hazards", GenericForm, _named("New Hazard", trapHazType="ENV", entries=["Describe the hazard."])),
+    "object": TypeInfo("Object", "Objects", GenericForm, _named(
+        "New Object", size=["M"], objectType="GEN", ac=15, hp=20, immune=["poison", "psychic"], entries=["Describe the object."])),
+}
+MAIN_TYPES = ["spell", "item", "monster"]
+
+
+def type_label(prop, plural=False):
+    info = TYPES.get(prop)
+    if info:
+        return info.plural if plural else info.label
+    if prop in EXTRA_LABELS:
+        return EXTRA_LABELS[prop][1 if plural else 0]
+    return prop[:1].upper() + prop[1:]
+
+
+def guess_prop(ent):
+    if "school" in ent and "level" in ent:
+        return "spell"
+    if "cr" in ent or ("hp" in ent and "str" in ent):
+        return "monster"
+    if any(k in ent for k in ("rarity", "wondrous", "reqAttune", "weaponCategory")):
+        return "item"
+    if "featureType" in ent:
+        return "optionalfeature"
+    if "pantheon" in ent:
+        return "deity"
+    if "trapHazType" in ent:
+        return "hazard" if ent["trapHazType"] in ("ENV", "HAZ", "WTH", "WLD") else "trap"
+    return None
+
+# endregion
+
+
+# region Data model
+
+class Book:
+    """One custom book file: homebrew/<ID>.json."""
+
+    def __init__(self, path):
+        self.path = path
+        self.data = read_json(path)
+        if not isinstance(self.data, dict) or not self.data.get("_meta", {}).get("sources"):
+            raise ValueError(f"{path.name} is not a valid homebrew file (no _meta.sources).")
+        src = self.data["_meta"]["sources"][0]
+        self.id = src["json"]
+        self.name = src.get("full", self.id)
+
+    def props(self):
+        return [k for k, v in self.data.items() if not k.startswith("_") and isinstance(v, list)]
+
+    def items(self, prop):
+        return self.data.setdefault(prop, [])
+
+    def find(self, prop, name, exclude_index=None):
+        """Index of the entry with this name and this book's source, or None."""
+        low = name.lower()
+        for i, e in enumerate(self.data.get(prop, [])):
+            if i != exclude_index and isinstance(e, dict) and str(e.get("name", "")).lower() == low and e.get("source", self.id) == self.id:
+                return i
+        return None
+
+    def unique_name(self, prop, name):
+        if self.find(prop, name) is None:
+            return name
+        i = 2
+        while self.find(prop, f"{name} {i}") is not None:
+            i += 1
+        return f"{name} {i}"
+
+    def save(self):
+        for prop in self.props():
+            if not self.data[prop]:
+                del self.data[prop]
+        self.data["_meta"]["dateLastModified"] = int(time.time())
+        write_json(self.path, self.data)
+
+
+def list_books():
+    index = read_json(BREW_INDEX_PATH, {}) or {}
+    books, errors = [], []
+    for filename in index.get("toImport", []):
+        try:
+            books.append(Book(BREW_DIR / filename))
+        except Exception as ex:  # noqa: BLE001 - show any broken file to the user, don't crash
+            errors.append(f"{filename}: {ex}")
+    return books, errors
+
+
+def parse_import(text, prop_choice, book_id, set_source=True):
+    """
+    Parse pasted / loaded JSON into [(prop, entity)]. Accepts a whole homebrew file, a {prop: [...]} object,
+    a list of entities, or a single entity.
+    """
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as ex:
+        raise FormError(f"That isn't valid JSON: {ex.msg} (line {ex.lineno}, column {ex.colno}).") from ex
+
+    pairs = []
+    if isinstance(data, dict) and "name" not in data:
+        for prop, val in data.items():
+            if prop.startswith("_") or not isinstance(val, list):
+                continue
+            pairs += [(prop, e) for e in val if isinstance(e, dict)]
+        if not pairs:
+            raise FormError("No entries found. Expected a homebrew file, a list of entries, or a single entry with a \"name\".")
+    else:
+        ents = data if isinstance(data, list) else [data]
+        for e in ents:
+            if not isinstance(e, dict) or "name" not in e:
+                raise FormError("Every entry needs a \"name\".")
+            prop = prop_choice or guess_prop(e)
+            if not prop:
+                raise FormError(f"Couldn't tell what kind of entry \"{e['name']}\" is. Pick a type in the dropdown.")
+            pairs.append((prop, e))
+
+    out = []
+    for prop, e in pairs:
+        e = copy.deepcopy(e)
+        if set_source:
+            e["source"] = book_id
+            for key in IMPORT_DROP_KEYS:
+                e.pop(key, None)
+        out.append((prop, e))
+    return out
+
+# endregion
+
+
+# region Hidden content (faleria-config.json) and official content (data/)
+
+DATA_DIR = REPO / "data"
+SPELL_LOOKUP_PATH = DATA_DIR / "generated" / "gendata-spell-source-lookup.json"
+
+# Fields (besides name and source) the site needs to build an entity's blocklist hash; js/faleria.js builds it.
+HASH_FIELDS = {
+    "deity": ("pantheon",),
+    "subclass": ("className", "classSource", "shortName"),
+    "classFeature": ("className", "classSource", "level"),
+    "subclassFeature": ("className", "classSource", "subclassShortName", "subclassSource", "level"),
+}
+# Hiding a whole section of these also hides their features (as the site's own blocklist page does)
+RELATED_CATEGORIES = {"class": ("classFeature",), "subclass": ("subclassFeature",)}
+
+# Official content listed in the "Official books" tab
+OFFICIAL_PROPS = ["spell", "item", "monster", "feat", "background", "race", "subrace", "class", "subclass", "optionalfeature",
+                  "condition", "disease", "status", "reward", "deity", "variantrule", "trap", "hazard", "object", "baseitem",
+                  "magicvariant", "itemGroup", "psionic", "vehicle", "vehicleUpgrade", "action", "language", "charoption", "cult",
+                  "boon", "table", "recipe", "deck", "crochetPattern"]
+FEATURE_PROPS = ("classFeature", "subclassFeature")
+# These can be hidden, but not copied into a book: each is spread over many linked entries
+NO_COPY_PROPS = {"class", "subclass"}
+
+EXTRA_LABELS = {
+    "subrace": ("Subrace", "Subraces"), "class": ("Class", "Classes"), "subclass": ("Subclass", "Subclasses"),
+    "status": ("Status", "Statuses"), "baseitem": ("Mundane item", "Mundane items"), "magicvariant": ("Generic magic item", "Generic magic items"),
+    "itemGroup": ("Item group", "Item groups"), "psionic": ("Psionic", "Psionics"), "vehicle": ("Vehicle", "Vehicles"),
+    "vehicleUpgrade": ("Vehicle upgrade", "Vehicle upgrades"), "action": ("Action", "Actions"), "language": ("Language", "Languages"),
+    "charoption": ("Character option", "Character options"), "cult": ("Cult", "Cults"), "boon": ("Boon", "Boons"),
+    "table": ("Table", "Tables"), "recipe": ("Recipe", "Recipes"), "deck": ("Deck", "Decks"), "crochetPattern": ("Crochet pattern", "Crochet patterns"),
+}
+PROP_ORDER = list(TYPES) + [p for p in OFFICIAL_PROPS if p not in TYPES]
+
+HIDE_HELP = ("Hidden content stays in the files, but disappears from every page of the site: lists, search, filters and links. "
+             "Nothing changes on the live site until you commit and push.")
+
+
+class Facet:
+    """One way to filter a type in the list, e.g. spells by level. `values(pane, ent)` -> the entity's raw values."""
+
+    def __init__(self, label, values, labels=None, sort=None):
+        self.label, self.values = label, values
+        self.labels = labels or {}
+        self.sort = sort or (lambda v: str(self.label_of(v)).lower())
+
+    def label_of(self, value):
+        return self.labels.get(value, value if not isinstance(value, str) else value[:1].upper() + value[1:])
+
+
+def _as_list(v):
+    return v if isinstance(v, list) else [] if v is None else [v]
+
+
+def _cr_of(e):
+    cr = e.get("cr")
+    cr = cr.get("cr") if isinstance(cr, dict) else cr
+    return [str(cr)] if cr is not None else []
+
+
+def _cr_sort(v):
+    try:
+        num, _, den = v.partition("/")
+        return float(num) / float(den or 1)
+    except ValueError:
+        return 999.0
+
+
+def _creature_types(e):
+    t = e.get("type")
+    t = t.get("type") if isinstance(t, dict) else t
+    if isinstance(t, dict):
+        return [str(x) for x in t.get("choose", [])]
+    return [str(t)] if t else []
+
+
+ITEM_EXTRA_TYPES = {"$A": "Art object", "$G": "Gemstone", "$C": "Treasure (coins)", "SPC": "Spelljammer ship", "MNT": "Mount",
+                    "TAH": "Tack and harness", "EXP": "Explosive", "SHP": "Ship", "VEH": "Vehicle (land)", "AIR": "Vehicle (air)"}
+
+
+def _item_kinds(e):
+    if e.get("wondrous"):
+        return ["Wondrous item"]
+    t = str(e.get("type", "")).split("|")[0]
+    return [dict(ITEM_CATEGORIES).get(t) or ITEM_EXTRA_TYPES.get(t) or t]
+
+
+def _item_attune(e):
+    return ["Requires attunement" if e.get("reqAttune") else "No attunement"]
+
+
+RARITY_ORDER = [r for r, _ in ITEM_RARITIES]
+SIZE_ORDER = [s for s, _ in SIZES]
+
+FACETS = {
+    "spell": [
+        Facet("Level", lambda p, e: _as_list(e.get("level")), dict(SPELL_LEVELS), sort=lambda v: v if isinstance(v, int) else 99),
+        Facet("School", lambda p, e: _as_list(e.get("school")), dict(SPELL_SCHOOLS)),
+        Facet("Class", lambda p, e: sorted({c.get("name") for c in (p.spell_classes(e) or {}).get("fromClassList", []) if c.get("name")})),
+    ],
+    "item": [
+        Facet("Rarity", lambda p, e: [e.get("rarity") or "none"], dict(ITEM_RARITIES),
+              sort=lambda v: RARITY_ORDER.index(v) if v in RARITY_ORDER else 99),
+        Facet("Kind", lambda p, e: _item_kinds(e), {"": "No type"}),
+        Facet("Attunement", lambda p, e: _item_attune(e)),
+    ],
+    "monster": [
+        Facet("CR", lambda p, e: _cr_of(e), sort=_cr_sort),
+        Facet("Creature type", lambda p, e: _creature_types(e)),
+        Facet("Size", lambda p, e: _as_list(e.get("size")), dict(SIZES), sort=lambda v: SIZE_ORDER.index(v) if v in SIZE_ORDER else 99),
+    ],
+    "deity": [Facet("Pantheon", lambda p, e: _as_list(e.get("pantheon")))],
+    "optionalfeature": [Facet("Feature type", lambda p, e: [str(t) for t in _as_list(e.get("featureType"))])],
+    "subclass": [Facet("Class", lambda p, e: _as_list(e.get("className")))],
+    "subrace": [Facet("Race", lambda p, e: _as_list(e.get("raceName")))],
+    "reward": [Facet("Gift type", lambda p, e: _as_list(e.get("type")))],
+    "trap": [Facet("Trap type", lambda p, e: _as_list(e.get("trapHazType")))],
+    "hazard": [Facet("Hazard type", lambda p, e: _as_list(e.get("trapHazType")))],
+    "variantrule": [Facet("Rule type", lambda p, e: _as_list(e.get("ruleType")))],
+}
+
+STATUS_FILTERS = [(None, "Shown and hidden"), ("shown", "Shown only"), ("hidden", "Hidden only")]
+
+
+def prop_order(prop):
+    return (PROP_ORDER.index(prop) if prop in PROP_ORDER else len(PROP_ORDER), prop)
+
+
+def entity_source(ent, default=""):
+    return ent.get("source") or (ent.get("inherits") or {}).get("source") or default
+
+
+def subrace_name(race_name, name):
+    """The name the site gives a subrace once merged into its race, e.g. "Elf (High)" (Renderer.race.getSubraceName)."""
+    if not name:
+        return race_name
+    m = re.match(r"^(.*?)(\(.*?\))$", race_name or "")
+    if not m:
+        return f"{race_name} ({name})"
+    return f"{m.group(1)}({m.group(2)[1:-1]}; {name})"
+
+
+def display_name(prop, ent):
+    if prop == "subrace":
+        return subrace_name(ent.get("raceName", ""), ent.get("name"))
+    if prop == "subclass" and ent.get("className"):
+        return f"{ent.get('name')} ({ent['className']})"
+    return str(ent.get("name") or "(unnamed)")
+
+
+def exclude_row(prop, ent, default_source=""):
+    """The faleria-config.json "disabledEntries" row that hides this entity on the site."""
+    if prop == "subrace":  # the site lists subraces as races named "Race (Subrace)"
+        return {"category": "race", "source": entity_source(ent, ent.get("raceSource") or default_source),
+                "name": subrace_name(ent.get("raceName", ""), ent.get("name"))}
+    row = {"category": prop, "source": entity_source(ent, default_source), "name": str(ent.get("name", ""))}
+    for key in HASH_FIELDS.get(prop, ()):
+        if ent.get(key) is not None:
+            row[key] = ent[key]
+    return row
+
+
+def section_rows(prop, source):
+    """Rows that hide a whole section of a book, or None if it has to be done entry by entry."""
+    if prop == "subrace":
+        return None
+    return [{"category": c, "source": source} for c in (prop, *RELATED_CATEGORIES.get(prop, ()))]
+
+
+def related_rows(prop, ent, pool, default_source=""):
+    """Rows hidden together with an entity: a class's or subclass's features, a race's subraces."""
+    name, src = ent.get("name"), entity_source(ent, default_source)
+    if prop == "class":
+        return [exclude_row("classFeature", f) for f in pool("classFeature") if f.get("className") == name and f.get("classSource") == src]
+    if prop == "subclass":
+        return [exclude_row("subclassFeature", f) for f in pool("subclassFeature")
+                if (f.get("className"), f.get("classSource"), f.get("subclassShortName"), f.get("subclassSource"))
+                == (ent.get("className"), ent.get("classSource"), ent.get("shortName"), src)]
+    if prop == "race":
+        return [exclude_row("subrace", s) for s in pool("subrace") if s.get("name") and s.get("raceName") == name and s.get("raceSource") == src]
+    return []
+
+
+def row_key(row):
+    return tuple(sorted((k, str(v).lower()) for k, v in row.items()))
+
+
+class SiteConfig:
+    """
+    What is hidden on the site: faleria-config.json "disabledSources" (whole books) and "disabledEntries" (sections and
+    single entries). Every change re-reads the file first and only touches what changed, so the Source Manager's
+    edits to the same file are kept.
+    """
+
+    def __init__(self, path=None):
+        self.path = path or CONFIG_PATH
+        self._set(read_json(self.path, {}) or {})
+
+    def _set(self, data):
+        self.sources = {str(s).lower() for s in data.get("disabledSources", [])}
+        self.rows = {row_key(r) for r in data.get("disabledEntries", []) if isinstance(r, dict) and r.get("category") and r.get("source")}
+
+    def reload(self):
+        self._set(read_json(self.path, {}) or {})
+
+    def update(self, add_rows=(), remove_rows=(), add_sources=(), remove_sources=()):
+        data = read_json(self.path, {}) or {}
+        if add_sources or remove_sources:
+            drop = {s.lower() for s in (*add_sources, *remove_sources)}
+            sources = [s for s in data.get("disabledSources", []) if str(s).lower() not in drop] + list(add_sources)
+            data["disabledSources"] = sorted(sources, key=str.lower)
+        if add_rows or remove_rows:
+            rows = {row_key(r): r for r in data.get("disabledEntries", []) if isinstance(r, dict)}
+            for r in remove_rows:
+                rows.pop(row_key(r), None)
+            for r in add_rows:
+                rows[row_key(r)] = r
+            data["disabledEntries"] = sorted(rows.values(), key=lambda r: (str(r.get("source")).lower(), str(r.get("category")).lower(),
+                                                                         str(r.get("name", "")).lower(), row_key(r)))
+        write_json(self.path, data)
+        self._set(data)
+
+    def is_source_hidden(self, source):
+        return str(source).lower() in self.sources
+
+    def is_row_hidden(self, row):
+        return row_key(row) in self.rows
+
+    def is_section_hidden(self, prop, source):
+        rows = section_rows(prop, source)
+        return bool(rows) and self.is_row_hidden(rows[0])
+
+    def hidden_reason(self, prop, ent, default_source=""):
+        """None if shown on the site, else why it's hidden: "book", "section" or "entry"."""
+        row = exclude_row(prop, ent, default_source)
+        if self.is_source_hidden(row["source"]):
+            return "book"
+        if self.is_row_hidden({"category": row["category"], "source": row["source"]}):
+            return "section"
+        if self.is_row_hidden(row):
+            return "entry"
+        return None
+
+
+class OfficialIndex:
+    """All official content in data/, by source and type (about a second to load)."""
+
+    def __init__(self, data_dir=None):
+        data_dir = data_dir or DATA_DIR
+        self.content = {}  # source -> {prop: [entity]}
+        self._pool = {}  # prop -> [entity], every source (for related rows)
+        wanted = set(OFFICIAL_PROPS) | set(FEATURE_PROPS)
+        for path in sorted(data_dir.rglob("*.json")):
+            parts = path.relative_to(data_dir).parts
+            if parts[0] in ("generated", "adventure", "book") or path.name.startswith(("fluff-", "foundry")):
+                continue
+            try:
+                data = read_json(path)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            for prop, ents in data.items():
+                if prop not in wanted or not isinstance(ents, list):
+                    continue
+                for e in ents:
+                    if not isinstance(e, dict) or "name" not in e or not entity_source(e):
+                        continue
+                    self._pool.setdefault(prop, []).append(e)
+                    if prop not in FEATURE_PROPS:
+                        self.content.setdefault(entity_source(e), {}).setdefault(prop, []).append(e)
+        names = {s.id: s.name for s in load_official_sources()}
+        self.books = sorted(((sid, names.get(sid, sid)) for sid in self.content), key=lambda b: (b[1].lower(), b[0]))
+        self._spell_lookup = None
+
+    def pool(self, prop):
+        return self._pool.get(prop, [])
+
+    def spell_classes(self, ent):
+        """An official spell's class lists. The site keeps them in data/generated, not in the spell itself."""
+        if self._spell_lookup is None:
+            self._spell_lookup = read_json(SPELL_LOOKUP_PATH, {}) or {}
+        info = self._spell_lookup.get(str(ent.get("source", "")).lower(), {}).get(str(ent.get("name", "")).lower())
+        if not info:
+            return None
+        out = {}
+        for key, prop in (("class", "fromClassList"), ("classVariant", "fromClassListVariant")):
+            for source, by_name in (info.get(key) or {}).items():
+                for name, val in by_name.items():
+                    base = {"name": name, "source": source}
+                    if val is True:
+                        out.setdefault(prop, []).append(base)
+                    elif isinstance(val, dict):
+                        defined = [val["definedInSource"]] if val.get("definedInSource") else val.get("definedInSources") or []
+                        for d in defined:
+                            out.setdefault(prop, []).append({**base, "definedInSource": d} if d else dict(base))
+        for class_source, by_class in (info.get("subclass") or {}).items():
+            for class_name, by_source in by_class.items():
+                for source, by_short in by_source.items():
+                    for short, val in by_short.items():
+                        if not isinstance(val, dict):
+                            continue
+                        for sub in val.get("subSubclasses") or [None]:
+                            sc = {"name": val.get("name", short), "shortName": short, "source": source}
+                            if sub:
+                                sc["subSubclass"] = sub
+                            out.setdefault("fromSubclass", []).append({"class": {"name": class_name, "source": class_source}, "subclass": sc})
+        return out or None
+
+    def view_entity(self, prop, ent):
+        """The entity as the site shows it: a copy, with a spell's class lists filled in."""
+        ent = copy.deepcopy(ent)
+        if prop == "spell" and "classes" not in ent:
+            classes = self.spell_classes(ent)
+            if classes:
+                ent["classes"] = classes
+        return ent
+
+
+def make_own_version(ent, book_id):
+    """A copy of an official entity, moved into a custom book."""
+    out = copy.deepcopy(ent)
+    out["source"] = book_id
+    for key in IMPORT_DROP_KEYS:
+        out.pop(key, None)
+    if isinstance(out.get("inherits"), dict):
+        out["inherits"]["source"] = book_id
+        for key in IMPORT_DROP_KEYS:
+            out["inherits"].pop(key, None)
+    return out
+
+# endregion
+
+
+# region App
+
+class EntityEditor(ttk.Frame):
+    """Right-hand side: form tabs + JSON tab for one entry."""
+
+    def __init__(self, master, pane, prop, index, ent, official=False):
+        super().__init__(master)
+        self.pane, self.app, self.prop, self.index, self.official = pane, pane.app, prop, index, official
+        self.saved = copy.deepcopy(ent)
+
+        header = ttk.Frame(self, padding=(16, 12, 16, 6))
+        header.pack(fill="x")
+        ttk.Label(header, text=f"{type_label(prop).upper()}   ·   {pane.book_name().upper()}", style="Kicker.TLabel").pack(anchor="w")
+        row = ttk.Frame(header)
+        row.pack(fill="x")
+        self.l_title = ttk.Label(row, text=display_name(prop, ent), style="Title.TLabel")
+        self.l_title.pack(side="left")
+        if official:
+            self.btn_save = ttk.Button(row, text="Save as my version...", style="Accent.TButton", command=pane.save_copy)
+            if prop in NO_COPY_PROPS:
+                self.btn_save.state(["disabled"])
+        else:
+            self.btn_save = ttk.Button(row, text="Save entry", style="Accent.TButton", command=pane.save_entry)
+        self.btn_save.pack(side="right")
+        ttk.Button(row, text="Revert", command=self.revert).pack(side="right", padx=6)
+
+        row2 = ttk.Frame(header)
+        row2.pack(fill="x", pady=(6, 0))
+        self.v_shown = tk.BooleanVar(value=True)
+        self.cb_shown = ttk.Checkbutton(row2, text="Shown on the site", variable=self.v_shown, command=self._toggle_shown)
+        self.cb_shown.pack(side="left")
+        self.l_shown = ttk.Label(row2, text="", style="Hint.TLabel")
+        self.l_shown.pack(side="left", padx=10)
+        if official:
+            note = ("Classes and subclasses can be hidden here, but not copied into your books: each is spread over many linked entries."
+                    if prop in NO_COPY_PROPS else
+                    "Official books can't be changed directly. Edit this entry, then click \"Save as my version...\": "
+                    "your version goes into one of your books, and this one is hidden.")
+            ttk.Label(header, text=note, style="Hint.TLabel", wraplength=760, justify="left").pack(anchor="w", pady=(4, 0))
+
+        self.nb = ttk.Notebook(self)
+        self.nb.pack(fill="both", expand=True, padx=8, pady=(0, 8))
+        info = TYPES.get(prop)
+        self.form = info.form(self.nb) if info else None
+        if self.form:
+            for title, frame in self.form.tabs:
+                self.nb.add(frame, text=f"  {title}  ")
+
+        frame_json = ttk.Frame(self.nb, padding=8)
+        self.json_text = tk.Text(frame_json, wrap="none", undo=True, font=self.app.font_mono, relief="solid", borderwidth=1,
+                                 highlightthickness=0, padx=6, pady=4)
+        vsb = ttk.Scrollbar(frame_json, orient="vertical", command=self.json_text.yview)
+        hsb = ttk.Scrollbar(frame_json, orient="horizontal", command=self.json_text.xview)
+        self.json_text.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
+        hsb.pack(side="bottom", fill="x")
+        vsb.pack(side="right", fill="y")
+        self.json_text.pack(side="left", fill="both", expand=True)
+        self.nb.add(frame_json, text="  JSON  ")
+        if not self.form:
+            ttk.Label(header, text="There is no form for this type; edit it as JSON.", style="Hint.TLabel").pack(anchor="w")
+
+        self._switching = False
+        self._last_tab = 0
+        self._load(ent)
+        self.nb.bind("<<NotebookTabChanged>>", self._on_tab_changed)
+        self.refresh_shown()
+
+    def _is_json_tab(self, idx=None):
+        idx = self.nb.index("current") if idx is None else idx
+        return idx == self.nb.index("end") - 1
+
+    def _set_json(self, ent):
+        self.json_text.delete("1.0", "end")
+        self.json_text.insert("1.0", json.dumps(ent, indent="\t", ensure_ascii=False))
+        self.json_text.edit_reset()
+
+    def _parse_json(self):
+        text = self.json_text.get("1.0", "end")
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as ex:
+            raise FormError(f"The JSON isn't valid: {ex.msg} (line {ex.lineno}, column {ex.colno}).") from ex
+        if not isinstance(data, dict):
+            raise FormError("The JSON must be a single object: { \"name\": ..., ... }")
+        return data
+
+    def _load(self, ent):
+        if self.form:
+            self.form.load(ent)
+        self._set_json(ent)
+
+    def _on_tab_changed(self, _):
+        if self._switching or not self.form:
+            return
+        new, old = self.nb.index("current"), self._last_tab
+        try:
+            if self._is_json_tab(new) and not self._is_json_tab(old):
+                self._set_json(self.form.dump())
+            elif self._is_json_tab(old) and not self._is_json_tab(new):
+                self.form.load(self._parse_json())
+        except FormError as ex:
+            messagebox.showerror("Can't switch tab", str(ex), parent=self)
+            self._switching = True
+            self.nb.select(old)
+            self._switching = False
+            return
+        self._last_tab = new
+
+    def value(self):
+        if self.form is None or self._is_json_tab():
+            return self._parse_json()
+        return self.form.dump()
+
+    def is_dirty(self):
+        try:
+            return self.value() != self.saved
+        except FormError:
+            return True
+
+    def mark_saved(self, ent):
+        self.saved = copy.deepcopy(ent)
+        self.l_title.configure(text=display_name(self.prop, ent))
+        self._load(ent)
+        self.refresh_shown()
+
+    def revert(self):
+        self._load(self.saved)
+        self.app.set_status("Reverted unsaved changes.")
+
+    def refresh_shown(self):
+        reason = self.app.site.hidden_reason(self.prop, self.saved, self.pane.book_id())
+        self.v_shown.set(reason is None)
+        self.cb_shown.state(["disabled"] if reason in ("book", "section") else ["!disabled"])
+        self.l_shown.configure(text={
+            "book": "Hidden, because the whole book is hidden.",
+            "section": f"Hidden, because all {type_label(self.prop, plural=True).lower()} of this book are hidden.",
+            "entry": "Hidden on the site.",
+        }.get(reason, ""))
+
+    def _toggle_shown(self):
+        self.pane.set_entries_hidden([(self.prop, self.saved)], not self.v_shown.get())
+
+
+class SelectionPanel(ttk.Frame):
+    """Right-hand side for a whole section, or several entries: hide or show them on the site."""
+
+    def __init__(self, master, pane, title, items, section=None):
+        super().__init__(master, padding=(24, 18))
+        self.pane, self.items, self.section = pane, items, section
+        ttk.Label(self, text=pane.book_name().upper(), style="Kicker.TLabel").pack(anchor="w")
+        ttk.Label(self, text=title, style="Title.TLabel").pack(anchor="w")
+        self.l_count = ttk.Label(self, text="")
+        self.l_count.pack(anchor="w", pady=(6, 14))
+        bar = ttk.Frame(self)
+        bar.pack(anchor="w")
+        what = "all" if section else "these"
+        self.btn_hide = ttk.Button(bar, text=f"Hide {what} on the site", command=lambda: self._set(True))
+        self.btn_hide.pack(side="left")
+        self.btn_show = ttk.Button(bar, text=f"Show {what} on the site", command=lambda: self._set(False))
+        self.btn_show.pack(side="left", padx=6)
+        self.l_note = ttk.Label(self, text="", style="Hint.TLabel", wraplength=600, justify="left")
+        self.l_note.pack(anchor="w", pady=(10, 0))
+        tip = ("To hide single entries, select them in the list (Ctrl+click or Shift+click to select several)."
+               if section else "Tip: select a section's heading to hide or show all of it at once.")
+        ttk.Label(self, text=f"{HIDE_HELP}\n\n{tip}", style="Hint.TLabel", wraplength=600, justify="left").pack(anchor="w", pady=(18, 0))
+        self.refresh()
+
+    def refresh(self):
+        site, src = self.pane.app.site, self.pane.book_id()
+        reasons = [site.hidden_reason(p, e, src) for p, e in self.items]
+        n, n_hidden = len(reasons), sum(1 for r in reasons if r)
+        self.l_count.configure(text=f"{n} entr{'y' if n == 1 else 'ies'}   ·   {n_hidden} hidden on the site" if n else "No entries.")
+        book_hidden = site.is_source_hidden(src)
+        if self.section:
+            section_hidden = site.is_section_hidden(self.section, src)
+            can_hide = not book_hidden and not section_hidden and n_hidden < n
+            can_show = not book_hidden and n_hidden > 0
+        else:
+            can_hide = not book_hidden and any(r is None for r in reasons)
+            can_show = not book_hidden and any(r == "entry" for r in reasons)
+        self.btn_hide.state(["!disabled"] if can_hide else ["disabled"])
+        self.btn_show.state(["!disabled"] if can_show else ["disabled"])
+        note = ""
+        if book_hidden:
+            note = "The whole book is hidden. Tick \"Show this book on the site\" at the top to change this."
+        elif not self.section and any(r == "section" for r in reasons):
+            note = "Some of these are hidden because their whole section is hidden: select the section's heading in the list to show it."
+        self.l_note.configure(text=note)
+
+    def _set(self, hidden):
+        if self.section:
+            self.pane.set_section_hidden(self.section, hidden)
+        else:
+            self.pane.set_entries_hidden(self.items, hidden)
+
+
+class BookPane(ttk.Frame):
+    """One tab of the app: a book picker, a searchable list of the book's content, and the selected entry."""
+
+    def __init__(self, master, app):
+        super().__init__(master)
+        self.app = app
+        self.editor = None
+        self.panel = None
+        self._ignore_select = False
+
+        header = ttk.Frame(self, padding=(14, 10))
+        header.pack(fill="x")
+        ttk.Label(header, text="Book").pack(side="left")
+        self.c_book = ttk.Combobox(header, state="readonly", width=52)
+        self.c_book.pack(side="left", padx=8)
+        self.c_book.bind("<<ComboboxSelected>>", lambda _: self.on_book_selected())
+        self._build_header(header)
+        self.v_book_shown = tk.BooleanVar(value=True)
+        self.cb_book_shown = ttk.Checkbutton(header, text="Show this book on the site", variable=self.v_book_shown, command=self.toggle_book)
+        self.cb_book_shown.pack(side="left", padx=(16, 0))
+        self.l_path = ttk.Label(header, text="", style="Hint.TLabel")
+        self.l_path.pack(side="right")
+        ttk.Separator(self).pack(fill="x")
+
+        paned = ttk.PanedWindow(self, orient="horizontal")
+        paned.pack(fill="both", expand=True)
+
+        left = ttk.Frame(paned, padding=(12, 10, 6, 10))
+        self.v_search = tk.StringVar()
+        self.v_search.trace_add("write", lambda *_: self.refresh_tree())
+        self.f_search = ttk.Entry(left, textvariable=self.v_search)
+        self.f_search.pack(fill="x")
+        ttk.Label(left, text="Type to filter by name", style="Hint.TLabel").pack(anchor="w")
+
+        # Filters: type + shown/hidden, then type-specific ones (spell level, school, CR, ...)
+        filters = ttk.Frame(left)
+        filters.pack(fill="x", pady=(6, 0))
+        self.c_type = Choice(filters, [(None, "All types")], width=20, on_change=self._on_type_filter)
+        self.c_type.set_value(None)
+        self.c_type.pack(side="left")
+        self.c_status = Choice(filters, STATUS_FILTERS, on_change=self.refresh_tree)
+        self.c_status.set_value(None)
+        self.c_status.pack(side="left", padx=(6, 0))
+        self.btn_clear = ttk.Button(filters, text="Clear", width=6, command=self.clear_filters)
+        self.btn_clear.pack(side="right")
+        self.facet_row = ttk.Frame(left)
+        self.facet_row.pack(fill="x")
+        self.facet_choices = []  # [(Facet, Choice)]
+        self._facet_sig = None
+
+        tree_frame = ttk.Frame(left)
+        tree_frame.pack(fill="both", expand=True, pady=(6, 6))
+        self.tree = ttk.Treeview(tree_frame, columns=("info",), show="tree", selectmode="extended")
+        self.tree.column("#0", width=240, stretch=True)
+        self.tree.column("info", width=130, stretch=False, anchor="e")
+        self.tree.tag_configure("group", font=app.font_bold)
+        self.tree.tag_configure("group_hidden", font=app.font_bold, foreground="#a0a0a0")
+        self.tree.tag_configure("info", foreground="#777777")
+        self.tree.tag_configure("hidden", foreground="#a8a8a8")
+        vsb = ttk.Scrollbar(tree_frame, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscrollcommand=vsb.set)
+        self.tree.pack(side="left", fill="both", expand=True)
+        vsb.pack(side="right", fill="y")
+        self.tree.bind("<<TreeviewSelect>>", lambda _: self.on_tree_select())
+        self.tree.bind("<Double-1>", self._on_double_click)
+        self.tree.bind("<space>", lambda _: (self.toggle_selected(), "break")[1])
+        self.tree.bind("<Button-3>", self._on_right_click)
+        self.menu = tk.Menu(self, tearoff=False)
+        ttk.Label(left, text="Double-click an entry (or press Space) to hide or show it on the site. Right-click for more.",
+                  style="Hint.TLabel", wraplength=380, justify="left").pack(anchor="w")
+
+        self.buttons = ttk.Frame(left)
+        self.buttons.pack(fill="x")
+        self._build_buttons(self.buttons)
+        paned.add(left, weight=1)
+
+        self.right = ttk.Frame(paned)
+        paned.add(self.right, weight=3)
+        self.empty = ttk.Label(self.right, text="", style="Empty.TLabel", justify="center", anchor="center")
+
+    # --- implemented by the two tabs ---
+
+    def _build_header(self, header):
+        pass
+
+    def _build_buttons(self, bar):
+        pass
+
+    def book_id(self):
+        raise NotImplementedError
+
+    def book_name(self):
+        raise NotImplementedError
+
+    def groups(self):
+        """{prop: [entity]} of the open book."""
+        raise NotImplementedError
+
+    def pool(self, prop):
+        raise NotImplementedError
+
+    def open_entry(self, prop, idx):
+        raise NotImplementedError
+
+    def _unsaved_question(self):
+        raise NotImplementedError
+
+    def _save_current(self):
+        raise NotImplementedError
+
+    # --- list ---
+
+    def _book_label(self, sid, name):
+        return f"{name}  ({sid})" + ("   - hidden" if self.app.site.is_source_hidden(sid) else "")
+
+    # --- filters ---
+
+    def clear_filters(self):
+        self.v_search.set("")
+        self.c_type.set_value(None)
+        self.c_status.set_value(None)
+        self._facet_sig = None
+        self.refresh_tree()
+
+    def _on_type_filter(self):
+        self._facet_sig = None
+        self.refresh_tree()
+
+    def _sync_filters(self):
+        """Keep the type list and the type-specific dropdowns in step with the open book."""
+        groups = self.groups()
+        props = sorted((p for p, ents in groups.items() if ents), key=prop_order)
+        self.c_type.set_options([(None, "All types")] + [(p, f"{type_label(p, plural=True)} ({len(groups[p])})") for p in props])
+        prop = self.c_type.get_value()
+        sig = (self.book_id(), prop)
+        if sig == self._facet_sig:
+            return
+        self._facet_sig = sig
+        for child in self.facet_row.winfo_children():
+            child.destroy()
+        self.facet_choices = []
+        ents = [e for e in groups.get(prop, []) if isinstance(e, dict)] if prop else []
+        for facet in FACETS.get(prop, []):
+            counts = {}
+            for e in ents:
+                for v in facet.values(self, e):
+                    counts[v] = counts.get(v, 0) + 1
+            if len(counts) < 2:
+                continue
+            values = sorted(counts, key=lambda v: (facet.sort(v), str(v)))
+            choice = Choice(self.facet_row, [(None, f"Any {facet.label if facet.label.isupper() else facet.label.lower()}")] +
+                            [(v, f"{facet.label_of(v)} ({counts[v]})") for v in values], on_change=self.refresh_tree)
+            choice.set_value(None)
+            choice.pack(side="left", padx=(0, 6), pady=(6, 0))
+            self.facet_choices.append((facet, choice))
+
+    def _active_facets(self):
+        out = []
+        for facet, choice in self.facet_choices:
+            v = choice.get_value()
+            if v is not None and v is not CUSTOM:
+                out.append((facet, v))
+        return out
+
+    def is_filtered(self):
+        """True if the list doesn't show every entry of each listed section."""
+        return bool(self.v_search.get().strip() or self.c_status.get_value() or self._active_facets())
+
+    def filter_description(self):
+        parts = [facet.label_of(v) for facet, v in self._active_facets()]
+        status = self.c_status.get_value()
+        if status:
+            parts.append(f"{status} only")
+        if self.v_search.get().strip():
+            parts.append(f"\"{self.v_search.get().strip()}\"")
+        return ", ".join(str(p) for p in parts)
+
+    # --- list ---
+
+    def _book_label(self, sid, name):
+        return f"{name}  ({sid})" + ("   - hidden" if self.app.site.is_source_hidden(sid) else "")
+
+    def refresh_tree(self):
+        self._ignore_select = True
+        keep = set(self.tree.selection())
+        self.tree.delete(*self.tree.get_children())
+        if self.book_id():
+            self._sync_filters()
+            query = self.v_search.get().strip().lower()
+            only_prop, status, facets = self.c_type.get_value(), self.c_status.get_value(), self._active_facets()
+            site, src = self.app.site, self.book_id()
+            for prop, ents in sorted(self.groups().items(), key=lambda pe: prop_order(pe[0])):
+                if only_prop and prop != only_prop:
+                    continue
+                pairs = [(i, e) for i, e in enumerate(ents) if isinstance(e, dict)]
+                reasons = {i: site.hidden_reason(prop, e, src) for i, e in pairs}
+                shown = [(i, e) for i, e in pairs
+                         if (not query or query in display_name(prop, e).lower())
+                         and (not status or (reasons[i] is None) == (status == "shown"))
+                         and all(v in facet.values(self, e) for facet, v in facets)]
+                if not shown:
+                    continue
+                n_hidden = sum(1 for r in reasons.values() if r)
+                count = f"{len(shown)} of {len(pairs)}" if len(shown) != len(pairs) else f"{len(pairs)}"
+                count += "   all hidden" if n_hidden == len(pairs) else f"   {n_hidden} hidden" if n_hidden else ""
+                group = self.tree.insert("", "end", iid=f"g|{prop}", text=type_label(prop, plural=True), values=(count,), open=True,
+                                         tags=("group_hidden" if n_hidden == len(pairs) else "group",))
+                info_fn = TYPES[prop].info if prop in TYPES else None
+                for i, e in sorted(shown, key=lambda ie: display_name(prop, ie[1]).lower()):
+                    hidden = reasons[i] is not None
+                    self.tree.insert(group, "end", iid=f"e|{prop}|{i}", text=display_name(prop, e),
+                                     values=("hidden" if hidden else info_fn(e) if info_fn else "",), tags=("hidden" if hidden else "info",))
+            if self.editor:
+                keep = {f"e|{self.editor.prop}|{self.editor.index}"}
+            keep = [iid for iid in keep if self.tree.exists(iid)]
+            if keep:
+                self.tree.selection_set(keep)
+                self.tree.see(keep[0])
+        self.update_idletasks()
+        self._ignore_select = False
+
+    def _restore_selection(self):
+        self._ignore_select = True
+        if self.editor:
+            self.tree.selection_set(f"e|{self.editor.prop}|{self.editor.index}")
+        self.update_idletasks()
+        self._ignore_select = False
+
+    def _entry(self, iid):
+        _, prop, idx = iid.split("|")
+        return prop, self.groups()[prop][int(idx)]
+
+    def selection_items(self, sel=None):
+        """(items, section) for the selected rows. A heading stands for what is listed under it; it is a whole
+        section (hidden with one rule) only when nothing is filtered."""
+        sel = self.tree.selection() if sel is None else sel
+        if len(sel) == 1 and sel[0].startswith("g|") and not self.is_filtered():
+            prop = sel[0].split("|")[1]
+            return [(prop, e) for e in self.groups().get(prop, []) if isinstance(e, dict)], prop
+        items = []
+        for iid in sel:
+            if iid.startswith("e|"):
+                items.append(self._entry(iid))
+            else:
+                items += [self._entry(child) for child in self.tree.get_children(iid)]
+        return list({id(e): (p, e) for p, e in items}.values()), None
+
+    def on_tree_select(self):
+        if self._ignore_select:
+            return
+        sel = self.tree.selection()
+        if not sel:
+            return
+        if len(sel) == 1 and sel[0].startswith("e|"):
+            _, prop, idx = sel[0].split("|")
+            idx = int(idx)
+            if self.editor and (self.editor.prop, self.editor.index) == (prop, idx):
+                return
+            if not self.confirm_leave():
+                self._restore_selection()
+                return
+            self.open_entry(prop, idx)
+            return
+        if not self.confirm_leave():
+            self._restore_selection()
+            return
+        self.close_editor()
+        items, section = self.selection_items(sel)
+        if section:
+            title = type_label(section, plural=True)
+        elif len(sel) == 1:  # a heading, with filters on
+            prop = sel[0].split("|")[1]
+            title = f"{type_label(prop, plural=True)}: {self.filter_description()}"
+        else:
+            title = f"{len(items)} entries selected"
+        self.show_panel(title, items, section=section)
+
+    # --- quick hide / show ---
+
+    def _set_items_hidden(self, items, section, hidden):
+        if section:
+            self.set_section_hidden(section, hidden)
+        elif items:
+            self.set_entries_hidden(items, hidden)
+
+    def toggle_entry(self, prop, ent):
+        reason = self.app.site.hidden_reason(prop, ent, self.book_id())
+        if reason == "book":
+            self.app.set_status(f"\"{display_name(prop, ent)}\" is hidden because the whole book is hidden.")
+        elif reason == "section":
+            self.app.set_status(f"\"{display_name(prop, ent)}\" is hidden because all {type_label(prop, plural=True).lower()} "
+                                "of this book are hidden. Select the heading to show them.")
+        else:
+            self.set_entries_hidden([(prop, ent)], reason is None)
+
+    def toggle_selected(self):
+        """Space: hide the selection, or show it if it is all hidden already."""
+        items, section = self.selection_items()
+        if not items:
+            return
+        site, src = self.app.site, self.book_id()
+        all_hidden = all(site.hidden_reason(p, e, src) for p, e in items)
+        if len(items) == 1 and not section:
+            self.toggle_entry(*items[0])
+        else:
+            self._set_items_hidden(items, section, not all_hidden)
+
+    def _on_double_click(self, e):
+        iid = self.tree.identify_row(e.y)
+        if not iid.startswith("e|") or self.tree.identify_region(e.x, e.y) not in ("tree", "cell"):
+            return None  # headings: expand / collapse as usual
+        self.toggle_entry(*self._entry(iid))
+        return "break"
+
+    def _on_right_click(self, e):
+        iid = self.tree.identify_row(e.y)
+        if not iid:
+            return
+        if iid not in self.tree.selection():
+            self.tree.selection_set(iid)
+            self.update()
+        items, section = self.selection_items()
+        if not items:
+            return
+        what = (f"all {type_label(section, plural=True).lower()}" if section else
+                f"\"{display_name(*items[0])}\"" if len(items) == 1 else f"these {len(items)} entries")
+        self.menu.delete(0, "end")
+        self.menu.add_command(label=f"Hide {what} on the site", command=lambda: self._set_items_hidden(items, section, True))
+        self.menu.add_command(label=f"Show {what} on the site", command=lambda: self._set_items_hidden(items, section, False))
+        self._extend_menu(self.menu, items, section)
+        self.menu.tk_popup(e.x_root, e.y_root)
+
+    def _extend_menu(self, menu, items, section):
+        pass
+
+    # --- right-hand side ---
+
+    def show_empty(self, text):
+        self.empty.configure(text=text)
+        self.empty.pack(fill="both", expand=True)
+
+    def show_panel(self, title, items, section=None):
+        self.close_editor()
+        self.empty.pack_forget()
+        self.panel = SelectionPanel(self.right, self, title, items, section)
+        self.panel.pack(fill="both", expand=True)
+
+    def close_editor(self):
+        for w in (self.editor, self.panel):
+            if w:
+                w.destroy()
+        self.editor = self.panel = None
+
+    def _show_editor(self, editor):
+        self.close_editor()
+        self.empty.pack_forget()
+        self.editor = editor
+        editor.pack(fill="both", expand=True)
+        self._ignore_select = True
+        iid = f"e|{editor.prop}|{editor.index}"
+        if self.tree.exists(iid):
+            self.tree.selection_set(iid)
+            self.tree.see(iid)
+        self.update_idletasks()
+        self._ignore_select = False
+
+    def confirm_leave(self):
+        """True if it's OK to leave the current entry (saving it if the user wants)."""
+        if not self.editor or not self.editor.is_dirty():
+            return True
+        answer = messagebox.askyesnocancel("Unsaved changes", self._unsaved_question(), parent=self)
+        if answer is None:
+            return False
+        if answer:
+            return self._save_current()
+        return True
+
+    # --- hide / show on the site ---
+
+    def refresh_site_state(self):
+        sid = self.book_id()
+        self.v_book_shown.set(not (sid and self.app.site.is_source_hidden(sid)))
+        self.cb_book_shown.state(["!disabled"] if sid else ["disabled"])
+        self._refresh_book_list_labels()
+        self.refresh_tree()
+        if self.editor:
+            self.editor.refresh_shown()
+        if self.panel:
+            self.panel.refresh()
+
+    def _refresh_book_list_labels(self):
+        pass
+
+    def toggle_book(self):
+        sid = self.book_id()
+        if not sid:
+            return
+        show = self.v_book_shown.get()
+        if not show and sid.upper() in CORE_SOURCES and not messagebox.askyesno(
+                "Hide a core book?", f"Hiding {self.book_name()} removes most of the site's core content (classes, races, "
+                                     "common items, ...). Hide it anyway?", icon="warning", parent=self):
+            self.v_book_shown.set(True)
+            return
+        self.app.site.update(add_sources=() if show else [sid], remove_sources=[sid] if show else ())
+        self.app.on_site_changed(f"{self.book_name()} is now {'shown' if show else 'hidden'} on the site.")
+
+    def _rows_for(self, items):
+        src, rows = self.book_id(), []
+        for prop, ent in items:
+            rows.append(exclude_row(prop, ent, src))
+            rows += related_rows(prop, ent, self.pool, src)
+        return rows
+
+    def set_entries_hidden(self, items, hidden):
+        rows = self._rows_for(items)
+        self.app.site.update(add_rows=rows if hidden else (), remove_rows=() if hidden else rows)
+        what = f"\"{display_name(*items[0])}\"" if len(items) == 1 else f"{len(items)} entries"
+        self.app.on_site_changed(f"{what} {'hidden' if hidden else 'shown'} on the site.")
+
+    def set_section_hidden(self, prop, hidden):
+        src = self.book_id()
+        entry_rows = self._rows_for([(prop, e) for e in self.groups().get(prop, []) if isinstance(e, dict)])
+        sect = section_rows(prop, src)
+        if sect is None:
+            self.app.site.update(add_rows=entry_rows if hidden else (), remove_rows=() if hidden else entry_rows)
+        elif hidden:
+            self.app.site.update(add_rows=sect, remove_rows=entry_rows)  # the section row covers them all
+        else:
+            self.app.site.update(remove_rows=sect + entry_rows)
+        self.app.on_site_changed(f"All {type_label(prop, plural=True).lower()} of {self.book_name()} {'hidden' if hidden else 'shown'} on the site.")
+
+
+class CustomPane(BookPane):
+    """"My books": the custom books in homebrew/."""
+
+    def __init__(self, master, app):
+        self.book = None
+        self.books = []
+        super().__init__(master, app)
+        self.tree.bind("<Delete>", lambda _: self.delete_entry())
+
+    def _build_header(self, header):
+        ttk.Button(header, text="Reload", command=self.reload).pack(side="left")
+
+    def _build_buttons(self, bar):
+        self.btn_new = ttk.Menubutton(bar, text="+ New")
+        menu = tk.Menu(self.btn_new, tearoff=False)
+        for prop in TYPES:
+            menu.add_command(label=TYPES[prop].label, command=lambda p=prop: self.new_entry(p))
+            if prop == MAIN_TYPES[-1]:
+                menu.add_separator()
+        self.btn_new["menu"] = menu
+        self.btn_new.pack(side="left")
+        self.btn_import = ttk.Button(bar, text="Import...", command=self.import_json)
+        self.btn_import.pack(side="left", padx=4)
+        self.btn_dup = ttk.Button(bar, text="Duplicate", command=self.duplicate_entry)
+        self.btn_dup.pack(side="left")
+        self.btn_del = ttk.Button(bar, text="Delete", command=self.delete_entry)
+        self.btn_del.pack(side="left", padx=4)
+
+    def book_id(self):
+        return self.book.id if self.book else None
+
+    def book_name(self):
+        return self.book.name if self.book else ""
+
+    def groups(self):
+        return {p: self.book.data[p] for p in self.book.props()} if self.book else {}
+
+    def pool(self, prop):
+        return self.book.data.get(prop, []) if self.book else []
+
+    def spell_classes(self, ent):
+        return ent.get("classes")
+
+    def _unsaved_question(self):
+        return f"Save changes to \"{self.editor.saved.get('name', '')}\"?"
+
+    def _save_current(self):
+        return self.save_entry()
+
+    def _refresh_book_list_labels(self):
+        cur = self.c_book.current()
+        self.c_book.configure(values=[self._book_label(b.id, b.name) for b in self.books])
+        if cur >= 0:
+            self.c_book.current(cur)
+
+    # --- books ---
+
+    def reload(self):
+        if not self.confirm_leave():
+            return
+        self.books, errors = list_books()
+        self._refresh_book_list_labels()
+        if errors:
+            messagebox.showwarning("Some books couldn't be read", "\n".join(errors), parent=self)
+        keep = self.book.id if self.book else None
+        idx = next((i for i, b in enumerate(self.books) if b.id == keep), 0)
+        if self.books:
+            self.c_book.current(idx)
+            self.open_book(self.books[idx])
+        else:
+            self.book = None
+            self.c_book.set("")
+            self.l_path.configure(text="")
+            self.close_editor()
+            self.refresh_site_state()
+            self.show_empty("No custom books yet.\n\nCreate one in the Source Manager (tools/faleria-manager.bat),\nthen click Reload.")
+        for btn in (self.btn_new, self.btn_import, self.btn_dup, self.btn_del):
+            btn.state(["!disabled"] if self.books else ["disabled"])
+
+    def on_book_selected(self):
+        idx = self.c_book.current()
+        if self.book and idx >= 0 and self.books[idx].id == self.book.id:
+            return
+        if not self.confirm_leave():
+            self.c_book.current(next(i for i, b in enumerate(self.books) if b.id == self.book.id))
+            return
+        self.open_book(self.books[idx])
+
+    def open_book(self, book):
+        self.book = book
+        self.c_book.current(self.books.index(book))
+        self.l_path.configure(text=f"homebrew/{book.path.name}")
+        self.close_editor()
+        self.refresh_site_state()
+        total = sum(len(book.data[p]) for p in book.props())
+        self.show_empty("Select an entry on the left, or create one with \"+ New\"." if total else
+                        "This book is empty.\n\nAdd content with \"+ New\" or \"Import...\",\nor save your own version of an official entry.")
+        self.app.set_status(f"Opened {book.name}: {total} entr{'y' if total == 1 else 'ies'}.")
+
+    def find_book(self, book_id):
+        return next((b for b in self.books if b.id == book_id), None)
+
+    # --- entries ---
+
+    def open_entry(self, prop, idx):
+        self._show_editor(EntityEditor(self.right, self, prop, idx, self.book.data[prop][idx]))
+
+    def save_entry(self):
+        ed = self.editor
+        if not ed:
+            return False
+        try:
+            ent = ed.value()
+        except FormError as ex:
+            messagebox.showerror("Can't save", str(ex), parent=self)
+            return False
+        name = str(ent.get("name", "")).strip()
+        if not name:
+            messagebox.showerror("Can't save", "The entry needs a name.", parent=self)
+            return False
+        ent.setdefault("source", self.book.id)
+        if ent["source"] != self.book.id and not messagebox.askyesno(
+                "Different source", f"This entry's source is \"{ent['source']}\", not this book's ID (\"{self.book.id}\"). "
+                                    "It won't be listed under this book on the site. Save anyway?", parent=self):
+            return False
+        if self.book.find(ed.prop, name, exclude_index=ed.index) is not None:
+            messagebox.showerror("Name already used", f"This book already has a {type_label(ed.prop).lower()} named \"{name}\". "
+                                                      "Names must be unique per type.", parent=self)
+            return False
+        # A hidden entry stays hidden when renamed
+        old_row, new_row = exclude_row(ed.prop, ed.saved, self.book.id), exclude_row(ed.prop, ent, self.book.id)
+        if row_key(old_row) != row_key(new_row) and self.app.site.is_row_hidden(old_row):
+            self.app.site.update(add_rows=[new_row], remove_rows=[old_row])
+        self.book.data[ed.prop][ed.index] = ent
+        self.book.save()
+        ed.mark_saved(ent)
+        self.refresh_tree()
+        self.app.set_status(f"Saved \"{name}\" to homebrew/{self.book.path.name}.")
+        return True
+
+    def _selected(self):
+        sel = self.tree.selection()
+        if len(sel) != 1 or not sel[0].startswith("e|"):
+            return None
+        _, prop, idx = sel[0].split("|")
+        return prop, int(idx)
+
+    def new_entry(self, prop):
+        if not self.book or not self.confirm_leave():
+            return
+        ent = TYPES[prop].template(self.book.id)
+        ent["name"] = self.book.unique_name(prop, ent["name"])
+        items = self.book.items(prop)
+        items.append(ent)
+        self.book.save()
+        self.close_editor()
+        self.refresh_tree()
+        self.open_entry(prop, len(items) - 1)
+        self.editor.form.f_name.focus_set()
+        self.editor.form.f_name.select_range(0, "end")
+        self.app.set_status(f"Created \"{ent['name']}\". Fill it in and click Save entry.")
+
+    def duplicate_entry(self):
+        target = self._selected()
+        if not target or not self.confirm_leave():
+            return
+        prop, idx = target
+        ent = copy.deepcopy(self.book.data[prop][idx])
+        ent["name"] = self.book.unique_name(prop, f"{ent.get('name', '')} (copy)")
+        self.book.data[prop].insert(idx + 1, ent)
+        self.book.save()
+        self.close_editor()
+        self.refresh_tree()
+        self.open_entry(prop, idx + 1)
+        self.app.set_status(f"Duplicated as \"{ent['name']}\".")
+
+    def delete_entry(self):
+        target = self._selected()
+        if not target:
+            return
+        prop, idx = target
+        ent = self.book.data[prop][idx]
+        name = ent.get("name", "")
+        if not messagebox.askyesno("Delete entry?", f"Delete the {type_label(prop).lower()} \"{name}\" from {self.book.name}?",
+                                   icon="warning", parent=self):
+            return
+        self.close_editor()
+        row = exclude_row(prop, ent, self.book.id)
+        if self.app.site.is_row_hidden(row):
+            self.app.site.update(remove_rows=[row])
+        del self.book.data[prop][idx]
+        self.book.save()
+        self.refresh_tree()
+        self.show_empty("Deleted. Select another entry, or create one with \"+ New\".")
+        self.app.set_status(f"Deleted \"{name}\".")
+
+    def import_json(self):
+        if not self.book or not self.confirm_leave():
+            return
+        dialog = ImportDialog(self.app, self.book)
+        self.wait_window(dialog)
+        if not dialog.result:
+            return
+        pairs, replace = dialog.result
+        added, replaced, skipped = 0, 0, []
+        last = None
+        for prop, ent in pairs:
+            items = self.book.items(prop)
+            existing = self.book.find(prop, str(ent.get("name", "")))
+            if existing is not None and ent.get("source") == self.book.id:
+                if replace:
+                    items[existing] = ent
+                    replaced += 1
+                    last = (prop, existing)
+                else:
+                    skipped.append(ent.get("name"))
+                continue
+            items.append(ent)
+            added += 1
+            last = (prop, len(items) - 1)
+        self.book.save()
+        self.close_editor()
+        self.refresh_tree()
+        if last:
+            self.open_entry(*last)
+        msg = f"Imported {added} new, replaced {replaced}" + (f", skipped {len(skipped)} (same name)" if skipped else "") + "."
+        self.app.set_status(msg)
+        unknown = sorted({p for p, _ in pairs if p not in TYPES})
+        if unknown:
+            messagebox.showinfo("Imported", f"{msg}\n\nThese types have no form and are edited as JSON: {', '.join(unknown)}.", parent=self)
+
+    def add_own_version(self, book, prop, ent):
+        """Put an entry into a book (replacing one with the same name), save, and open it. Returns False if cancelled."""
+        existing = book.find(prop, str(ent.get("name", "")))
+        if existing is not None:
+            if not messagebox.askyesno("Replace?", f"{book.name} already has a {type_label(prop).lower()} named \"{ent['name']}\". "
+                                                   "Replace it with this version?", parent=self):
+                return False
+            book.data[prop][existing] = ent
+            idx = existing
+        else:
+            book.items(prop).append(ent)
+            idx = len(book.data[prop]) - 1
+        book.save()
+        if self.book is not book:
+            if not self.confirm_leave():
+                return True
+            self.open_book(book)
+        else:
+            self.close_editor()
+        self.refresh_tree()
+        self.open_entry(prop, idx)
+        return True
+
+
+class OfficialPane(BookPane):
+    """"Official books": everything in data/. Read-only: hide parts of it, or save your own version of an entry."""
+
+    def __init__(self, master, app):
+        self.index = None
+        self.source = None
+        super().__init__(master, app)
+        self.show_empty("Loading official content...")
+
+    def _build_buttons(self, bar):
+        ttk.Label(bar, text="Official content is never changed.\nSelect entries to hide them, or to save your own version.",
+                  style="Hint.TLabel", justify="left").pack(side="left")
+
+    def ensure_loaded(self):
+        if self.index is not None:
+            return
+        self.app.set_status("Loading official content...")
+        self.app.config(cursor="watch")
+        self.app.update_idletasks()
+        try:
+            self.index = OfficialIndex()
+        finally:
+            self.app.config(cursor="")
+        self._refresh_book_list_labels()
+        ids = [sid for sid, _ in self.index.books]
+        self.open_source(ids[ids.index("PHB")] if "PHB" in ids else ids[0] if ids else None)
+
+    def book_id(self):
+        return self.source
+
+    def book_name(self):
+        return dict(self.index.books).get(self.source, self.source or "") if self.index else ""
+
+    def groups(self):
+        return self.index.content.get(self.source, {}) if self.index and self.source else {}
+
+    def pool(self, prop):
+        return self.index.pool(prop) if self.index else []
+
+    def spell_classes(self, ent):
+        return ent.get("classes") or self.index.spell_classes(ent)
+
+    def _unsaved_question(self):
+        return f"Save your changes to \"{self.editor.saved.get('name', '')}\" as your own version?"
+
+    def _save_current(self):
+        return self.save_copy()
+
+    def _refresh_book_list_labels(self):
+        if not self.index:
+            return
+        cur = self.c_book.current()
+        self.c_book.configure(values=[self._book_label(sid, name) for sid, name in self.index.books])
+        if cur >= 0:
+            self.c_book.current(cur)
+
+    def on_book_selected(self):
+        idx = self.c_book.current()
+        sid = self.index.books[idx][0]
+        if sid == self.source:
+            return
+        if not self.confirm_leave():
+            self.c_book.current([s for s, _ in self.index.books].index(self.source))
+            return
+        self.open_source(sid)
+
+    def open_source(self, sid):
+        self.source = sid
+        self.close_editor()
+        if sid:
+            self.c_book.current([s for s, _ in self.index.books].index(sid))
+            total = sum(len(v) for v in self.groups().values())
+            self.l_path.configure(text=f"official: {sid}")
+            self.show_empty("Select an entry to see it, hide it, or save your own version of it.\n"
+                            "Select a heading (e.g. \"Spells\") to hide or show all of it.")
+            self.app.set_status(f"Opened {self.book_name()}: {total} entries.")
+        self.refresh_site_state()
+
+    def open_entry(self, prop, idx):
+        ent = self.index.view_entity(prop, self.groups()[prop][idx])
+        self._show_editor(EntityEditor(self.right, self, prop, idx, ent, official=True))
+
+    def save_copy(self):
+        ed = self.editor
+        if not ed or ed.prop in NO_COPY_PROPS:
+            return False
+        try:
+            ent = ed.value()
+        except FormError as ex:
+            messagebox.showerror("Can't save", str(ex), parent=self)
+            return False
+        custom = self.app.custom
+        if not custom.books:
+            messagebox.showinfo("No books yet", "Your version is saved into one of your own books, and you don't have any yet.\n\n"
+                                                "Create one in the Source Manager (tools/faleria-manager.bat), then click Reload in \"My books\".",
+                                parent=self)
+            return False
+        result = ask_copy_target(self.app, custom.books, custom.book, display_name(ed.prop, ed.saved), self.book_name())
+        if not result:
+            return False
+        book, hide = result
+        original = self.groups()[ed.prop][ed.index]
+        mine = make_own_version(ent, book.id)
+        if not custom.add_own_version(book, ed.prop, mine):
+            return False
+        if hide:
+            self.app.site.update(add_rows=self._rows_for([(ed.prop, original)]))
+        ed.mark_saved(ed.saved)  # drop the unsaved edits here: they now live in your book
+        self.app.nb.select(custom)
+        self.app.on_site_changed(f"Saved your version of \"{mine['name']}\" to {book.name}"
+                                 + (f"; the original in {self.book_name()} is hidden." if hide else "."))
+        return True
+
+
+def ask_copy_target(app, books, default, name, source_name):
+    """Ask which book gets your version, and whether to hide the original. Returns (book, hide) or None."""
+    dialog = CopyDialog(app, books, default, name, source_name)
+    app.wait_window(dialog)
+    return dialog.result
+
+
+class CopyDialog(tk.Toplevel):
+    def __init__(self, app, books, default, name, source_name):
+        super().__init__(app)
+        self.books = books
+        self.result = None
+        self.title("Save as my version")
+        self.transient(app)
+        self.resizable(False, False)
+        body = ttk.Frame(self, padding=18)
+        body.pack(fill="both", expand=True)
+        ttk.Label(body, text="Save as my version", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(body, text=f"Your version of \"{name}\" will be saved in:").pack(anchor="w", pady=(8, 4))
+        self.c_book = ttk.Combobox(body, state="readonly", width=48, values=[f"{b.name}  ({b.id})" for b in books])
+        self.c_book.current(books.index(default) if default in books else 0)
+        self.c_book.pack(anchor="w")
+        self.v_hide = tk.BooleanVar(value=True)
+        ttk.Checkbutton(body, text=f"Hide the original from {source_name} on the site", variable=self.v_hide).pack(anchor="w", pady=(12, 0))
+        ttk.Label(body, text="Recommended, so the site doesn't list both versions.", style="Hint.TLabel").pack(anchor="w", padx=(22, 0))
+        buttons = ttk.Frame(body)
+        buttons.pack(fill="x", pady=(16, 0))
+        ttk.Button(buttons, text="Save", style="Accent.TButton", command=self.ok).pack(side="right")
+        ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right", padx=6)
+        self.bind("<Return>", lambda _: self.ok())
+        self.bind("<Escape>", lambda _: self.destroy())
+        self.grab_set()
+
+    def ok(self):
+        self.result = (self.books[self.c_book.current()], self.v_hide.get())
+        self.destroy()
+
+
+class ImportDialog(tk.Toplevel):
+    def __init__(self, app, book):
+        super().__init__(app)
+        self.app, self.book = app, book
+        self.result = None
+        self.title("Import JSON")
+        self.geometry("760x560")
+        self.transient(app)
+
+        body = ttk.Frame(self, padding=16)
+        body.pack(fill="both", expand=True)
+        ttk.Label(body, text="Import JSON", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(body, text="Paste one entry, a list of entries, or a whole homebrew file (e.g. exported from the site's homebrew builder).",
+                  style="Hint.TLabel").pack(anchor="w", pady=(0, 8))
+
+        bar = ttk.Frame(body)
+        bar.pack(fill="x", pady=(0, 6))
+        ttk.Button(bar, text="Load .json file...", command=self.load_file).pack(side="left")
+        pack_label(bar, "Type", padx=(16, 6))
+        self.c_type = Choice(bar, [(None, "Auto-detect")] + [(p, TYPES[p].label) for p in TYPES])
+        self.c_type.set_value(None)
+        self.c_type.pack(side="left")
+
+        self.text = tk.Text(body, wrap="none", font=app.font_mono, relief="solid", borderwidth=1, highlightthickness=0, padx=6, pady=4)
+        self.text.pack(fill="both", expand=True)
+
+        opts = ttk.Frame(body)
+        opts.pack(fill="x", pady=(8, 0))
+        self.v_source = tk.BooleanVar(value=True)
+        ttk.Checkbutton(opts, text=f"Move into this book (set source to {book.id}; drops page numbers, art and reprint links)",
+                        variable=self.v_source).pack(anchor="w")
+        self.v_replace = tk.BooleanVar(value=True)
+        ttk.Checkbutton(opts, text="Replace entries that have the same name (otherwise they are skipped)", variable=self.v_replace).pack(anchor="w")
+
+        buttons = ttk.Frame(body)
+        buttons.pack(fill="x", pady=(12, 0))
+        ttk.Button(buttons, text="Import", style="Accent.TButton", command=self.ok).pack(side="right")
+        ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right", padx=6)
+
+        self.grab_set()
+        self.text.focus_set()
+
+    def load_file(self):
+        path = filedialog.askopenfilename(parent=self, title="Choose a JSON file", filetypes=[("JSON", "*.json"), ("All files", "*.*")])
+        if path:
+            with open(path, encoding="utf-8") as f:
+                self.text.delete("1.0", "end")
+                self.text.insert("1.0", f.read())
+
+    def ok(self):
+        prop = self.c_type.get_value()
+        try:
+            self.result = (parse_import(self.text.get("1.0", "end"), None if prop is CUSTOM else prop, self.book.id, self.v_source.get()),
+                           self.v_replace.get())
+        except FormError as ex:
+            messagebox.showerror("Can't import", str(ex), parent=self)
+            return
+        self.destroy()
+
+
+class App(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title("FaleriaTools - Content Editor")
+        self.geometry("1320x820")
+        self.minsize(1040, 620)
+        self._setup_style()
+        self.site = SiteConfig()
+
+        self.nb = ttk.Notebook(self, style="Main.TNotebook")
+        self.nb.pack(fill="both", expand=True, padx=6, pady=(6, 0))
+        self.custom = CustomPane(self.nb, self)
+        self.official = OfficialPane(self.nb, self)
+        self.nb.add(self.custom, text="   My books   ")
+        self.nb.add(self.official, text="   Official books   ")
+        self.nb.bind("<<NotebookTabChanged>>", lambda _: self._on_tab())
+
+        ttk.Separator(self).pack(fill="x", pady=(6, 0))
+        self.l_status = ttk.Label(self, text="", style="Hint.TLabel", padding=(14, 4))
+        self.l_status.pack(fill="x")
+
+        self.bind_all("<MouseWheel>", self._on_wheel)
+        self.bind_class("TCombobox", "<MouseWheel>", lambda e: (self._on_wheel(e), "break")[1])
+        self.bind("<Control-s>", lambda _: self.pane()._save_current())
+        self.bind("<Control-d>", lambda _: self.custom.duplicate_entry() if self.pane() is self.custom else None)
+        self.bind("<Control-f>", lambda _: self.pane().f_search.focus_set())
+        self.protocol("WM_DELETE_WINDOW", self.on_close)
+
+        self.custom.reload()
+
+    def pane(self):
+        return self.official if self.nb.select() == str(self.official) else self.custom
+
+    def _on_tab(self):
+        if self.pane() is self.official:
+            self.official.ensure_loaded()
+
+    def on_site_changed(self, message=None):
+        for pane in (self.custom, self.official):
+            pane.refresh_site_state()
+        if message:
+            self.set_status(f"{message}   Saved to faleria-config.json.")
+
+    # --- look and feel ---
+
+    def _setup_style(self):
+        style = ttk.Style(self)
+        if "vista" in style.theme_names():
+            style.theme_use("vista")
+        elif "clam" in style.theme_names():
+            style.theme_use("clam")
+        base = tkfont.nametofont("TkDefaultFont")
+        base.configure(size=10)
+        tkfont.nametofont("TkTextFont").configure(size=10)
+        family = base.actual("family")
+        self.font_bold = (family, 10, "bold")
+        self.font_mono = ("Consolas", 10) if "Consolas" in tkfont.families() else ("Courier New", 10)
+        style.configure("Title.TLabel", font=(family, 16, "bold"))
+        style.configure("Kicker.TLabel", font=(family, 8, "bold"), foreground="#2f6fd0")
+        style.configure("Section.TLabel", font=(family, 10, "bold"))
+        style.configure("Hint.TLabel", foreground="#808080")
+        style.configure("Empty.TLabel", foreground="#909090", font=(family, 11))
+        style.configure("Accent.TButton", font=(family, 10, "bold"))
+        style.configure("Treeview", rowheight=26)
+        style.configure("TNotebook.Tab", padding=(10, 4))
+        style.configure("Main.TNotebook.Tab", padding=(14, 6), font=(family, 10, "bold"))
+
+    def _on_wheel(self, e):
+        w = self.winfo_containing(e.x_root, e.y_root)
+        while w is not None:
+            if isinstance(w, (tk.Text, tk.Listbox, ttk.Treeview)):
+                return
+            if isinstance(w, ScrollFrame):
+                w.scroll(e.delta)
+                return
+            w = w.master
+
+    def set_status(self, text):
+        self.l_status.configure(text=text)
+
+    def on_close(self):
+        if self.custom.confirm_leave() and self.official.confirm_leave():
+            self.destroy()
+
+# endregion
+
+
+if __name__ == "__main__":
+    App().mainloop()
