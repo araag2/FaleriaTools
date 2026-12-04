@@ -12,12 +12,67 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1796340525,
+		"dateLastModified": 1796409484,
 		"edition": "classic"
 	},
 	"race": [
 		{
-			"name": "New Race",
+			"name": "Dwarf",
+			"source": "FBG",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Elf",
+			"source": "FBG",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Flakanner",
+			"source": "FBG",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Half-Troll",
+			"source": "FBG",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Human",
+			"source": "FBG",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Orc",
 			"source": "FBG",
 			"size": [
 				"M"
