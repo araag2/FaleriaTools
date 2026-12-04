@@ -12,7 +12,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1796409484,
+		"dateLastModified": 1796410064,
 		"edition": "classic"
 	},
 	"race": [
@@ -22,7 +22,7 @@
 			"size": [
 				"M"
 			],
-			"speed": 30,
+			"speed": 25,
 			"entries": [
 				"Describe the race."
 			]
