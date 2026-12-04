@@ -12,7 +12,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1796410710,
+		"dateLastModified": 1796411219,
 		"edition": "classic"
 	},
 	"race": [
@@ -28,7 +28,51 @@
 					"type": "entries",
 					"name": "Creature Type",
 					"entries": [
-						"[color=rgb(255, 194, 102)]Dwarves [/color]are 1,20-1,50 meters tall, average 68 kg and are humanoids. Dwarves reach adulthood at the age of 54 but are considered young until the age of 75. On average, they live about 250 years."
+						"Dwarves are 1,20-1,50 meters tall, average 68 kg and are humanoids. Dwarves reach adulthood at the age of 54 but are considered young until the age of 75. On average, they live about 250 years."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Size and Speed",
+					"entries": [
+						"Your size is Medium and your base walking speed is 25 feet."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Dwarven Ability Score Increase",
+					"entries": [
+						"You may choose to increase an ability score by 2 and one other ability score by 1 or increase three different ability scores by 1. Your Constituiton score maximum is 22, instead of the normal 20."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Stonevision",
+					"entries": [
+						"While underground, you can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it was dim light. You can’t discern color in darkness, only shades of gray."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Dwarven Cunning",
+					"entries": [
+						"The dwarves learned a lot of Yilvor’s techniques while in his forge. While forging an item you can choose to substitute one of it’s ingredients for another of the same cost or rarity.",
+						"Additionaly, while casting a spell that requires material components, you can choose to substitute one of it’s components for another of the same cost."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Craft Expertise",
+					"entries": [
+						"You gain expertise with one crafting tool of your choice from: smith’s tools, mason’s tools, brewer's supplies or cook’s utensils.",
+						"When you use Dwarven Cunning with a tool with which you are proficient, you get advantage with said tool for that craft as well."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Mortal Subtype",
+					"entries": [
+						"Four subtypes are available: Forged Dwarves, Glacial Dwarves, Ironroot Dwarves and Monad Dwarves."
 					]
 				}
 			]
@@ -86,6 +130,37 @@
 			"speed": 30,
 			"entries": [
 				"Describe the race."
+			]
+		}
+	],
+	"subrace": [
+		{
+			"name": "Forged",
+			"source": "FBG",
+			"raceName": "Dwarf",
+			"raceSource": "FBG",
+			"entries": [
+				{
+					"type": "entries",
+					"name": "Mortal Subtype",
+					"entries": [
+						"Forged Dwarves are strong and well adjusted to live in warm and dry environments. Native to the Scanduri continent, these dark gray skinned smiths present red or orange eye and hair colors. Their cities are mostly found deep beneath the desert sands and far away from the demonic gate they once helped to defend. Cursed by Abyssa to lose their once great regenerative abilities, this dwarven society has withdrawn from the demonic war in fear of losing more of themselves."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Fiery Skin",
+					"entries": [
+						"You have resistance to fire damage. Additionally, once per turn, any creature that grapples you or otherwise comes into direct contact with your skin must succeed on a DC 12 Dexterity saving throw or take 1d4 fire damage. If a creature continues to touch your skin they suffer an additional 1d4 fire damage at the start of your next turn."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Creator's Knowledge",
+					"entries": [
+						"When using a weapon you crafted, if you miss an attack you may try again. You can use this feature only once per initiative and you regain this use after you roll for a new iniative."
+					]
+				}
 			]
 		}
 	]
