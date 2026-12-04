@@ -12,7 +12,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1796410064,
+		"dateLastModified": 1796410496,
 		"edition": "classic"
 	},
 	"race": [
@@ -24,7 +24,13 @@
 			],
 			"speed": 25,
 			"entries": [
-				"Describe the race."
+				{
+					"type": "entries",
+					"name": "Creature Type",
+					"entries": [
+						"[color=rgb(255, 194, 102)]Dwarves [/color]are 1,20-1,50 meters tall, average 68 kg and are humanoids. Dwarves reach adulthood at the age of 54 but are considered young until the age of 75. On average, they live about 250 years."
+					]
+				}
 			]
 		},
 		{
