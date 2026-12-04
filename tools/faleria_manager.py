@@ -74,16 +74,43 @@ class Source:
         return self.custom_file is not None
 
 
+def _js_string(expr, consts):
+    """Value of a simple JS string expression: "text", `text ${Parser.X}`, or Parser.X. None otherwise."""
+    expr = expr.strip()
+    if m := re.fullmatch(r'"([^"\\]*)"', expr):
+        return m.group(1)
+    if m := re.fullmatch(r"Parser\.(\w+)", expr):
+        return consts.get(m.group(1))
+    if m := re.fullmatch(r"`([^`\\]*)`", expr):
+        parts = re.split(r"\$\{Parser\.(\w+)\}", m.group(1))
+        values = [consts.get(name) for name in parts[1::2]]
+        if None in values:
+            return None
+        return "".join(p if i % 2 == 0 else values[i // 2] for i, p in enumerate(parts))
+    return None
+
+
+def _parser_constants(parser):
+    """Every `Parser.NAME = <string expression>;` in parser.js, with templates and references resolved."""
+    raw = dict(re.findall(r"^Parser\.(\w+) = (.+);$", parser, re.MULTILINE))
+    consts = {}
+    for _ in range(5):  # a few passes resolve constants built from other constants
+        for name, expr in raw.items():
+            if name not in consts and (value := _js_string(expr, consts)) is not None:
+                consts[name] = value
+    return consts
+
+
 def load_official_sources():
     """Every official source the site knows about (read-only), sorted by name."""
     out = {}
 
     # 1. Parser source definitions: every source the site knows about
     parser = (REPO / "js" / "parser.js").read_text(encoding="utf-8")
-    const_to_id = dict(re.findall(r'^Parser\.(SRC_\w+) = "([^"]+)";', parser, re.MULTILINE))
-    for const, full in re.findall(r'^Parser\.SOURCE_JSON_TO_FULL\[Parser\.(SRC_\w+)\] = "([^"]+)";', parser, re.MULTILINE):
-        if const in const_to_id:
-            sid = const_to_id[const]
+    consts = _parser_constants(parser)
+    for const, expr in re.findall(r'^Parser\.SOURCE_JSON_TO_FULL\[Parser\.(\w+)\] = (.+);$', parser, re.MULTILINE):
+        sid, full = consts.get(const), _js_string(expr, consts)
+        if sid and full:
             out[sid] = Source(sid, full, "Other")
 
     # 2. Books and adventures: nicer names, groups and dates
@@ -92,6 +119,11 @@ def load_official_sources():
             sid = ent.get("source") or ent.get("id")
             kind = default_kind or GROUP_LABELS.get(ent.get("group"), "Other")
             out[sid] = Source(sid, ent.get("name", sid), kind, ent.get("published", ""))
+
+    # 3. Collections whose parts are adventures (e.g. TftYP for TftYP-AtG, ...) are adventures too
+    for src in out.values():
+        if src.kind == "Other" and any(o.kind == "Adventure" and o.id.startswith(f"{src.id}-") for o in out.values()):
+            src.kind = "Adventure"
 
     return sorted(out.values(), key=lambda s: (s.name.lower(), s.id))
 

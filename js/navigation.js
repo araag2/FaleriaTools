@@ -87,7 +87,7 @@ class NavBar {
 		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "classes.html", aText: "Classes"});
 		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "backgrounds.html", aText: "Backgrounds"});
 		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "feats.html", aText: "Feats"});
-		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "races.html", aText: "Races"});
+		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "races.html", aText: "Mortal Types"});
 		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "charcreationoptions.html", aText: "Other Character Creation Options"});
 		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "optionalfeatures.html", aText: "Other Options & Features"});
 		this._addElement_divider({keyPath: [NavBar._CAT_PLAYER]});

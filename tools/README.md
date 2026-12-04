@@ -27,6 +27,8 @@ The editor has two tabs: **My books** for your own books, and **Official books**
 3. Fill in the form, then click **Save entry** (or press Ctrl+S). Each save is written straight to the book's file.
 4. Every entry has a **JSON** tab for anything the form doesn't cover. Fields the form can't show are marked `(custom, see JSON)` and are never lost.
 
+**Subraces** (the site calls races "Mortal Types"): pick **+ New → Subrace**, give it a name, and choose its **Race** from the list: one of your own races or an official one, such as the Player's Handbook Elf. On the site a subrace appears as "Race (Subrace)", for example "Elf (Moon)". It gets everything from its race, so only list what it adds. If you rename one of your races, its subraces are updated to match.
+
 Text boxes use a simple format. Leave a blank line between paragraphs. Start a line with `- ` for a bullet or `## ` for a heading. **Insert tag** adds dice rolls, attacks and links, for example `{@damage 2d6}` or `{@spell fireball}`.
 
 ### Official books

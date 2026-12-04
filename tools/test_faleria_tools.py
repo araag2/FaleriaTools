@@ -479,6 +479,82 @@ def test_official_pane():
     print("  app smoke test (Official books): hide section / entries / book, save my version OK")
 
 
+def test_subraces():
+    """Subrace form (every official subrace round-trips), parent race choice, name clashes, and renaming a race."""
+    subs = load_all("races.json", "subrace")
+    nb = ttk.Notebook(ROOT)
+    form = fc.SubraceForm(nb)
+    bad = []
+    for e in subs:
+        form.load(e)
+        if form.dump() != e:
+            bad.append(f"{e.get('name')} ({e.get('raceName')})")
+    check(not bad, f"subrace round-trip: {bad[:5]}")
+    nb.destroy()
+    check(fc.guess_prop({"name": "Sea", "raceName": "Elf", "raceSource": "PHB"}) == "subrace", "import detects subraces")
+
+    with TempRepo() as repo:
+        app = fc.App()
+        app.withdraw()
+        app.update()
+        pane = app.custom
+        pane.new_entry("race")
+        pane.editor.form.f_name.set_text("Sylvan")
+        check(pane.save_entry(), "save race")
+        pane.new_entry("subrace")
+        ed = pane.editor
+        check(ed.form.c_race.get_value() == ("Sylvan", "FalTest"), f"new subrace defaults to the book's race: {ed.form.c_race.get_value()}")
+        ed.form.f_name.set_text("High")
+        app.update()
+        check(ed.form.l_preview.cget("text") == 'Shown on the site as "Sylvan (High)".', f"preview: {ed.form.l_preview.cget('text')}")
+        check(pane.save_entry(), "save subrace")
+
+        # Same name under another race is fine; under the same race it is not
+        pane.new_entry("subrace")
+        pane.editor.form.f_name.set_text("High")
+        pane.editor.form.c_race.set_value(("Elf", "PHB"))
+        check(pane.save_entry(), "same subrace name under another race")
+        check(repo.book()["subrace"][1]["raceName"] == "Elf" and repo.book()["subrace"][1]["raceSource"] == "PHB", "official parent saved")
+        pane.new_entry("subrace")
+        pane.editor.form.f_name.set_text("High")
+        pane.editor.form.c_race.set_value(("Sylvan", "FalTest"))
+        errors = []
+        orig_err = fc.messagebox.showerror
+        fc.messagebox.showerror = lambda *a, **k: errors.append(a)
+        try:
+            check(not pane.save_entry() and errors, "duplicate subrace under the same race refused")
+        finally:
+            fc.messagebox.showerror = orig_err
+        pane.close_editor()
+
+        # Hide "Sylvan (High)", then rename the race: the subrace follows and stays hidden
+        idx = next(i for i, e in enumerate(pane.book.data["subrace"]) if e["raceName"] == "Sylvan" and e["name"] == "High")
+        pane.set_entries_hidden([("subrace", pane.book.data["subrace"][idx])], True)
+        check({"category": "race", "source": "FalTest", "name": "Sylvan (High)"} in repo.config()["disabledEntries"], "hide subrace")
+        pane.open_entry("race", 0)
+        pane.editor.form.f_name.set_text("Woodland")
+        check(pane.save_entry(), "rename race")
+        disk = repo.book()["subrace"]
+        check(sum(1 for e in disk if e["raceName"] == "Woodland") == 2 and not any(e["raceName"] == "Sylvan" for e in disk),
+              f"subraces follow the renamed race: {[(e['name'], e['raceName']) for e in disk]}")
+        rows = repo.config()["disabledEntries"]
+        check({"category": "race", "source": "FalTest", "name": "Woodland (High)"} in rows
+              and not any(r.get("name") == "Sylvan (High)" for r in rows), f"hidden subrace stays hidden: {rows}")
+        app.destroy()
+    print(f"  subraces: {len(subs)} official subraces round-trip; parent race, name clashes, rename OK")
+
+
+def test_manager_sources():
+    """Source manager: sources whose names parser.js builds from templates or constants are listed too."""
+    import faleria_manager as fm
+    names = {s.id: s.name for s in fm.load_official_sources()}
+    for sid, name in (("TftYP", "Tales from the Yawning Portal"), ("TftYP-WPM", "Tales from the Yawning Portal: White Plume Mountain"),
+                      ("MisMV1", "Misplaced Monsters: Volume 1"), ("MCV2DC", "Monstrous Compendium Volume 2: Dragonlance Creatures"),
+                      ("PSA", "Plane Shift: Amonkhet"), ("PHB", "Player's Handbook")):
+        check(names.get(sid) == name, f"manager source {sid}: {names.get(sid)!r}")
+    print(f"  source manager: {len(names)} official sources, incl. template-built names")
+
+
 def test_manager_disable_all():
     """Source manager: "Disable all official" / "Enable all" (in memory only; the config file is not saved)."""
     import faleria_manager as fm
@@ -518,6 +594,8 @@ if __name__ == "__main__":
     test_app_smoke()
     test_hidden_content()
     test_official_pane()
+    test_subraces()
+    test_manager_sources()
     test_manager_disable_all()
 
     if FAILURES:

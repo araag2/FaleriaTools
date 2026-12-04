@@ -82,6 +82,14 @@ const RULES = [
 	{name: "settings import file types", files: f => f === "js/navigation.js", find: /expectedFileTypes: \["5etools"\]/g, replace: `expectedFileTypes: ["faleria-tools", "5etools"]`},
 	// endregion
 
+	// region Faleria terminology: "Races" are shown as "Mortal Types" (labels only; URLs, data and filters keep "race")
+	{name: "Mortal Types: page title", files: f => f === "node/generate-pages/generate-pages-page-generator-config-list.js", find: /(_page = UrlUtil\.PG_RACES;\r?\n\t_pageTitle = )"Races";/g, replace: `$1"Mortal Types";`},
+	{name: "Mortal Types: nav menu", files: f => f === "js/navigation.js", find: /page: "races\.html", aText: "Races"/g, replace: `page: "races.html", aText: "Mortal Types"`},
+	{name: "Mortal Types: home page tile", files: f => f === "node/generate-pages/template/page/template-page-index.hbs", find: /home__lbl-page">Races</g, replace: `home__lbl-page">Mortal Types<`},
+	{name: "Mortal Types: page name", files: f => f === "js/utils.js", find: /UrlUtil\.PG_TO_NAME\[UrlUtil\.PG_RACES\] = "Races";/g, replace: `UrlUtil.PG_TO_NAME[UrlUtil.PG_RACES] = "Mortal Types";`},
+	{name: "Mortal Types: search category", files: f => f === "js/parser.js", find: /Parser\.CAT_ID_TO_FULL\[Parser\.CAT_ID_RACE\] = "Race";/g, replace: `Parser.CAT_ID_TO_FULL[Parser.CAT_ID_RACE] = "Mortal Type";`},
+	// endregion
+
 	// region Markdown
 	{name: "README title", files: f => f === "README.md", find: /^# 5e\.tools$/m, replace: `# ${NAME_SPACED}`},
 	{name: "README site + Discord links", files: f => f === "README.md", find: /Visit the \[main site\][^\n]*\r?\n\r?\n\[Join the 5etools Discord here!\][^\n]*/g, replace: "Visit your fork deployment (for example, `index.html`) to use the site."},

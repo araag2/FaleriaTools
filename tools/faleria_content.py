@@ -509,6 +509,53 @@ class GenericForm(FormBase):
         self._entries(out, "entries", self.e_desc)
 
 
+class SubraceForm(FormBase):
+    """A subrace: a name, the race it belongs to, and its own traits. The site merges it into its race as "Race (Subrace)"."""
+
+    def _build(self):
+        g = Grid(self.frames[0].inner)
+        self.f_name = g.row("Name", Field(g.p, width=50), sticky="we")
+        self.c_race = g.row("Race", Choice(g.p, [(None, "")], width=50, on_change=self._update_preview), sticky="w")
+        self.l_preview = ttk.Label(g.p, style="Hint.TLabel")
+        self.l_preview.grid(row=g.r, column=1, sticky="w", pady=(2, 0))
+        g.r += 1
+        self.f_name.var.trace_add("write", lambda *_: self._update_preview())
+        g.section("Traits")
+        self.e_desc = g.full(EntriesField(g.p, height=16))
+        ttk.Label(g.p, text="A subrace gets everything from its race; list only what it adds (e.g. its own traits). Ability scores, "
+                            "speed, darkvision and proficiencies are edited in the JSON tab.",
+                  style="Hint.TLabel", wraplength=700, justify="left").grid(row=g.r, column=0, columnspan=2, sticky="w", pady=(8, 0))
+
+    def _update_preview(self):
+        race = self.c_race.get_value()
+        name = self.f_name.get_text()
+        race_name = race[0] if isinstance(race, tuple) else self.orig.get("raceName", "")
+        shown = subrace_name(race_name, name if name is not CUSTOM else self.orig.get("name"))
+        self.l_preview.configure(text=f"Shown on the site as \"{shown}\"." if race_name else "")
+
+    def _load(self, ent):
+        self.f_name.set_text(ent.get("name", ""))
+        self.c_race.set_options(race_options(), keep=False)
+        self.c_race.set_value((ent.get("raceName"), ent.get("raceSource")))
+        self.e_desc.set_entries(ent.get("entries"))
+        self._update_preview()
+
+    def dump(self):
+        if not self.f_name.get_text() and not self.orig.get("name"):  # some official subraces have no name (a race's base version)
+            out = copy.deepcopy(self.orig)
+            self._dump(out)
+            return out
+        return super().dump()
+
+    def _dump(self, out):
+        race = self.c_race.get_value()
+        if race is not CUSTOM:
+            out["raceName"], out["raceSource"] = race
+        if "_copy" not in out and (not out.get("raceName") or not out.get("raceSource")):
+            raise FormError("Pick the race this subrace belongs to.")
+        self._entries(out, "entries", self.e_desc)
+
+
 class SpellForm(FormBase):
     TAB_TITLES = ("Spell",)
 
@@ -1493,6 +1540,18 @@ def _named(name, **extra):
     return lambda src: {"name": name, "source": src, **copy.deepcopy(extra)}
 
 
+def _new_subrace(src):
+    """A new subrace belongs to the book's first race, else to any custom race, else to the PHB Elf."""
+    races = known_races()
+    parent = (next((r for r in races if r[1] == src), None) or next((r for r in races if r[2]), None)
+              or next((r for r in races if r[:2] == ("Elf", "PHB")), None))
+    ent = {"name": "New Subrace", "source": src}
+    if parent:
+        ent["raceName"], ent["raceSource"] = parent[0], parent[1]
+    ent["entries"] = [{"type": "entries", "name": "New Trait", "entries": ["Describe the trait."]}]
+    return ent
+
+
 TYPES = {
     "spell": TypeInfo("Spell", "Spells", SpellForm, _named(
         "New Spell", level=1, school="V", time=[{"number": 1, "unit": "action"}], range={"type": "point", "distance": {"type": "feet", "amount": 60}},
@@ -1507,6 +1566,7 @@ TYPES = {
     "feat": TypeInfo("Feat", "Feats", GenericForm, _named("New Feat", entries=["Describe the feat."])),
     "background": TypeInfo("Background", "Backgrounds", GenericForm, _named("New Background", entries=["Describe the background."])),
     "race": TypeInfo("Race", "Races", GenericForm, _named("New Race", size=["M"], speed=30, entries=["Describe the race."])),
+    "subrace": TypeInfo("Subrace", "Subraces", SubraceForm, _new_subrace, lambda e: e.get("raceName", "")),
     "optionalfeature": TypeInfo("Optional feature", "Optional features", GenericForm, _named(
         "New Optional Feature", featureType=["OTH"], entries=["Describe the feature."])),
     "condition": TypeInfo("Condition", "Conditions", GenericForm, _named("New Condition", entries=["Describe the condition."])),
@@ -1542,6 +1602,8 @@ def guess_prop(ent):
         return "optionalfeature"
     if "pantheon" in ent:
         return "deity"
+    if "raceName" in ent and "raceSource" in ent:
+        return "subrace"
     if "trapHazType" in ent:
         return "hazard" if ent["trapHazType"] in ("ENV", "HAZ", "WTH", "WLD") else "trap"
     return None
@@ -1569,19 +1631,24 @@ class Book:
     def items(self, prop):
         return self.data.setdefault(prop, [])
 
-    def find(self, prop, name, exclude_index=None):
-        """Index of the entry with this name and this book's source, or None."""
+    def find(self, prop, name, exclude_index=None, parent=None):
+        """
+        Index of the entry with this name and this book's source, or None.
+        Subraces are told apart by their race too (`parent` = raceName): "High" can be an Elf and a Dwarf subrace.
+        """
         low = name.lower()
         for i, e in enumerate(self.data.get(prop, [])):
             if i != exclude_index and isinstance(e, dict) and str(e.get("name", "")).lower() == low and e.get("source", self.id) == self.id:
+                if prop == "subrace" and str(e.get("raceName", "")).lower() != str(parent or "").lower():
+                    continue
                 return i
         return None
 
-    def unique_name(self, prop, name):
-        if self.find(prop, name) is None:
+    def unique_name(self, prop, name, parent=None):
+        if self.find(prop, name, parent=parent) is None:
             return name
         i = 2
-        while self.find(prop, f"{name} {i}") is not None:
+        while self.find(prop, f"{name} {i}", parent=parent) is not None:
             i += 1
         return f"{name} {i}"
 
@@ -1602,6 +1669,28 @@ def list_books():
         except Exception as ex:  # noqa: BLE001 - show any broken file to the user, don't crash
             errors.append(f"{filename}: {ex}")
     return books, errors
+
+
+_OFFICIAL_RACES = None
+
+
+def known_races():
+    """[(name, source, is_custom)] of every race a subrace can belong to: your books' races first, then the official ones."""
+    global _OFFICIAL_RACES
+    if _OFFICIAL_RACES is None:
+        data = read_json(DATA_DIR / "races.json", {}) or {}
+        _OFFICIAL_RACES = sorted({(r["name"], r["source"]) for r in data.get("race", []) if r.get("name") and r.get("source")},
+                                 key=lambda r: (r[0].lower(), r[1]))
+    custom = []
+    for book in list_books()[0]:
+        custom += sorted({(r["name"], r.get("source", book.id)) for r in book.data.get("race", []) if isinstance(r, dict) and r.get("name")},
+                         key=lambda r: r[0].lower())
+    return [(n, s, True) for n, s in custom] + [(n, s, False) for n, s in _OFFICIAL_RACES]
+
+
+def race_options():
+    """(value, label) pairs for a race dropdown; the value is (raceName, raceSource)."""
+    return [((n, s), f"{n} ({s}{', yours' if custom else ''})") for n, s, custom in known_races()]
 
 
 def parse_import(text, prop_choice, book_id, set_source=True):
@@ -2732,7 +2821,7 @@ class CustomPane(BookPane):
                 "Different source", f"This entry's source is \"{ent['source']}\", not this book's ID (\"{self.book.id}\"). "
                                     "It won't be listed under this book on the site. Save anyway?", parent=self):
             return False
-        if self.book.find(ed.prop, name, exclude_index=ed.index) is not None:
+        if self.book.find(ed.prop, name, exclude_index=ed.index, parent=ent.get("raceName")) is not None:
             messagebox.showerror("Name already used", f"This book already has a {type_label(ed.prop).lower()} named \"{name}\". "
                                                       "Names must be unique per type.", parent=self)
             return False
@@ -2742,10 +2831,35 @@ class CustomPane(BookPane):
             self.app.site.update(add_rows=[new_row], remove_rows=[old_row])
         self.book.data[ed.prop][ed.index] = ent
         self.book.save()
+        moved = self._rename_subraces(ed.saved, ent) if ed.prop == "race" else 0
         ed.mark_saved(ent)
         self.refresh_tree()
-        self.app.set_status(f"Saved \"{name}\" to homebrew/{self.book.path.name}.")
+        self.app.set_status(f"Saved \"{name}\" to homebrew/{self.book.path.name}."
+                            + (f" {moved} subrace(s) now point to the new name." if moved else ""))
         return True
+
+    def _rename_subraces(self, old, new):
+        """After a race is renamed, point its subraces (in every book) at the new name. Returns how many changed."""
+        old_key = (old.get("name"), old.get("source", self.book.id))
+        new_key = (new.get("name"), new.get("source", self.book.id))
+        if old_key == new_key:
+            return 0
+        moved, add_rows, remove_rows = 0, [], []
+        for book in [self.book] + [b for b in self.books if b.path != self.book.path]:
+            changed = False
+            for sub in book.data.get("subrace", []):
+                if isinstance(sub, dict) and (sub.get("raceName"), sub.get("raceSource")) == old_key:
+                    old_row = exclude_row("subrace", sub, book.id)
+                    sub["raceName"], sub["raceSource"] = new_key
+                    if self.app.site.is_row_hidden(old_row):  # a hidden subrace stays hidden
+                        remove_rows.append(old_row)
+                        add_rows.append(exclude_row("subrace", sub, book.id))
+                    moved, changed = moved + 1, True
+            if changed:
+                book.save()
+        if add_rows or remove_rows:
+            self.app.site.update(add_rows=add_rows, remove_rows=remove_rows)
+        return moved
 
     def _selected(self):
         sel = self.tree.selection()
@@ -2758,7 +2872,7 @@ class CustomPane(BookPane):
         if not self.book or not self.confirm_leave():
             return
         ent = TYPES[prop].template(self.book.id)
-        ent["name"] = self.book.unique_name(prop, ent["name"])
+        ent["name"] = self.book.unique_name(prop, ent["name"], parent=ent.get("raceName"))
         items = self.book.items(prop)
         items.append(ent)
         self.book.save()
@@ -2775,7 +2889,7 @@ class CustomPane(BookPane):
             return
         prop, idx = target
         ent = copy.deepcopy(self.book.data[prop][idx])
-        ent["name"] = self.book.unique_name(prop, f"{ent.get('name', '')} (copy)")
+        ent["name"] = self.book.unique_name(prop, f"{ent.get('name', '')} (copy)", parent=ent.get("raceName"))
         self.book.data[prop].insert(idx + 1, ent)
         self.book.save()
         self.close_editor()
@@ -2815,7 +2929,7 @@ class CustomPane(BookPane):
         last = None
         for prop, ent in pairs:
             items = self.book.items(prop)
-            existing = self.book.find(prop, str(ent.get("name", "")))
+            existing = self.book.find(prop, str(ent.get("name", "")), parent=ent.get("raceName"))
             if existing is not None and ent.get("source") == self.book.id:
                 if replace:
                     items[existing] = ent
@@ -2840,7 +2954,7 @@ class CustomPane(BookPane):
 
     def add_own_version(self, book, prop, ent):
         """Put an entry into a book (replacing one with the same name), save, and open it. Returns False if cancelled."""
-        existing = book.find(prop, str(ent.get("name", "")))
+        existing = book.find(prop, str(ent.get("name", "")), parent=ent.get("raceName"))
         if existing is not None:
             if not messagebox.askyesno("Replace?", f"{book.name} already has a {type_label(prop).lower()} named \"{ent['name']}\". "
                                                    "Replace it with this version?", parent=self):
