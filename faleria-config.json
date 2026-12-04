@@ -149,6 +149,401 @@
 	"disabledEntries": [
 		{
 			"category": "race",
+			"source": "AAG",
+			"name": "Astral Elf"
+		},
+		{
+			"category": "race",
+			"source": "AAG",
+			"name": "Autognome"
+		},
+		{
+			"category": "race",
+			"source": "AAG",
+			"name": "Giff"
+		},
+		{
+			"category": "race",
+			"source": "AAG",
+			"name": "Hadozee"
+		},
+		{
+			"category": "race",
+			"source": "AAG",
+			"name": "Plasmoid"
+		},
+		{
+			"category": "race",
+			"source": "AAG",
+			"name": "Thri-kreen"
+		},
+		{
+			"category": "race",
+			"source": "AI",
+			"name": "Verdan"
+		},
+		{
+			"category": "race",
+			"source": "DMG",
+			"name": "Elf (Eladrin)"
+		},
+		{
+			"category": "race",
+			"source": "EGW",
+			"name": "Dragonborn (Draconblood)"
+		},
+		{
+			"category": "race",
+			"source": "EGW",
+			"name": "Dragonborn (Ravenite)"
+		},
+		{
+			"category": "race",
+			"source": "EGW",
+			"name": "Elf (Pallid)"
+		},
+		{
+			"category": "race",
+			"source": "EGW",
+			"name": "Halfling (Lotusden)"
+		},
+		{
+			"category": "race",
+			"source": "ERLW",
+			"name": "Dwarf (Mark of Warding)"
+		},
+		{
+			"category": "race",
+			"source": "ERLW",
+			"name": "Elf (Mark of Shadow)"
+		},
+		{
+			"category": "race",
+			"source": "ERLW",
+			"name": "Gnome (Mark of Scribing)"
+		},
+		{
+			"category": "race",
+			"source": "ERLW",
+			"name": "Half-Elf (Variant; Mark of Detection)"
+		},
+		{
+			"category": "race",
+			"source": "ERLW",
+			"name": "Half-Elf (Variant; Mark of Storm)"
+		},
+		{
+			"category": "race",
+			"source": "ERLW",
+			"name": "Half-Orc (Variant; Mark of Finding)"
+		},
+		{
+			"category": "race",
+			"source": "ERLW",
+			"name": "Halfling (Mark of Healing)"
+		},
+		{
+			"category": "race",
+			"source": "ERLW",
+			"name": "Halfling (Mark of Hospitality)"
+		},
+		{
+			"category": "race",
+			"source": "ERLW",
+			"name": "Human (Mark of Handling)"
+		},
+		{
+			"category": "race",
+			"source": "ERLW",
+			"name": "Human (Mark of Making)"
+		},
+		{
+			"category": "race",
+			"source": "ERLW",
+			"name": "Human (Mark of Passage)"
+		},
+		{
+			"category": "race",
+			"source": "ERLW",
+			"name": "Human (Mark of Sentinel)"
+		},
+		{
+			"category": "race",
+			"source": "ERLW",
+			"name": "Human (Variant; Mark of Finding)"
+		},
+		{
+			"category": "race",
+			"source": "FTD",
+			"name": "Dragonborn (Chromatic)"
+		},
+		{
+			"category": "race",
+			"source": "FTD",
+			"name": "Dragonborn (Gem)"
+		},
+		{
+			"category": "race",
+			"source": "FTD",
+			"name": "Dragonborn (Metallic)"
+		},
+		{
+			"category": "race",
+			"source": "GGR",
+			"name": "Centaur"
+		},
+		{
+			"category": "race",
+			"source": "GGR",
+			"name": "Goblin"
+		},
+		{
+			"category": "race",
+			"source": "GGR",
+			"name": "Loxodon"
+		},
+		{
+			"category": "race",
+			"source": "GGR",
+			"name": "Minotaur"
+		},
+		{
+			"category": "race",
+			"source": "GGR",
+			"name": "Simic Hybrid"
+		},
+		{
+			"category": "race",
+			"source": "GGR",
+			"name": "Vedalken"
+		},
+		{
+			"category": "race",
+			"source": "MTF",
+			"name": "Dwarf (Duergar)"
+		},
+		{
+			"category": "race",
+			"source": "MTF",
+			"name": "Elf (Eladrin)"
+		},
+		{
+			"category": "race",
+			"source": "MTF",
+			"name": "Elf (Sea)"
+		},
+		{
+			"category": "race",
+			"source": "MTF",
+			"name": "Elf (Shadar-kai)"
+		},
+		{
+			"category": "race",
+			"source": "MTF",
+			"name": "Gnome (Deep)"
+		},
+		{
+			"category": "race",
+			"source": "MTF",
+			"name": "Tiefling (Asmodeus)"
+		},
+		{
+			"category": "race",
+			"source": "MTF",
+			"name": "Tiefling (Baalzebul)"
+		},
+		{
+			"category": "race",
+			"source": "MTF",
+			"name": "Tiefling (Dispater)"
+		},
+		{
+			"category": "race",
+			"source": "MTF",
+			"name": "Tiefling (Fierna)"
+		},
+		{
+			"category": "race",
+			"source": "MTF",
+			"name": "Tiefling (Glasya)"
+		},
+		{
+			"category": "race",
+			"source": "MTF",
+			"name": "Tiefling (Levistus)"
+		},
+		{
+			"category": "race",
+			"source": "MTF",
+			"name": "Tiefling (Mammon)"
+		},
+		{
+			"category": "race",
+			"source": "MTF",
+			"name": "Tiefling (Mephistopheles)"
+		},
+		{
+			"category": "race",
+			"source": "MTF",
+			"name": "Tiefling (Zariel)"
+		},
+		{
+			"category": "race",
+			"source": "PHB",
+			"name": "Dragonborn"
+		},
+		{
+			"category": "race",
+			"source": "PHB",
+			"name": "Dwarf"
+		},
+		{
+			"category": "race",
+			"source": "PHB",
+			"name": "Dwarf (Hill)"
+		},
+		{
+			"category": "race",
+			"source": "PHB",
+			"name": "Dwarf (Mountain)"
+		},
+		{
+			"category": "race",
+			"source": "PHB",
+			"name": "Elf"
+		},
+		{
+			"category": "race",
+			"source": "PHB",
+			"name": "Elf (Drow)"
+		},
+		{
+			"category": "race",
+			"source": "PHB",
+			"name": "Elf (High)"
+		},
+		{
+			"category": "race",
+			"source": "PHB",
+			"name": "Elf (Wood)"
+		},
+		{
+			"category": "race",
+			"source": "PHB",
+			"name": "Gnome"
+		},
+		{
+			"category": "race",
+			"source": "PHB",
+			"name": "Gnome (Forest)"
+		},
+		{
+			"category": "race",
+			"source": "PHB",
+			"name": "Gnome (Rock)"
+		},
+		{
+			"category": "race",
+			"source": "PHB",
+			"name": "Half-Elf"
+		},
+		{
+			"category": "race",
+			"source": "PHB",
+			"name": "Half-Orc"
+		},
+		{
+			"category": "race",
+			"source": "PHB",
+			"name": "Halfling"
+		},
+		{
+			"category": "race",
+			"source": "PHB",
+			"name": "Halfling (Lightfoot)"
+		},
+		{
+			"category": "race",
+			"source": "PHB",
+			"name": "Halfling (Stout)"
+		},
+		{
+			"category": "race",
+			"source": "PHB",
+			"name": "Human"
+		},
+		{
+			"category": "race",
+			"source": "PHB",
+			"name": "Human (Variant)"
+		},
+		{
+			"category": "race",
+			"source": "PHB",
+			"name": "Tiefling"
+		},
+		{
+			"category": "race",
+			"source": "PSD",
+			"name": "Human (Keldon)"
+		},
+		{
+			"category": "race",
+			"source": "SCAG",
+			"name": "Gnome (Deep/Svirfneblin)"
+		},
+		{
+			"category": "race",
+			"source": "SCAG",
+			"name": "Half-Elf (Variant; Aquatic Elf Descent)"
+		},
+		{
+			"category": "race",
+			"source": "SCAG",
+			"name": "Half-Elf (Variant; Drow Descent)"
+		},
+		{
+			"category": "race",
+			"source": "SCAG",
+			"name": "Half-Elf (Variant; Moon Elf or Sun Elf Descent)"
+		},
+		{
+			"category": "race",
+			"source": "SCAG",
+			"name": "Half-Elf (Variant; Wood Elf Descent)"
+		},
+		{
+			"category": "race",
+			"source": "SCAG",
+			"name": "Halfling (Ghostwise)"
+		},
+		{
+			"category": "race",
+			"source": "SCAG",
+			"name": "Tiefling (Variant; Devil's Tongue)"
+		},
+		{
+			"category": "race",
+			"source": "SCAG",
+			"name": "Tiefling (Variant; Hellfire)"
+		},
+		{
+			"category": "race",
+			"source": "SCAG",
+			"name": "Tiefling (Variant; Infernal Legacy)"
+		},
+		{
+			"category": "race",
+			"source": "SCAG",
+			"name": "Tiefling (Variant; Winged)"
+		},
+		{
+			"category": "race",
+			"source": "SCC",
+			"name": "Owlin"
+		},
+		{
+			"category": "race",
 			"source": "TCE",
 			"name": "Custom Lineage"
 		}
