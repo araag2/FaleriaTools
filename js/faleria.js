@@ -66,7 +66,7 @@ globalThis.FaleriaUtil = class {
 		if (this._siteExcludes) return this._siteExcludes;
 		const out = [
 			...[...this._disabledSources].map(source => ({hash: "*", category: "*", source})),
-			...this._disabledEntries.map(it => this._getEntryExclude(it)).filter(Boolean),
+			...this._disabledEntries.flatMap(it => this._getEntryExcludes(it)),
 		];
 		if (this._isLoaded) this._siteExcludes = out; // cache only once the config is in
 		return out;
@@ -76,6 +76,13 @@ globalThis.FaleriaUtil = class {
 	 * A `disabledEntries` row -> a blocklist row. The hash is built the same way the site's own blocklist page builds it
 	 * (`UrlUtil.URL_TO_HASH_BUILDER[category]`), so the config only stores readable fields (name, source, ...).
 	 */
+	static _getEntryExcludes (row) {
+		const out = [this._getEntryExclude(row)];
+		// A race with subraces is also listed as "Race (Base)" (`Renderer.race.mergeSubraces`): hide that too
+		if (row.category === "race" && row.name && !row.name.includes("(")) out.push(this._getEntryExclude({...row, name: `${row.name} (Base)`}));
+		return out.filter(Boolean);
+	}
+
 	static _getEntryExclude (row) {
 		const {category, source} = row;
 		if (!row.name) return {hash: "*", category, source};
