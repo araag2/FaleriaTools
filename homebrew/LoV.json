@@ -1,0 +1,18 @@
+{
+	"_meta": {
+		"sources": [
+			{
+				"json": "LoV",
+				"abbreviation": "LoV",
+				"full": "Library of Visions",
+				"version": "1.0.0",
+				"authors": [
+					"LuckyCrow"
+				]
+			}
+		],
+		"dateAdded": 1796339506,
+		"dateLastModified": 1796339506,
+		"edition": "classic"
+	}
+}

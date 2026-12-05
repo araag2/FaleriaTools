@@ -61,6 +61,7 @@ export class SourceFilter extends Filter {
 			case SourceUtil.FILTER_GROUP_PARTNERED: return `<span title="(Partnered)" class="glyphicon glyphicon-star-empty"></span>`;
 			case SourceUtil.FILTER_GROUP_PRERELEASE: return `<span title="(Prerelease)" class="glyphicon glyphicon-wrench"></span>`;
 			case SourceUtil.FILTER_GROUP_HOMEBREW: return `<span title="(Homebrew)" class="glyphicon glyphicon-glass"></span>`;
+			case SourceUtil.FILTER_GROUP_FALERIA: return `<span title="(Faleria)" class="glyphicon glyphicon-tower"></span>`; // FaleriaTools
 			default: throw new Error(`Unhandled source filter group "${group}"`);
 		}
 	}
@@ -148,12 +149,25 @@ export class SourceFilter extends Filter {
 			click: evt => this._doSetPinsHomebrew({isAdditive: evt.shiftKey, isIntersection: EventUtil.isAltOptionKey(evt)}),
 		});
 
+		// FaleriaTools
+		const btnFaleria = veE({
+			tag: "button",
+			clazz: `ve-btn ve-btn-default ve-w-100 ${opts.isMulti ? "ve-btn-xxs" : "ve-btn-xs"}`,
+			title: `Select Faleria sources. SHIFT to add to existing selection; ALT to intersect`,
+			html: `Faleria`,
+			click: evt => this._doSetPinsFaleria({isAdditive: evt.shiftKey, isIntersection: EventUtil.isAltOptionKey(evt)}),
+		});
+
 		const hkIsButtonsActive = () => {
 			const hasPartnered = Object.keys(this.__state).some(src => SourceUtil.getFilterGroup(src) === SourceUtil.FILTER_GROUP_PARTNERED);
 			btnPartnered.vee.toggleClass("ve-hidden", !hasPartnered);
 
 			const hasBrew = Object.keys(this.__state).some(src => SourceUtil.getFilterGroup(src) === SourceUtil.FILTER_GROUP_HOMEBREW);
 			btnHomebrew.vee.toggleClass("ve-hidden", !hasBrew);
+
+			// FaleriaTools
+			const hasFaleria = Object.keys(this.__state).some(src => SourceUtil.getFilterGroup(src) === SourceUtil.FILTER_GROUP_FALERIA);
+			btnFaleria.vee.toggleClass("ve-hidden", !hasFaleria);
 		};
 		this._addHook("tmpState", "ixAdded", hkIsButtonsActive);
 		hkIsButtonsActive();
@@ -191,6 +205,11 @@ export class SourceFilter extends Filter {
 			new ContextUtil.Action(
 				"Select All Prerelease Sources",
 				(evt) => this._doSetPinsPrerelease({isAdditive: evt.shiftKey, isIntersection: EventUtil.isAltOptionKey(evt), isExclusive: EventUtil.isCtrlMetaKey(evt)}),
+				{title: this.constructor._TITLE_CONTEXT_SOURCE_SET},
+			),
+			new ContextUtil.Action( // FaleriaTools
+				"Select All Faleria Sources",
+				(evt) => this._doSetPinsFaleria({isAdditive: evt.shiftKey, isIntersection: EventUtil.isAltOptionKey(evt), isExclusive: EventUtil.isCtrlMetaKey(evt)}),
 				{title: this.constructor._TITLE_CONTEXT_SOURCE_SET},
 			),
 			new ContextUtil.Action(
@@ -267,6 +286,7 @@ export class SourceFilter extends Filter {
 				btnSupplements,
 				btnAdventures,
 				btnPartnered,
+				btnFaleria, // FaleriaTools
 				btnHomebrew,
 				btnBurger,
 				btnOnlyPrimary,
@@ -331,6 +351,11 @@ export class SourceFilter extends Filter {
 			fnIsMatch: k => SourceUtil.isAdventure(k)
 				&& (isIncludeUnofficial || (!SourceUtil.isNonstandardSource(k) && !SourceUtil.isUniversesBeyondSource(k))),
 		});
+	}
+
+	// FaleriaTools
+	_doSetPinsFaleria (opts) {
+		this._doSetPins({...opts, fnIsMatch: k => SourceUtil.getFilterGroup(k) === SourceUtil.FILTER_GROUP_FALERIA});
 	}
 
 	_doSetPinsHomebrew (opts) {

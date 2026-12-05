@@ -758,11 +758,13 @@ globalThis.SourceUtil = class {
 	static FILTER_GROUP_NON_STANDARD = 3;
 	static FILTER_GROUP_PRERELEASE = 4;
 	static FILTER_GROUP_HOMEBREW = 5;
+	static FILTER_GROUP_FALERIA = 6; // FaleriaTools
 
 	static getFilterGroup (source) {
 		if (source instanceof FilterItem) source = source.item;
 		if (SourceUtil.isUniversesBeyondSource(source)) return SourceUtil.FILTER_GROUP_UNIVERSES_BEYOND;
 		if (SourceUtil.isPartneredSourceWotc(source)) return SourceUtil.FILTER_GROUP_PARTNERED;
+		if (globalThis.FaleriaUtil?.isFaleriaSource(source)) return SourceUtil.FILTER_GROUP_FALERIA; // FaleriaTools
 		if (typeof PrereleaseUtil !== "undefined" && PrereleaseUtil.hasSourceJson(source)) return SourceUtil.FILTER_GROUP_PRERELEASE;
 		if (typeof BrewUtil2 !== "undefined" && BrewUtil2.hasSourceJson(source)) return SourceUtil.FILTER_GROUP_HOMEBREW;
 		if (SourceUtil.isNonstandardSourceWotc(source)) return SourceUtil.FILTER_GROUP_NON_STANDARD;
@@ -775,6 +777,7 @@ globalThis.SourceUtil = class {
 			case SourceUtil.FILTER_GROUP_NON_STANDARD: return "Other";
 			case SourceUtil.FILTER_GROUP_PRERELEASE: return "Prerelease";
 			case SourceUtil.FILTER_GROUP_HOMEBREW: return "Homebrew";
+			case SourceUtil.FILTER_GROUP_FALERIA: return "Faleria"; // FaleriaTools
 			case SourceUtil.FILTER_GROUP_PARTNERED: return "Partnered";
 			case SourceUtil.FILTER_GROUP_STANDARD: return null;
 			default: throw new Error(`Unhandled source filter group "${group}"`);
@@ -4237,7 +4240,7 @@ UrlUtil.PG_TO_NAME[UrlUtil.PG_CONDITIONS_DISEASES] = "Conditions & Diseases";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_FEATS] = "Feats";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_OPT_FEATURES] = "Other Options and Features";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_PSIONICS] = "Psionics";
-UrlUtil.PG_TO_NAME[UrlUtil.PG_RACES] = "Species";
+UrlUtil.PG_TO_NAME[UrlUtil.PG_RACES] = "Mortal Types";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_REWARDS] = "Supernatural Gifts & Rewards";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_VARIANTRULES] = "Rules Glossary";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_ADVENTURES] = "Adventures";
@@ -9343,7 +9346,7 @@ class BookModeViewBase {
 		if (this._isActive) return;
 		this._isActive = true;
 
-		document.title = `${this._pageTitle} - 5etools`;
+		document.title = `${this._pageTitle} - FaleriaTools`;
 		document.body.style.overflow = "hidden";
 		document.body.classList.add("bkmv-active");
 
@@ -9433,6 +9436,7 @@ globalThis.ExcludeUtil = class {
 		if (ExcludeUtil.isInitialised) return;
 
 		ExcludeUtil.pSave = MiscUtil.throttle(ExcludeUtil._pSave, 50);
+		await globalThis.FaleriaUtil?.pInit(); // FaleriaTools
 		try {
 			ExcludeUtil._excludes = ExcludeUtil._getValidExcludes(
 				await StorageUtil.pGet(VeCt.STORAGE_EXCLUDES) || [],
@@ -9471,7 +9475,7 @@ globalThis.ExcludeUtil = class {
 		return MiscUtil.copyFast(ExcludeUtil._excludes || []);
 	}
 
-	static isAnyExcludes () { return !!ExcludeUtil._excludes?.length; }
+	static isAnyExcludes () { return !!ExcludeUtil._excludes?.length || !!globalThis.FaleriaUtil?.getSiteExcludes().length; } // FaleriaTools
 
 	static async pSetList (toSet) {
 		ExcludeUtil._excludes = toSet;
@@ -9520,6 +9524,12 @@ globalThis.ExcludeUtil = class {
 				const [cacheUid] = ExcludeUtil._getCacheUids(hash, category, source, {isExact: true});
 				ExcludeUtil._cache_excludesLookup[cacheUid] = true;
 			});
+		// FaleriaTools: site-wide disabled sources (from `faleria-config.json`)
+		(globalThis.FaleriaUtil?.getSiteExcludes() || [])
+			.forEach(({source, category, hash}) => {
+				const [cacheUid] = ExcludeUtil._getCacheUids(hash, category, source, {isExact: true});
+				ExcludeUtil._cache_excludesLookup[cacheUid] = true;
+			});
 	}
 
 	static _getCacheUids (hash, category, source, {isExact = false} = {}) {
@@ -9551,7 +9561,7 @@ globalThis.ExcludeUtil = class {
 	 * @param [opts.isNoCount]
 	 */
 	static isExcluded (hash, category, source, opts) {
-		if (!ExcludeUtil._excludes || !ExcludeUtil._excludes.length) return false;
+		if (!ExcludeUtil._excludes || (!ExcludeUtil._excludes.length && !globalThis.FaleriaUtil?.getSiteExcludes().length)) return false; // FaleriaTools
 		if (!source) throw new Error(`Entity had no source!`);
 		opts = opts || {};
 

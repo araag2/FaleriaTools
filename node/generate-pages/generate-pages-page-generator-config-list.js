@@ -429,7 +429,7 @@ class _PageGeneratorListPsionics extends PageGeneratorListBase {
 
 class _PageGeneratorListRaces extends PageGeneratorListBase {
 	_page = UrlUtil.PG_RACES;
-	_pageTitle = "Species";
+	_pageTitle = "Mortal Types";
 	_scriptIdentList = "races";
 	_isHasRenderer = false;
 

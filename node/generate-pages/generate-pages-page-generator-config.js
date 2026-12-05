@@ -128,10 +128,10 @@ class _PageGeneratorCrcalculator extends PageGeneratorGeneric {
 class _PageGeneratorIndex extends PageGeneratorGeneric {
 	_filename = "page/template-page-index.hbs";
 	_page = "index.html";
-	_pageDescription = "A suite of tools for 5th Edition Dungeons & Dragons players and Dungeon Masters.";
+	_pageDescription = "A suite of tools for the Adventurers of Faleria to use.";
 
-	_navbarTitleHtml = `5e<span>tools</span>`;
-	_navbarDescription = "A suite of tools for 5th Edition Dungeons & Dragons players and Dungeon Masters.";
+	_navbarTitleHtml = `Faleria <span>Tools</span>`;
+	_navbarDescription = "A suite of tools for the Adventurers of Faleria to use.";
 	_navbarPageTitleStyleAdditional = "page__title--home";
 
 	_isFontAwesome = true;
@@ -297,7 +297,7 @@ class _PageGeneratorPlutonium extends PageGeneratorGeneric {
 	_page = "plutonium.html";
 
 	_pageTitle = "Plutonium Features";
-	_navbarDescription = "An overview of the 5etools integration for Foundry VTT.";
+	_navbarDescription = "An overview of the FaleriaTools integration for Foundry VTT.";
 
 	_stylesheets = [
 		"plutonium",

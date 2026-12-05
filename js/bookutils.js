@@ -147,7 +147,7 @@ export class BookUtil {
 			BookUtil.dispBook.vee.html("");
 
 			const chapterTitle = (fromIndex.contents[ixChapter] || {}).name;
-			document.title = `${chapterTitle ? `${chapterTitle} - ` : ""}${fromIndex.name} - 5etools`;
+			document.title = `${chapterTitle ? `${chapterTitle} - ` : ""}${fromIndex.name} - FaleriaTools`;
 
 			BookUtil.curRender.controls = {};
 			BookUtil.dispBook.vee.appends(Renderer.utils.getBorderTr());
@@ -721,7 +721,7 @@ export class BookUtil {
 	}
 
 	static async _booksHashChange_pHandleFound ({fromIndex, homebrewData, bookId, hashParts, wrpContents, isNewBook}) {
-		document.title = `${fromIndex.name} - 5etools`;
+		document.title = `${fromIndex.name} - FaleriaTools`;
 		veEs(`#page__title`).vee.html(this._booksHashChange_getCleanName(fromIndex));
 		veEs(`#page__subtitle`).vee.html("Browse content. Press <kbd>f</kbd> to find, and <kbd>g</kbd> to go to page.");
 		await this._pLoadChapter(fromIndex, bookId, hashParts, homebrewData, wrpContents);

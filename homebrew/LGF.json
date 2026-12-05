@@ -1,0 +1,18 @@
+{
+	"_meta": {
+		"sources": [
+			{
+				"json": "LGF",
+				"abbreviation": "LGF",
+				"full": "Loremasters' Guide to Faleria",
+				"version": "1.0.0",
+				"authors": [
+					"LuckyCrow"
+				]
+			}
+		],
+		"dateAdded": 1796339526,
+		"dateLastModified": 1796339526,
+		"edition": "classic"
+	}
+}

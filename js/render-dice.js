@@ -460,7 +460,7 @@ Renderer.dice = class {
 		const roll = ele.vee.closest(`[data-rollbox-last-rolled-by-name]`);
 		if (roll) return roll.vee.attr("data-rollbox-last-rolled-by-name");
 
-		const name = document.title.replace("- 5etools", "").trim();
+		const name = document.title.replace("- FaleriaTools", "").trim();
 		return name === "DM Screen" ? "Dungeon Master" : name;
 	}
 
