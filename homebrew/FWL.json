@@ -12,7 +12,7 @@
 			}
 		],
 		"dateAdded": 1796326359,
-		"dateLastModified": 1796340290,
+		"dateLastModified": 1796437334,
 		"edition": "classic"
 	},
 	"monster": [
@@ -72,6 +72,87 @@
 					"name": "Sand Surfer",
 					"entries": [
 						"The beetle moves 10 feet per each 5 feet of movement used when walking on malleable surfaces such as sand, mud or snow."
+					]
+				}
+			]
+		},
+		{
+			"name": "Amphibious Behemoth",
+			"source": "FWL",
+			"page": 40,
+			"summonedByClass": "Druid|PHB",
+			"size": [
+				"S"
+			],
+			"type": "beast",
+			"alignment": [
+				"U"
+			],
+			"ac": [
+				{
+					"ac": 14,
+					"from": [
+						"natural armor"
+					]
+				}
+			],
+			"hp": {
+				"special": "5 + five times your druid level"
+			},
+			"speed": {
+				"walk": 30,
+				"fly": {
+					"number": 30,
+					"condition": "(hover)"
+				},
+				"canHover": true
+			},
+			"str": 20,
+			"dex": 10,
+			"con": 16,
+			"int": 5,
+			"wis": 13,
+			"cha": 11,
+			"senses": [
+				"darkvision 60 ft."
+			],
+			"passive": 11,
+			"languages": [
+				"understands the languages you speak"
+			],
+			"pbNote": "equals your bonus",
+			"action": [
+				{
+					"name": "Gore",
+					"entries": [
+						"{@atk rw} {@hitYourSpellAttack} to hit, range 60 ft., one target you can see. {@h}{@damage 1d6 + PB} fire damage.",
+						"Is now ^ What is to be v",
+						"Melee Weapon Attack: your spell attack modifier to hit, reach 1,5 meters, one target. Hit: 1d12 + base creature CR piercing damage."
+					]
+				}
+			],
+			"senseTags": [
+				"D"
+			],
+			"damageTags": [
+				"F"
+			],
+			"miscTags": [
+				"AOE",
+				"RW"
+			],
+			"hasToken": true,
+			"trait": [
+				{
+					"name": "Behemoth",
+					"entries": [
+						"If your pet moves at least 20 feet straight toward a creature and then hits it with a Gore on the same turn, that target must succeed on a DC 10 + the base creature CR Strength saving throw or be knocked prone. If the target is prone, your pet can make one Stomp against it as a bonus action. Additionally, when you hit level 7, 11 and 15 your pet gains an additional +1 to hit and damage."
+					]
+				},
+				{
+					"name": "High Burden",
+					"entries": [
+						"Your pet can carry up to 5 people on it while travelling, but will refuse to serve as a carry mule for just loot."
 					]
 				}
 			]
