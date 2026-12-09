@@ -12,7 +12,7 @@
 			}
 		],
 		"dateAdded": 1796339812,
-		"dateLastModified": 1796821999,
+		"dateLastModified": 1796822053,
 		"edition": "classic"
 	},
 	"race": [
@@ -218,6 +218,30 @@
 			"subclassShortName": "Invoker",
 			"subclassSource": "FYLT",
 			"source": "FYLT"
+		},
+		{
+			"name": "New Subclass",
+			"level": 3,
+			"entries": [
+				"Describe the subclass and what it gives at this level."
+			],
+			"className": "Soul Gatherer",
+			"classSource": "FYLT",
+			"subclassShortName": "Priest",
+			"subclassSource": "FYLT",
+			"source": "FYLT"
+		},
+		{
+			"name": "New Subclass",
+			"level": 3,
+			"entries": [
+				"Describe the subclass and what it gives at this level."
+			],
+			"className": "Soul Gatherer",
+			"classSource": "FYLT",
+			"subclassShortName": "Knight",
+			"subclassSource": "FYLT",
+			"source": "FYLT"
 		}
 	],
 	"subclass": [
@@ -242,6 +266,26 @@
 					}
 				]
 			}
+		},
+		{
+			"name": "Soul of the Priest",
+			"shortName": "Priest",
+			"source": "FYLT",
+			"className": "Soul Gatherer",
+			"classSource": "FYLT",
+			"subclassFeatures": [
+				"New Subclass|Soul Gatherer|FYLT|Priest|FYLT|3"
+			]
+		},
+		{
+			"name": "Soul of the Knight",
+			"shortName": "Knight",
+			"source": "FYLT",
+			"className": "Soul Gatherer",
+			"classSource": "FYLT",
+			"subclassFeatures": [
+				"New Subclass|Soul Gatherer|FYLT|Knight|FYLT|3"
+			]
 		}
 	]
 }
