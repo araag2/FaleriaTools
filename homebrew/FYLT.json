@@ -12,7 +12,7 @@
 			}
 		],
 		"dateAdded": 1796339812,
-		"dateLastModified": 1796818435,
+		"dateLastModified": 1796819986,
 		"edition": "classic"
 	},
 	"race": [
@@ -81,6 +81,16 @@
 			"className": "Soul Gatherer",
 			"classSource": "FYLT",
 			"source": "FYLT"
+		},
+		{
+			"name": "Path of the Soul Feature",
+			"level": 20,
+			"entries": [
+				"You gain a feature from your Path of the Soul."
+			],
+			"className": "Soul Gatherer",
+			"classSource": "FYLT",
+			"source": "FYLT"
 		}
 	],
 	"class": [
@@ -93,7 +103,7 @@
 			},
 			"proficiency": [
 				"str",
-				"con"
+				"wis"
 			],
 			"startingProficiencies": {
 				"armor": [
@@ -121,7 +131,7 @@
 					}
 				],
 				"tools": [
-					"Calligrapher's Supplies"
+					"calligrapher's supplies"
 				]
 			},
 			"subclassTitle": "Path of the Soul",
@@ -129,6 +139,10 @@
 				"First Feature|Soul Gatherer|FYLT|1",
 				{
 					"classFeature": "Path|Soul Gatherer|FYLT|3",
+					"gainSubclassFeature": true
+				},
+				{
+					"classFeature": "Path of the Soul Feature|Soul Gatherer|FYLT|20",
 					"gainSubclassFeature": true
 				}
 			],
