@@ -12,7 +12,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1796817839,
+		"dateLastModified": 1796819729,
 		"edition": "classic"
 	},
 	"race": [
@@ -153,13 +153,6 @@
 			"entries": [
 				{
 					"type": "entries",
-					"name": "Mortal Subtype",
-					"entries": [
-						"Forged Dwarves are strong and well adjusted to live in warm and dry environments. Native to the Scanduri continent, these dark gray skinned smiths present red or orange eye and hair colors. Their cities are mostly found deep beneath the desert sands and far away from the demonic gate they once helped to defend. Cursed by Abyssa to lose their once great regenerative abilities, this dwarven society has withdrawn from the demonic war in fear of losing more of themselves."
-					]
-				},
-				{
-					"type": "entries",
 					"name": "Fiery Skin",
 					"entries": [
 						"You have resistance to fire damage. Additionally, once per turn, any creature that grapples you or otherwise comes into direct contact with your skin must succeed on a DC 12 Dexterity saving throw or take 1d4 fire damage. If a creature continues to touch your skin they suffer an additional 1d4 fire damage at the start of your next turn."
@@ -172,7 +165,76 @@
 						"When using a weapon you crafted, if you miss an attack you may try again. You can use this feature only once per initiative and you regain this use after you roll for a new iniative."
 					]
 				}
-			]
+			],
+			"fluff": {
+				"entries": [
+					{
+						"type": "entries",
+						"name": "Mortal Subtype",
+						"entries": [
+							"Forged Dwarves are strong and well adjusted to live in warm and dry environments. Native to the Scanduri continent, these dark gray skinned smiths present red or orange eye and hair colors. Their cities are mostly found deep beneath the desert sands and far away from the demonic gate they once helped to defend. Cursed by Abyssa to lose their once great regenerative abilities, this dwarven society has withdrawn from the demonic war in fear of losing more of themselves."
+						]
+					}
+				],
+				"images": [
+					{
+						"type": "image",
+						"href": {
+							"type": "external",
+							"url": "homebrew/images/_copy-portrait-36.png"
+						}
+					}
+				]
+			}
+		},
+		{
+			"name": "Ironroot",
+			"source": "FBG",
+			"raceName": "Dwarf",
+			"raceSource": "FBG",
+			"entries": [
+				{
+					"type": "entries",
+					"name": "Iron Resilience",
+					"entries": [
+						"By choosing this Subtype, when choosing your Dwarven Ability Score Increase, you can choose to increase your Constitution score by 3 instead."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Dwarven Thoughness",
+					"entries": [
+						"Your hit point maximum increases by 1 every time you gain a level."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Iron Roots",
+					"entries": [
+						"When wearing armor you crafted, if a critical hit lands on you, you can choose to turn it into a normal hit. You can use this feature only once per initiative."
+					]
+				}
+			],
+			"fluff": {
+				"entries": [
+					{
+						"type": "entries",
+						"name": "Mortal Subtype",
+						"entries": [
+							"Ironroot Dwarves are used to the nature of war due to being native to Manyhal. These bronze skinned, black haired and gray eye’d forgers have scattered throughout their continent, but all stem from the nation of Ardyina, located underneath the Iron Tree. These dwarves spend their lives digging below this tree to mine its ever-regenerating roots, the source of ironroot which is an immensely powerful ore."
+						]
+					}
+				],
+				"images": [
+					{
+						"type": "image",
+						"href": {
+							"type": "external",
+							"url": "homebrew/images/dnd-ennalon-copy-portrait.png"
+						}
+					}
+				]
+			}
 		}
 	]
 }
