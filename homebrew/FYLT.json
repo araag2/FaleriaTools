@@ -12,7 +12,7 @@
 			}
 		],
 		"dateAdded": 1796339812,
-		"dateLastModified": 1796819986,
+		"dateLastModified": 1796821999,
 		"edition": "classic"
 	},
 	"race": [
@@ -73,10 +73,40 @@
 			"source": "FYLT"
 		},
 		{
-			"name": "Path",
+			"name": "Path of the Soul",
 			"level": 3,
 			"entries": [
-				"At 3rd level, you choose a path. Your choice grants you features at 3rd level and again later."
+				"At 3rd level, you have chosen a path for your soul: Soul of the Knight, Soul of the Priest or Soul of the Invoker, each of which are detailed at the end of the class description. Your choice grants you features at 3rd level and again at 7th, 10th, 15th and 20th level."
+			],
+			"className": "Soul Gatherer",
+			"classSource": "FYLT",
+			"source": "FYLT"
+		},
+		{
+			"name": "Path of the Soul Feature",
+			"level": 7,
+			"entries": [
+				"You gain a feature from your Path of the Soul."
+			],
+			"className": "Soul Gatherer",
+			"classSource": "FYLT",
+			"source": "FYLT"
+		},
+		{
+			"name": "Path of the Soul Feature",
+			"level": 10,
+			"entries": [
+				"You gain a feature from your Path of the Soul."
+			],
+			"className": "Soul Gatherer",
+			"classSource": "FYLT",
+			"source": "FYLT"
+		},
+		{
+			"name": "Path of the Soul Feature",
+			"level": 15,
+			"entries": [
+				"You gain a feature from your Path of the Soul."
 			],
 			"className": "Soul Gatherer",
 			"classSource": "FYLT",
@@ -138,7 +168,19 @@
 			"classFeatures": [
 				"First Feature|Soul Gatherer|FYLT|1",
 				{
-					"classFeature": "Path|Soul Gatherer|FYLT|3",
+					"classFeature": "Path of the Soul|Soul Gatherer|FYLT|3",
+					"gainSubclassFeature": true
+				},
+				{
+					"classFeature": "Path of the Soul Feature|Soul Gatherer|FYLT|7",
+					"gainSubclassFeature": true
+				},
+				{
+					"classFeature": "Path of the Soul Feature|Soul Gatherer|FYLT|10",
+					"gainSubclassFeature": true
+				},
+				{
+					"classFeature": "Path of the Soul Feature|Soul Gatherer|FYLT|15",
 					"gainSubclassFeature": true
 				},
 				{
@@ -148,6 +190,58 @@
 			],
 			"casterProgression": "1/3",
 			"spellcastingAbility": "wis"
+		}
+	],
+	"subclassFeature": [
+		{
+			"name": "Basalic Invocation",
+			"level": 7,
+			"entries": [
+				"Starting at 7th level and at the cost of 10 soul power, you can invoke an additional demon with whom you can make a deal. Invoking this demon takes an action. Choose 1 from the following:",
+				{
+					"type": "list",
+					"items": [
+						"Hell Hound",
+						"Merrenoloth",
+						"Nightmare",
+						"Spined Devil",
+						"Tooth-N-Claw"
+					]
+				},
+				"This deal will have the demon following you as your companion and helper in exchange for 3 Soul Power per day. The contract stands as long as the demon has one of your souls bond on it. The demon still has free will but it must not betray, attack or knowingly endanger you or your allies, unless you command it to.",
+				"If the demon breaks this agreement, its soul power will be gathered by your Soul Beacon. If you do not pay what the demon is owed, it will be allowed to take all your Soul Power and leave you.",
+				"The demon may be dismissed at the cost of 4 Soul Power. (Any of these rules and specifications can be modified by the DM). If a demon is dismissed and then brought back, without the contract being broken, you can choose for the demon to be same. If the demon dies in your service, it can be brought back after 8 hours, as if you were summoning it for the first time.",
+				"At 10th level, you can choose to invoke an additional demon from this list. This demon can be of the same type as the one chosen at 7th level."
+			],
+			"className": "Soul Gatherer",
+			"classSource": "FYLT",
+			"subclassShortName": "Invoker",
+			"subclassSource": "FYLT",
+			"source": "FYLT"
+		}
+	],
+	"subclass": [
+		{
+			"name": "Soul of the Invoker",
+			"shortName": "Invoker",
+			"source": "FYLT",
+			"className": "Soul Gatherer",
+			"classSource": "FYLT",
+			"subclassFeatures": [
+				"Basalic Invocation|Soul Gatherer|FYLT|Invoker|FYLT|7"
+			],
+			"fluff": {
+				"images": [
+					{
+						"type": "image",
+						"href": {
+							"type": "external",
+							"url": "homebrew/images/untitled-design-42.png"
+						},
+						"title": "Karthia Emberglass, a level 15 Soul of the Invoker Soul Gatherer"
+					}
+				]
+			}
 		}
 	]
 }
