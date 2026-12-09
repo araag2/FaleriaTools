@@ -12,7 +12,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1796411219,
+		"dateLastModified": 1796817839,
 		"edition": "classic"
 	},
 	"race": [
@@ -75,7 +75,18 @@
 						"Four subtypes are available: Forged Dwarves, Glacial Dwarves, Ironroot Dwarves and Monad Dwarves."
 					]
 				}
-			]
+			],
+			"fluff": {
+				"images": [
+					{
+						"type": "image",
+						"href": {
+							"type": "external",
+							"url": "homebrew/images/untitled-design-39.png"
+						}
+					}
+				]
+			}
 		},
 		{
 			"name": "Elf",
