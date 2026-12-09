@@ -12,7 +12,97 @@
 			}
 		],
 		"dateAdded": 1796339682,
-		"dateLastModified": 1796339682,
+		"dateLastModified": 1796817418,
 		"edition": "classic"
-	}
+	},
+	"race": [
+		{
+			"name": "Astrali",
+			"source": "FOW",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Draganér",
+			"source": "FOW",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Dragtákis",
+			"source": "FOW",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Gaiásser",
+			"source": "FOW",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Gonean",
+			"source": "FOW",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Halafin",
+			"source": "FOW",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Lefkari",
+			"source": "FOW",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Oligant",
+			"source": "FOW",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		}
+	]
 }

@@ -12,7 +12,75 @@
 			}
 		],
 		"dateAdded": 1796339720,
-		"dateLastModified": 1796339720,
+		"dateLastModified": 1796817357,
 		"edition": "classic"
-	}
+	},
+	"race": [
+		{
+			"name": "Basalem",
+			"source": "FUkd",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Ghephra",
+			"source": "FUkd",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Kriteron",
+			"source": "FUkd",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Reforged",
+			"source": "FUkd",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Unsany",
+			"source": "FUkd",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Wrathen",
+			"source": "FUkd",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		}
+	]
 }

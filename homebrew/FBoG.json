@@ -12,7 +12,20 @@
 			}
 		],
 		"dateAdded": 1796339628,
-		"dateLastModified": 1796339628,
+		"dateLastModified": 1796817019,
 		"edition": "classic"
-	}
+	},
+	"race": [
+		{
+			"name": "Ogre",
+			"source": "FBoG",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		}
+	]
 }

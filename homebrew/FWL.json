@@ -12,7 +12,7 @@
 			}
 		],
 		"dateAdded": 1796326359,
-		"dateLastModified": 1796437334,
+		"dateLastModified": 1796696351,
 		"edition": "classic"
 	},
 	"monster": [
@@ -153,6 +153,46 @@
 					"name": "High Burden",
 					"entries": [
 						"Your pet can carry up to 5 people on it while travelling, but will refuse to serve as a carry mule for just loot."
+					]
+				}
+			]
+		},
+		{
+			"name": "Ogre",
+			"source": "FWL",
+			"size": [
+				"L"
+			],
+			"type": "giant",
+			"alignment": [
+				"N"
+			],
+			"ac": [
+				12
+			],
+			"hp": {
+				"average": 11,
+				"formula": "2d8 + 2"
+			},
+			"speed": {
+				"walk": 30
+			},
+			"str": 10,
+			"dex": 12,
+			"con": 12,
+			"int": 10,
+			"wis": 10,
+			"cha": 10,
+			"passive": 10,
+			"languages": [
+				"Common"
+			],
+			"cr": "1/4",
+			"action": [
+				{
+					"name": "Club",
+					"entries": [
+						"{@atk mw} {@hit 2} to hit, reach 5 ft., one target. {@h}3 ({@damage 1d4}) bludgeoning damage."
 					]
 				}
 			]

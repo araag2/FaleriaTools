@@ -12,7 +12,97 @@
 			}
 		],
 		"dateAdded": 1796339745,
-		"dateLastModified": 1796339745,
+		"dateLastModified": 1796817217,
 		"edition": "classic"
-	}
+	},
+	"race": [
+		{
+			"name": "Boggle",
+			"source": "FTW",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Dulotag",
+			"source": "FTW",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Ekk",
+			"source": "FTW",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Fairy",
+			"source": "FTW",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Ophirus",
+			"source": "FTW",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Tartol",
+			"source": "FTW",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Velamarii",
+			"source": "FTW",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Velikrynn",
+			"source": "FTW",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		}
+	]
 }

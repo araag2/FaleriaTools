@@ -12,7 +12,20 @@
 			}
 		],
 		"dateAdded": 1796339659,
-		"dateLastModified": 1796339659,
+		"dateLastModified": 1796817035,
 		"edition": "classic"
-	}
+	},
+	"race": [
+		{
+			"name": "Agnostos",
+			"source": "FNB",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		}
+	]
 }

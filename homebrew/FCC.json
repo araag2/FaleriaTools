@@ -1,0 +1,18 @@
+{
+	"_meta": {
+		"sources": [
+			{
+				"json": "FCC",
+				"abbreviation": "FCC",
+				"full": "Faleria: Cursed Crusaders",
+				"version": "1.0.0",
+				"authors": [
+					"LuckyCrow"
+				]
+			}
+		],
+		"dateAdded": 1796817510,
+		"dateLastModified": 1796817510,
+		"edition": "classic"
+	}
+}

@@ -12,7 +12,53 @@
 			}
 		],
 		"dateAdded": 1796339812,
-		"dateLastModified": 1796339812,
+		"dateLastModified": 1796817075,
 		"edition": "classic"
-	}
+	},
+	"race": [
+		{
+			"name": "Derenesan",
+			"source": "FYLT",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Galitarko",
+			"source": "FYLT",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Gnoll",
+			"source": "FYLT",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Zailm",
+			"source": "FYLT",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		}
+	]
 }

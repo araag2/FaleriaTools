@@ -12,7 +12,97 @@
 			}
 		],
 		"dateAdded": 1796339786,
-		"dateLastModified": 1796339786,
+		"dateLastModified": 1796817149,
 		"edition": "classic"
-	}
+	},
+	"race": [
+		{
+			"name": "Ankelopodle",
+			"source": "FWGE",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Galaner",
+			"source": "FWGE",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Goblin",
+			"source": "FWGE",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Golfenn",
+			"source": "FWGE",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Hyleos",
+			"source": "FWGE",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Kouniklos",
+			"source": "FWGE",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Lenam",
+			"source": "FWGE",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		},
+		{
+			"name": "Ronam",
+			"source": "FWGE",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Describe the race."
+			]
+		}
+	]
 }
