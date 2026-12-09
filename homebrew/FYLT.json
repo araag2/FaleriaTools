@@ -12,7 +12,7 @@
 			}
 		],
 		"dateAdded": 1796339812,
-		"dateLastModified": 1796817075,
+		"dateLastModified": 1796818435,
 		"edition": "classic"
 	},
 	"race": [
@@ -59,6 +59,81 @@
 			"entries": [
 				"Describe the race."
 			]
+		}
+	],
+	"classFeature": [
+		{
+			"name": "First Feature",
+			"level": 1,
+			"entries": [
+				"Describe the feature."
+			],
+			"className": "Soul Gatherer",
+			"classSource": "FYLT",
+			"source": "FYLT"
+		},
+		{
+			"name": "Path",
+			"level": 3,
+			"entries": [
+				"At 3rd level, you choose a path. Your choice grants you features at 3rd level and again later."
+			],
+			"className": "Soul Gatherer",
+			"classSource": "FYLT",
+			"source": "FYLT"
+		}
+	],
+	"class": [
+		{
+			"name": "Soul Gatherer",
+			"source": "FYLT",
+			"hd": {
+				"number": 1,
+				"faces": 8
+			},
+			"proficiency": [
+				"str",
+				"con"
+			],
+			"startingProficiencies": {
+				"armor": [
+					"light",
+					"medium"
+				],
+				"weapons": [
+					"simple",
+					"martial"
+				],
+				"skills": [
+					{
+						"choose": {
+							"from": [
+								"arcana",
+								"athletics",
+								"history",
+								"insight",
+								"perception",
+								"stealth",
+								"survival"
+							],
+							"count": 2
+						}
+					}
+				],
+				"tools": [
+					"Calligrapher's Supplies"
+				]
+			},
+			"subclassTitle": "Path of the Soul",
+			"classFeatures": [
+				"First Feature|Soul Gatherer|FYLT|1",
+				{
+					"classFeature": "Path|Soul Gatherer|FYLT|3",
+					"gainSubclassFeature": true
+				}
+			],
+			"casterProgression": "1/3",
+			"spellcastingAbility": "wis"
 		}
 	]
 }
