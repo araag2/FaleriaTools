@@ -333,7 +333,7 @@ def test_hidden_content():
     check(any(fc.display_name("subrace", e) == "Elf (High)" for e in phb["subrace"]), "subrace display name")
     check(fc.subrace_name("Half-Elf (Variant)", "Aquatic") == "Half-Elf (Variant; Aquatic)", "subrace name with brackets")
     check(not any(p in phb for p in fc.FEATURE_PROPS), "features are not listed")
-    check(any(sid == "PHB" and name == "Player's Handbook" for sid, name in index.books), "book names")
+    check(any(sid == "PHB" and name in ("Player's Handbook", "Player's Handbook (2014)") for sid, name in index.books), "book names")
 
     fireball = next(e for e in phb["spell"] if e["name"] == "Fireball")
     view = index.view_entity("spell", fireball)
@@ -544,14 +544,172 @@ def test_subraces():
     print(f"  subraces: {len(subs)} official subraces round-trip; parent race, name clashes, rename OK")
 
 
+def test_classes():
+    """Every official class and subclass round-trips through its form and back into separate, linked entries unchanged."""
+    index = fc.OfficialIndex()
+    nb = ttk.Notebook(ROOT)
+    forms = {"class": fc.ClassForm(nb), "subclass": fc.SubclassForm(nb)}
+    counts, bad_form, bad_split = {}, [], []
+    for prop in ("class", "subclass"):
+        fprop = fc.FEATURE_OF[prop]
+        for e in index.pool(prop):
+            if "_copy" in e:
+                continue
+            joined = fc.join_features(prop, e, index.pool)
+            forms[prop].load(joined)
+            if forms[prop].dump() != joined:
+                bad_form.append(f"{prop} {e['name']} ({e.get('className', '')})")
+            main, feats = fc.split_features(prop, joined)
+            owned = [f for f in index.pool(fprop) if fc.owns_feature(prop, e, f)]
+            same_feats = sorted(map(json.dumps, feats)) == sorted(map(json.dumps, owned))
+            if main != e or not same_feats:
+                bad_split.append(f"{prop} {e['name']} ({e.get('className', '')})")
+            counts[prop] = counts.get(prop, 0) + 1
+    check(not bad_form, f"class/subclass form round-trip: {len(bad_form)} e.g. {bad_form[:4]}")
+    check(not bad_split, f"class/subclass split round-trip: {len(bad_split)} e.g. {bad_split[:4]}")
+    nb.destroy()
+
+    with TempRepo() as repo:
+        app = fc.App()
+        app.withdraw()
+        app.update()
+        pane = app.custom
+        pane.new_entry("class")
+        pane.editor.form.f_name.set_text("Warden")
+        check(pane.save_entry(), "save class")
+        book = repo.book()
+        cls = book["class"][0]
+        check(cls["classFeatures"] == ["First Feature|Warden|FalTest|1", {"classFeature": "Path|Warden|FalTest|3", "gainSubclassFeature": True}],
+              f"class feature references: {cls['classFeatures']}")
+        check([(f["name"], f["className"], f["level"]) for f in book["classFeature"]] == [("First Feature", "Warden", 1), ("Path", "Warden", 3)],
+              "class features stored as linked entries")
+        check("_features" not in cls and all("_gainSubclassFeature" not in f for f in book["classFeature"]), "no editor-only keys on disk")
+        check("classFeature" not in pane.groups(), "features aren't listed on their own")
+
+        pane.new_entry("subclass")
+        ed = pane.editor
+        check(ed.form.c_class.get_value() == ("Warden", "FalTest"), f"new subclass defaults to the book's class: {ed.form.c_class.get_value()}")
+        check("level 3" in ed.form.l_levels.cget("text"), f"subclass levels hint: {ed.form.l_levels.cget('text')}")
+        ed.form.f_name.set_text("Path of Thorns")
+        ed.form.f_short.set_text("Thorns")
+        ed.form.features.add()
+        ed.form.features.f_name.set_text("Thorn Ward")
+        ed.form.features.f_level.set_text("7")
+        check(pane.save_entry(), "save subclass")
+        book = repo.book()
+        sub = book["subclass"][0]
+        check(sub["shortName"] == "Thorns" and sub["subclassFeatures"] == ["New Subclass|Warden|FalTest|Thorns|FalTest|3",
+                                                                          "Thorn Ward|Warden|FalTest|Thorns|FalTest|7"],
+              f"subclass references: {sub}")
+        check(len(book["subclassFeature"]) == 2 and all(f["subclassShortName"] == "Thorns" for f in book["subclassFeature"]),
+              "subclass features stored, renamed with the short name")
+
+        # Rename the class: the subclass, its features and references follow
+        pane.open_entry("class", 0)
+        pane.editor.form.f_name.set_text("Keeper")
+        check(pane.save_entry(), "rename class")
+        book = repo.book()
+        check(book["subclass"][0]["className"] == "Keeper" and all(f["className"] == "Keeper" for f in book["subclassFeature"] + book["classFeature"])
+              and book["subclass"][0]["subclassFeatures"][0] == "New Subclass|Keeper|FalTest|Thorns|FalTest|3",
+              f"class rename cascades: {book['subclass'][0]}")
+
+        # Duplicate and delete a subclass: features are copied / removed with it
+        pane.tree.selection_set("e|subclass|0")
+        pane.duplicate_entry()
+        check(len(repo.book()["subclassFeature"]) == 4, "duplicate subclass copies its features")
+        fc.messagebox.askyesno, orig_ask = (lambda *a, **k: True), fc.messagebox.askyesno
+        try:
+            pane.tree.selection_set("e|subclass|1")
+            pane.delete_entry()
+        finally:
+            fc.messagebox.askyesno = orig_ask
+        check(len(repo.book()["subclass"]) == 1 and len(repo.book()["subclassFeature"]) == 2, "delete subclass removes its features")
+
+        # Save your own version of an official subclass: it and its features move into the book; the original is hidden
+        off = app.official
+        app.nb.select(1)
+        off.ensure_loaded()
+        off.open_source("PHB")
+        idx = next(i for i, e in enumerate(off.groups()["subclass"]) if e["name"] == "Champion")
+        off.open_entry("subclass", idx)
+        check(len(off.editor.form.features.items) == 6, f"official subclass features shown: {len(off.editor.form.features.items)}")
+        orig_ask_copy = fc.ask_copy_target
+        fc.ask_copy_target = lambda *a, **k: (app.custom.books[0], True)
+        try:
+            check(off.save_copy(), "save own version of Champion")
+        finally:
+            fc.ask_copy_target = orig_ask_copy
+        book = repo.book()
+        champ = next(s for s in book["subclass"] if s["name"] == "Champion")
+        feats = [f for f in book["subclassFeature"] if f["subclassShortName"] == "Champion"]
+        check(champ["source"] == "FalTest" and champ["className"] == "Fighter" and len(feats) == 6
+              and all(f["source"] == "FalTest" and f["subclassSource"] == "FalTest" and "page" not in f for f in feats),
+              f"own version of Champion: {champ.get('subclassFeatures')}")
+        check(any(r.get("name") == "Champion" and r.get("category") == "subclass" for r in repo.config()["disabledEntries"]), "original Champion hidden")
+        app.destroy()
+    print(f"  classes: {counts.get('class', 0)} classes, {counts.get('subclass', 0)} subclasses round-trip; create / rename / duplicate / copy OK")
+
+
+def test_info_and_pictures():
+    """The "Info & images" tab (fluff) and pictures in text."""
+    text = "Intro.\n\n![A map](homebrew/images/map.png)\n\n## Section\n\n![](https://example.com/x.webp)"
+    ents = fc.text_to_entries(text)
+    check(ents == ["Intro.", {"type": "image", "href": {"type": "external", "url": "homebrew/images/map.png"}, "title": "A map"},
+                   {"type": "entries", "name": "Section", "entries": [{"type": "image", "href": {"type": "external", "url": "https://example.com/x.webp"}}]}],
+          f"pictures in text: {ents}")
+    check(fc.entries_to_text(ents) == text, "pictures round-trip as text")
+    check(fc.entries_to_text([{"type": "image", "href": {"type": "internal", "path": "x.webp"}}]) is None, "official pictures stay JSON-only")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        pic = Path(tmp) / "My Map!.PNG"
+        pic.write_bytes(b"png1")
+        with TempRepo() as repo:
+            check(fc.copy_picture(pic) == "homebrew/images/my-map.png" and (repo.path / "images" / "my-map.png").read_bytes() == b"png1", "copy picture")
+            check(fc.copy_picture(pic) == "homebrew/images/my-map.png", "same picture isn't copied twice")
+            pic.write_bytes(b"png2")
+            check(fc.copy_picture(pic) == "homebrew/images/my-map-2.png", "different picture with the same name gets a new name")
+
+            app = fc.App()
+            app.withdraw()
+            app.update()
+            pane = app.custom
+            pane.new_entry("monster")
+            fl = pane.editor.form.fluff
+            fl.e_info.text.insert("1.0", "Lives in caves.")
+            fl._add("homebrew/images/my-map.png")
+            fl.lb.selection_set(0)
+            orig = fc.simpledialog.askstring
+            fc.simpledialog.askstring = lambda *a, **k: "Cave map"
+            try:
+                fl._caption()
+            finally:
+                fc.simpledialog.askstring = orig
+            check(pane.save_entry(), "save creature with info and picture")
+            fluff = repo.book()["monster"][0]["fluff"]
+            check(fluff == {"entries": ["Lives in caves."], "images": [{"type": "image", "href": {"type": "external", "url": "homebrew/images/my-map.png"},
+                                                                        "title": "Cave map"}]}, f"fluff saved: {fluff}")
+            fl.lb.selection_set(0)
+            fl._remove()
+            fl.e_info.text.delete("1.0", "end")
+            check(pane.save_entry() and "fluff" not in repo.book()["monster"][0], "empty info removes fluff")
+            app.destroy()
+
+    index = fc.OfficialIndex()
+    goblin = next(e for e in index.content["MM"]["monster"] if e["name"] == "Goblin")
+    view = index.view_entity("monster", goblin)
+    check(view.get("fluff", {}).get("entries") and view["fluff"].get("images"), "official info and pictures shown")
+    print("  info & images: pictures in text, picture files, fluff tab, official fluff OK")
+
+
 def test_manager_sources():
     """Source manager: sources whose names parser.js builds from templates or constants are listed too."""
     import faleria_manager as fm
     names = {s.id: s.name for s in fm.load_official_sources()}
     for sid, name in (("TftYP", "Tales from the Yawning Portal"), ("TftYP-WPM", "Tales from the Yawning Portal: White Plume Mountain"),
                       ("MisMV1", "Misplaced Monsters: Volume 1"), ("MCV2DC", "Monstrous Compendium Volume 2: Dragonlance Creatures"),
-                      ("PSA", "Plane Shift: Amonkhet"), ("PHB", "Player's Handbook")):
+                      ("PSA", "Plane Shift: Amonkhet")):
         check(names.get(sid) == name, f"manager source {sid}: {names.get(sid)!r}")
+    check(names.get("PHB") in ("Player's Handbook", "Player's Handbook (2014)"), f"manager source PHB: {names.get('PHB')!r}")
     print(f"  source manager: {len(names)} official sources, incl. template-built names")
 
 
@@ -595,6 +753,8 @@ if __name__ == "__main__":
     test_hidden_content()
     test_official_pane()
     test_subraces()
+    test_classes()
+    test_info_and_pictures()
     test_manager_sources()
     test_manager_disable_all()
 

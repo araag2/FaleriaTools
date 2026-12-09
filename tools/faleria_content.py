@@ -25,7 +25,8 @@ import json
 import re
 import time
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from pathlib import Path
+from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter import font as tkfont
 
 from faleria_manager import BREW_DIR, BREW_INDEX_PATH, CONFIG_PATH, CORE_SOURCES, REPO, load_official_sources, read_json, write_json
@@ -108,7 +109,30 @@ SNIPPETS = [
 # region Entries <-> text
 
 def _is_plain_str(s):
-    return isinstance(s, str) and s and s == s.strip() and "\n" not in s and not s.startswith(("- ", "## "))
+    return isinstance(s, str) and s and s == s.strip() and "\n" not in s and not s.startswith(("- ", "## ", "!["))
+
+
+IMAGE_LINE = re.compile(r"^!\[([^\]\n]*)\]\(([^()\s]+)\)$")
+
+
+def image_entry(url, title=""):
+    ent = {"type": "image", "href": {"type": "external", "url": url}}
+    if title:
+        ent["title"] = title
+    return ent
+
+
+def image_to_line(e):
+    """`![caption](url)` for a simple picture entry (a web link or a file in homebrew/images), else None."""
+    if not (isinstance(e, dict) and e.get("type") == "image" and set(e) <= {"type", "href", "title"}):
+        return None
+    href, title = e.get("href"), e.get("title", "")
+    if not (isinstance(href, dict) and set(href) == {"type", "url"} and href["type"] == "external" and isinstance(href["url"], str)):
+        return None
+    if not isinstance(title, str) or ("title" in e and not title):
+        return None
+    line = f"![{title}]({href['url']})"
+    return line if IMAGE_LINE.match(line) else None
 
 
 def _is_simple_list(e):
@@ -132,6 +156,8 @@ def entries_to_text(entries):
             blocks.append(e)
         elif _is_simple_list(e) and not in_section:
             blocks.append("\n".join(f"- {i}" for i in e["items"]))
+        elif image_to_line(e) and not in_section:
+            blocks.append(image_to_line(e))
         elif (isinstance(e, dict) and set(e) == {"type", "name", "entries"} and e["type"] == "entries"
               and _is_plain_str(e["name"]) and isinstance(e["entries"], list)):
             blocks.append(f"## {e['name']}")
@@ -140,6 +166,8 @@ def entries_to_text(entries):
                     blocks.append(sub)
                 elif _is_simple_list(sub):
                     blocks.append("\n".join(f"- {i}" for i in sub["items"]))
+                elif image_to_line(sub):
+                    blocks.append(image_to_line(sub))
                 else:
                     return None
             in_section = True
@@ -162,7 +190,9 @@ def text_to_entries(text):
             if not lines:
                 continue
         target = section["entries"] if section else out
-        if lines[0].startswith("- "):
+        if len(lines) == 1 and (m := IMAGE_LINE.match(lines[0])):
+            target.append(image_entry(m.group(2), m.group(1)))
+        elif lines[0].startswith("- "):
             items = []
             for ln in lines:
                 if ln.startswith("- "):
@@ -321,7 +351,7 @@ class Choice(ttk.Combobox):
 class EntriesField(ttk.Frame):
     """Multi-line text for an "entries" array, with an "Insert" menu of 5etools tags."""
 
-    HINT = "Blank line = new paragraph   ·   \"- \" = bullet   ·   \"## \" = heading"
+    HINT = "Blank line = new paragraph   ·   \"- \" = bullet   ·   \"## \" = heading   ·   ![caption](picture) = picture"
 
     def __init__(self, master, height=8, hint=True):
         super().__init__(master)
@@ -330,8 +360,11 @@ class EntriesField(ttk.Frame):
         bar.pack(fill="x")
         if hint:
             ttk.Label(bar, text=self.HINT, style="Hint.TLabel").pack(side="left")
-        btn = ttk.Menubutton(bar, text="Insert tag")
+        btn = ttk.Menubutton(bar, text="Insert")
         menu = tk.Menu(btn, tearoff=False)
+        menu.add_command(label="Picture from a file...", command=lambda: self._insert_picture(ask_picture_file(self)))
+        menu.add_command(label="Picture from a web link...", command=lambda: self._insert_picture(ask_picture_link(self)))
+        menu.add_separator()
         for label, snippet in SNIPPETS:
             if label is None:
                 menu.add_separator()
@@ -349,6 +382,10 @@ class EntriesField(ttk.Frame):
         self.text.configure(yscrollcommand=scroll.set)
         self.text.pack(side="left", fill="both", expand=True)
         scroll.pack(side="right", fill="y")
+
+    def _insert_picture(self, url):
+        if url:
+            self.insert(f"\n\n![]({url})\n\n")
 
     def insert(self, snippet):
         if not self.custom:
@@ -377,6 +414,159 @@ class EntriesField(ttk.Frame):
         if self.custom:
             return CUSTOM
         return text_to_entries(self.text.get("1.0", "end"))
+
+
+PICTURE_TYPES = [("Pictures", "*.png *.jpg *.jpeg *.webp *.gif *.svg"), ("All files", "*.*")]
+PICTURE_DIR_URL = "homebrew/images"  # pictures are copied to homebrew/images/ (a folder named "img" would be gitignored)
+
+
+def copy_picture(src_path):
+    """Copy a picture into homebrew/images/ and return the URL the site uses for it. Same file twice -> same copy."""
+    src = Path(src_path)
+    folder = BREW_DIR / "images"
+    folder.mkdir(parents=True, exist_ok=True)
+    stem = re.sub(r"[^A-Za-z0-9_-]+", "-", src.stem).strip("-").lower() or "picture"
+    ext = src.suffix.lower()
+    data = src.read_bytes()
+    name, i = f"{stem}{ext}", 2
+    while (folder / name).exists() and (folder / name).read_bytes() != data:
+        name, i = f"{stem}-{i}{ext}", i + 1
+    if not (folder / name).exists():
+        (folder / name).write_bytes(data)
+    return f"{PICTURE_DIR_URL}/{name}"
+
+
+def ask_picture_file(parent):
+    path = filedialog.askopenfilename(parent=parent, title="Choose a picture", filetypes=PICTURE_TYPES)
+    if not path:
+        return None
+    try:
+        return copy_picture(path)
+    except OSError as ex:
+        messagebox.showerror("Can't use this picture", str(ex), parent=parent)
+        return None
+
+
+def ask_picture_link(parent):
+    url = simpledialog.askstring("Picture from a web link", "Web address of the picture (https://...):", parent=parent)
+    url = (url or "").strip()
+    if not url:
+        return None
+    if not re.match(r"^https?://\S+$", url) or "(" in url or ")" in url:
+        messagebox.showerror("Not a web link", "Use a full web address starting with https://, without spaces or brackets.", parent=parent)
+        return None
+    return url
+
+
+class FluffEditor(ttk.Frame):
+    """The "Info" and "Images" tabs of an entry on the site: `fluff: {entries, images}` stored on the entry itself."""
+
+    def __init__(self, master):
+        super().__init__(master)
+        self.custom = False
+        self.images = []
+        g = Grid(self)
+        g.section("Info", "Shown in the entry's \"Info\" tab on the site: lore, appearance, history, ...")
+        self.e_info = g.full(EntriesField(self, height=12))
+        g.section("Pictures", "Shown in the entry's \"Images\" tab on the site. Pictures from your computer are copied into homebrew/images/.")
+        box = ttk.Frame(self)
+        box.grid(row=g.r, column=0, columnspan=2, sticky="nsew", pady=4)
+        g.r += 1
+        self.lb = tk.Listbox(box, height=6, activestyle="none", relief="solid", borderwidth=1, highlightthickness=0, exportselection=False)
+        self.lb.pack(side="left", fill="both", expand=True)
+        btns = ttk.Frame(box)
+        btns.pack(side="left", fill="y", padx=(8, 0))
+        self.buttons = []
+        for text, cmd in (("Add from a file...", lambda: self._add(ask_picture_file(self))),
+                          ("Add a web link...", lambda: self._add(ask_picture_link(self))),
+                          ("Caption...", self._caption), ("Move up", lambda: self._move(-1)), ("Move down", lambda: self._move(1)),
+                          ("Remove", self._remove)):
+            b = ttk.Button(btns, text=text, command=cmd)
+            b.pack(fill="x", pady=1)
+            self.buttons.append(b)
+        self.l_custom = ttk.Label(self, text="", style="Hint.TLabel")
+        self.l_custom.grid(row=g.r, column=0, columnspan=2, sticky="w")
+
+    # --- pictures list ---
+
+    @staticmethod
+    def _label(img):
+        href = img.get("href") if isinstance(img, dict) else None
+        where = (href or {}).get("url") or (href or {}).get("path") or "(picture)"
+        title = img.get("title") if isinstance(img, dict) else None
+        return f"{title}  -  {where}" if title else where
+
+    def _refresh(self, select=None):
+        self.lb.delete(0, "end")
+        for img in self.images:
+            self.lb.insert("end", self._label(img))
+        if select is not None and self.images:
+            self.lb.selection_set(max(0, min(select, len(self.images) - 1)))
+
+    def _sel(self):
+        sel = self.lb.curselection()
+        return sel[0] if sel else None
+
+    def _add(self, url):
+        if url and not self.custom:
+            self.images.append(image_entry(url))
+            self._refresh(len(self.images) - 1)
+
+    def _caption(self):
+        i = self._sel()
+        if i is None or self.custom or not isinstance(self.images[i], dict):
+            return
+        title = simpledialog.askstring("Caption", "Caption shown under the picture (leave empty for none):",
+                                       initialvalue=self.images[i].get("title", ""), parent=self)
+        if title is None:
+            return
+        if title.strip():
+            self.images[i]["title"] = title.strip()
+        else:
+            self.images[i].pop("title", None)
+        self._refresh(i)
+
+    def _move(self, delta):
+        i = self._sel()
+        if i is None or self.custom or not 0 <= i + delta < len(self.images):
+            return
+        self.images[i], self.images[i + delta] = self.images[i + delta], self.images[i]
+        self._refresh(i + delta)
+
+    def _remove(self):
+        i = self._sel()
+        if i is not None and not self.custom:
+            del self.images[i]
+            self._refresh(i)
+
+    # --- load / dump ---
+
+    def load(self, fluff):
+        ok = fluff is None or (isinstance(fluff, dict) and set(fluff) <= {"entries", "images"}
+                               and isinstance(fluff.get("images", []), list))
+        self.custom = not ok
+        self.images = copy.deepcopy((fluff or {}).get("images", [])) if ok else []
+        if ok:
+            self.e_info.set_entries((fluff or {}).get("entries"))
+        else:
+            self.e_info.set_custom()
+        for b in self.buttons:
+            b.state(["disabled"] if self.custom else ["!disabled"])
+        self.l_custom.configure(text="This entry's info uses advanced options. Edit it in the JSON tab (\"fluff\")." if self.custom else "")
+        self._refresh()
+
+    def dump_into(self, out):
+        if self.custom:
+            return
+        fluff = {}
+        entries = self.e_info.get_entries()
+        if entries is CUSTOM:
+            entries = (out.get("fluff") or {}).get("entries")
+        if entries:
+            fluff["entries"] = entries
+        if self.images:
+            fluff["images"] = copy.deepcopy(self.images)
+        set_or_pop(out, "fluff", fluff or None)
 
 
 class ScrollFrame(ttk.Frame):
@@ -459,10 +649,16 @@ class FormBase:
         self.tabs = list(zip(self.TAB_TITLES, self.frames))
         self.orig = {}
         self._build()
+        # Every type gets the site's "Info" and "Images" tabs
+        frame_fluff = ScrollFrame(notebook)
+        self.fluff = FluffEditor(frame_fluff.inner)
+        self.fluff.pack(fill="both", expand=True)
+        self.tabs.append(("Info & images", frame_fluff))
 
     def load(self, ent):
         self.orig = copy.deepcopy(ent)
         self._load(ent)
+        self.fluff.load(ent.get("fluff"))
 
     def dump(self):
         out = copy.deepcopy(self.orig)
@@ -472,6 +668,7 @@ class FormBase:
                 raise FormError("The name can't be empty.")
             out["name"] = name
         self._dump(out)
+        self.fluff.dump_into(out)
         for key, val in self.orig.items():  # explicit nulls in the original stay as they are
             if val is None and key not in out:
                 out[key] = None
@@ -509,6 +706,331 @@ class GenericForm(FormBase):
         self._entries(out, "entries", self.e_desc)
 
 
+SKILLS = ["acrobatics", "animal handling", "arcana", "athletics", "deception", "history", "insight", "intimidation", "investigation",
+          "medicine", "nature", "perception", "performance", "persuasion", "religion", "sleight of hand", "stealth", "survival"]
+CASTER_PROGRESSIONS = [(None, "Not a spellcaster"), ("full", "Full caster (like a wizard)"), ("1/2", "Half caster (like a paladin)"),
+                       ("1/3", "Third caster (like an eldritch knight)"), ("pact", "Pact magic (like a warlock)"), ("artificer", "Artificer")]
+SPELL_ABILITIES = [(None, "None"), ("int", "Intelligence"), ("wis", "Wisdom"), ("cha", "Charisma")]
+HIT_DICE = [(None, "-"), (6, "d6"), (8, "d8"), (10, "d10"), (12, "d12")]
+
+
+class LevelFeaturesEditor(ttk.Frame):
+    """A class's or subclass's features: level, name and text for each (stored as linked entries, see `split_features`)."""
+
+    def __init__(self, master, with_gain=False):
+        super().__init__(master)
+        self.with_gain = with_gain
+        self.items = None  # list of feature dicts, or None when the entity has no "_features"
+        self.index = None
+        body = ttk.Frame(self)
+        body.pack(fill="both", expand=True)
+        left = ttk.Frame(body)
+        left.pack(side="left", fill="y")
+        self.listbox = tk.Listbox(left, width=32, height=16, exportselection=False, activestyle="none", relief="solid", borderwidth=1,
+                                  highlightthickness=0, selectbackground="#2f6fd0", font="TkDefaultFont")
+        self.listbox.pack(fill="y", expand=True)
+        self.listbox.bind("<<ListboxSelect>>", lambda _: self._on_select())
+        buttons = ttk.Frame(left)
+        buttons.pack(fill="x", pady=(6, 0))
+        self.buttons = []
+        for text, cmd in (("+ Add", self.add), ("Remove", self.remove), ("↑", lambda: self.move(-1)), ("↓", lambda: self.move(1))):
+            b = ttk.Button(buttons, text=text, command=cmd, width=7 if len(text) > 1 else 3)
+            b.pack(side="left", padx=(0, 4))
+            self.buttons.append(b)
+
+        right = ttk.Frame(body)
+        right.pack(side="left", fill="both", expand=True, padx=(14, 0))
+        line = ttk.Frame(right)
+        line.pack(fill="x")
+        ttk.Label(line, text="Level").pack(side="left", padx=(0, 8))
+        self.f_level = Field(line, width=5)
+        self.f_level.pack(side="left")
+        self.f_level.bind("<KeyRelease>", lambda _: self._update_label())
+        ttk.Label(line, text="Name").pack(side="left", padx=(14, 8))
+        self.f_name = Field(line, width=36)
+        self.f_name.pack(side="left", fill="x", expand=True)
+        self.f_name.bind("<KeyRelease>", lambda _: self._update_label())
+        self.v_gain = tk.BooleanVar()
+        self.cb_gain = ttk.Checkbutton(right, text="Players pick their subclass (or get its next feature) at this level",
+                                       variable=self.v_gain, command=self._update_label)
+        if with_gain:
+            self.cb_gain.pack(anchor="w", pady=(6, 0))
+        self.e_entries = EntriesField(right, height=14)
+        self.e_entries.pack(fill="both", expand=True, pady=(8, 0))
+        self.l_note = ttk.Label(self, text="", style="Hint.TLabel", wraplength=760, justify="left")
+        self.l_note.pack(fill="x", pady=(8, 0))
+
+    @staticmethod
+    def _label(f):
+        star = "  ★" if f.get("_gainSubclassFeature") else ""
+        return f"Lv {f.get('level', '?')}  ·  {f.get('name') or '(unnamed)'}{star}"
+
+    def load(self, feats, note=""):
+        self.index = None
+        self.items = copy.deepcopy(feats) if isinstance(feats, list) else None
+        for b in self.buttons:
+            b.state(["!disabled"] if self.items is not None else ["disabled"])
+        self.l_note.configure(text=note if self.items is not None else "This entry's features can't be edited here.")
+        self._show()
+
+    def _show(self, select=0):
+        self.index = None
+        self.listbox.delete(0, "end")
+        for f in self.items or []:
+            self.listbox.insert("end", self._label(f))
+        if self.items:
+            self.listbox.selection_set(max(0, min(select, len(self.items) - 1)))
+            self._on_select()
+        else:
+            for field in (self.f_level, self.f_name):
+                field.set_text("")
+                field.state(["disabled"])
+            self.v_gain.set(False)
+            self.e_entries.set_entries([])
+            self.e_entries.text.configure(state="disabled")
+
+    def _on_select(self):
+        sel = self.listbox.curselection()
+        if not sel or self.items is None:
+            return
+        self.commit()
+        self.index = sel[0]
+        f = self.items[self.index]
+        self.f_level.set_text(f.get("level", ""))
+        if "name" in f and not isinstance(f["name"], str):
+            self.f_name.set_custom()
+        else:
+            self.f_name.set_text(f.get("name", ""))
+        self.v_gain.set(bool(f.get("_gainSubclassFeature")))
+        self.e_entries.set_entries(f.get("entries"))
+
+    def _update_label(self):
+        if self.index is None or self.items is None:
+            return
+        self.commit(strict=False)
+        self.listbox.delete(self.index)
+        self.listbox.insert(self.index, self._label(self.items[self.index]))
+        self.listbox.selection_set(self.index)
+
+    def commit(self, strict=True):
+        if self.index is None or self.items is None or self.index >= len(self.items):
+            return
+        f = self.items[self.index]
+        level = self.f_level.get_text()
+        if level is not CUSTOM:
+            if level.isdigit() and 1 <= int(level) <= 20:
+                f["level"] = int(level)
+            elif strict:
+                raise FormError(f"Feature \"{f.get('name', '')}\": the level must be a whole number from 1 to 20.")
+        name = self.f_name.get_text()
+        if name is not CUSTOM and (name or "name" in f):
+            f["name"] = name
+        if self.with_gain:
+            if self.v_gain.get():
+                f["_gainSubclassFeature"] = True
+            else:
+                f.pop("_gainSubclassFeature", None)
+        entries = self.e_entries.get_entries()
+        if entries is not CUSTOM and (entries or "entries" in f):
+            f["entries"] = entries
+
+    def add(self):
+        if self.items is None:
+            return
+        self.commit()
+        last = self.items[self.index] if self.index is not None else (self.items[-1] if self.items else None)
+        level = last.get("level", 1) if last else 1
+        self.items.append({"name": "New Feature", "level": level, "entries": ["Describe the feature."]})
+        self._show(len(self.items) - 1)
+        self.f_name.focus_set()
+        self.f_name.select_range(0, "end")
+
+    def remove(self):
+        if self.index is None or not self.items:
+            return
+        i = self.index
+        del self.items[i]
+        self._show(i)
+
+    def move(self, delta):
+        if self.index is None or not self.items:
+            return
+        self.commit()
+        i, j = self.index, self.index + delta
+        if 0 <= j < len(self.items):
+            self.items[i], self.items[j] = self.items[j], self.items[i]
+            self._show(j)
+
+    def dump(self):
+        """The features (sorted by level when saved), or None if they couldn't be edited."""
+        self.commit()
+        if self.items is None:
+            return None
+        for f in self.items:
+            if not str(f.get("name", "")).strip():
+                raise FormError("Every feature needs a name.")
+        return copy.deepcopy(self.items)
+
+
+def _dump_features(form, out):
+    feats = form.features.dump()
+    if feats is not None:
+        out["_features"] = feats
+
+
+class ClassForm(FormBase):
+    TAB_TITLES = ("Class", "Features")
+
+    def _build(self):
+        g = Grid(self.frames[0].inner)
+        self.f_name = g.row("Name", Field(g.p, width=40), sticky="we")
+        self.c_hd = g.row("Hit die", Choice(g.p, HIT_DICE, width=8))
+        frame, self.v_saves = check_grid(g.p, [(a, a.upper()) for a in ABILITIES], 6)
+        g.row("Saving throws", frame)
+        g.section("Proficiencies", "Comma-separated. Tags work, e.g. {@item shield|phb|shields}.")
+        self.f_armor = g.row("Armor", Field(g.p, width=50), sticky="we")
+        self.f_weapons = g.row("Weapons", Field(g.p, width=50), sticky="we")
+        self.f_tools = g.row("Tools", Field(g.p, width=50), sticky="we")
+        line = g.line()
+        ttk.Label(line, text="Choose").pack(side="left")
+        self.f_skill_count = Field(line, width=4)
+        self.f_skill_count.pack(side="left", padx=6)
+        ttk.Label(line, text="from the skills ticked below").pack(side="left")
+        g.row("Skills", line)
+        self.skills_frame, self.v_skills = check_grid(g.p, [(s, s.title()) for s in SKILLS], 6)
+        g.full(self.skills_frame)
+        self.l_skills_custom = ttk.Label(g.p, text="", style="Hint.TLabel")
+        g.full(self.l_skills_custom)
+        g.section("Spellcasting and subclass")
+        self.c_caster = g.row("Spellcasting", Choice(g.p, CASTER_PROGRESSIONS))
+        self.c_spell_ability = g.row("Spellcasting ability", Choice(g.p, SPELL_ABILITIES))
+        self.f_subclass_title = g.row("Subclass title", Field(g.p, width=30))
+        ttk.Label(g.p, text="The subclass title is what the class calls its subclasses, e.g. \"Martial Archetype\". Spell slot tables, starting "
+                            "equipment and multiclassing are edited in the JSON tab.", style="Hint.TLabel", wraplength=700,
+                  justify="left").grid(row=g.r, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        self.features = LevelFeaturesEditor(self.frames[1].inner, with_gain=True)
+        self.features.pack(fill="both", expand=True)
+
+    def _load(self, ent):
+        self.f_name.set_text(ent.get("name", ""))
+        hd = ent.get("hd")
+        if hd is None:
+            self.c_hd.set_value(None)
+        elif isinstance(hd, dict) and set(hd) == {"number", "faces"} and hd["number"] == 1:
+            self.c_hd.set_value(hd["faces"])
+        else:
+            self.c_hd.set_custom()
+        saves = ent.get("proficiency")
+        for a, v in self.v_saves.items():
+            v.set(isinstance(saves, list) and a in saves)
+        sp = ent.get("startingProficiencies") if isinstance(ent.get("startingProficiencies"), dict) else {}
+        for field, key in ((self.f_armor, "armor"), (self.f_weapons, "weapons"), (self.f_tools, "tools")):
+            text = comma_list_to_text(sp.get(key))
+            if text is None:
+                field.set_custom()
+            else:
+                field.set_text(text)
+        skills = sp.get("skills")
+        choose = skills[0].get("choose") if (isinstance(skills, list) and len(skills) == 1 and isinstance(skills[0], dict)
+                                             and set(skills[0]) == {"choose"}) else None
+        self._skills_ok = skills is None or (isinstance(choose, dict) and set(choose) == {"from", "count"} and isinstance(choose["count"], int)
+                                             and all(s in SKILLS for s in choose["from"]))
+        for s, v in self.v_skills.items():
+            v.set(bool(self._skills_ok and choose and s in choose["from"]))
+        if self._skills_ok:
+            self.f_skill_count.set_text(choose["count"] if choose else "")
+        else:
+            self.f_skill_count.set_custom()
+        self.l_skills_custom.configure(text="" if self._skills_ok else "This class's skill choices use an advanced format: edit them in the JSON tab.")
+        self.c_caster.set_value(ent.get("casterProgression"))
+        self.c_spell_ability.set_value(ent.get("spellcastingAbility"))
+        self.f_subclass_title.set_text(ent.get("subclassTitle", ""))
+        self.features.load(ent.get("_features"), "★ = players pick their subclass, or get its next feature, at that level. "
+                                                 "Each feature is its own entry on the site, listed under its level.")
+
+    def _dump(self, out):
+        hd = self.c_hd.get_value()
+        if hd is not CUSTOM:
+            set_or_pop(out, "hd", {"number": 1, "faces": hd} if hd else None)
+        set_or_pop(out, "proficiency", merge_checked(self.orig.get("proficiency"), ABILITIES, [a for a, v in self.v_saves.items() if v.get()]))
+        sp = copy.deepcopy(out.get("startingProficiencies")) if isinstance(out.get("startingProficiencies"), dict) else {}
+        for field, key in ((self.f_armor, "armor"), (self.f_weapons, "weapons"), (self.f_tools, "tools")):
+            text = field.get_text()
+            if text is not CUSTOM:
+                set_or_pop(sp, key, text_to_comma_list(text))
+        if self._skills_ok:
+            ticked = [s for s, v in self.v_skills.items() if v.get()]
+            count = self.f_skill_count.get_text()
+            if ticked or count:
+                n = parse_num(count, "Skills: choose", required=True, integer=True)
+                orig = (((self.orig.get("startingProficiencies") or {}).get("skills") or [{}])[0].get("choose") or {}).get("from")
+                sp["skills"] = [{"choose": {"from": merge_checked(orig, SKILLS, ticked), "count": n}}]
+            else:
+                sp.pop("skills", None)
+        set_or_pop(out, "startingProficiencies", sp)
+        for choice, key in ((self.c_caster, "casterProgression"), (self.c_spell_ability, "spellcastingAbility")):
+            val = choice.get_value()
+            if val is not CUSTOM:
+                set_or_pop(out, key, val)
+        title = self.f_subclass_title.get_text()
+        if title is not CUSTOM:
+            set_or_pop(out, "subclassTitle", title)
+        _dump_features(self, out)
+
+
+class SubclassForm(FormBase):
+    TAB_TITLES = ("Subclass", "Features")
+
+    def _build(self):
+        g = Grid(self.frames[0].inner)
+        self.f_name = g.row("Name", Field(g.p, width=40), sticky="we")
+        self.f_short = g.row("Short name", Field(g.p, width=30))
+        ttk.Label(g.p, text="The short name is used in links and the class page's subclass buttons, e.g. \"Champion\" for "
+                            "\"Champion\" or \"Lore\" for \"College of Lore\". Leave it empty to use the name.",
+                  style="Hint.TLabel", wraplength=700, justify="left").grid(row=g.r, column=1, sticky="w")
+        g.r += 1
+        self.c_class = g.row("Class", Choice(g.p, [(None, "")], width=40, on_change=self._update_levels))
+        self.l_levels = ttk.Label(g.p, text="", style="Hint.TLabel")
+        self.l_levels.grid(row=g.r, column=1, sticky="w")
+        g.r += 1
+        ttk.Label(g.p, text="Write the subclass's features in the Features tab. Its spell list and other details are edited in the JSON tab.",
+                  style="Hint.TLabel").grid(row=g.r, column=0, columnspan=2, sticky="w", pady=(12, 0))
+        self.features = LevelFeaturesEditor(self.frames[1].inner)
+        self.features.pack(fill="both", expand=True)
+
+    def _levels_text(self):
+        cls = self.c_class.get_value()
+        if not isinstance(cls, tuple):
+            return ""
+        levels = next((lv for n, s, _, lv in known_classes() if (n, s) == cls), [])
+        if not levels:
+            return f"{cls[0]} has no subclass levels yet: mark them with ★ in the class's Features tab."
+        return f"{cls[0]} gets subclass features at level {', '.join(map(str, levels))}. Features at other levels aren't shown on the site."
+
+    def _update_levels(self):
+        self.l_levels.configure(text=self._levels_text())
+
+    def _load(self, ent):
+        self.f_name.set_text(ent.get("name", ""))
+        short = ent.get("shortName")
+        self.f_short.set_text("" if short == ent.get("name") else short)
+        self.c_class.set_options(class_options(), keep=False)
+        self.c_class.set_value((ent.get("className"), ent.get("classSource")))
+        self._update_levels()
+        self.features.load(ent.get("_features"), self._levels_text())
+
+    def _dump(self, out):
+        cls = self.c_class.get_value()
+        if cls is not CUSTOM:
+            out["className"], out["classSource"] = cls
+        if "_copy" not in out and (not out.get("className") or not out.get("classSource")):
+            raise FormError("Pick the class this subclass belongs to.")
+        short = self.f_short.get_text()
+        if short is not CUSTOM:
+            out["shortName"] = short or out.get("name")
+        _dump_features(self, out)
+
+
 class SubraceForm(FormBase):
     """A subrace: a name, the race it belongs to, and its own traits. The site merges it into its race as "Race (Subrace)"."""
 
@@ -544,6 +1066,7 @@ class SubraceForm(FormBase):
         if not self.f_name.get_text() and not self.orig.get("name"):  # some official subraces have no name (a race's base version)
             out = copy.deepcopy(self.orig)
             self._dump(out)
+            self.fluff.dump_into(out)
             return out
         return super().dump()
 
@@ -578,7 +1101,7 @@ class SpellForm(FormBase):
         self.f_time_n.pack(side="left")
         self.c_time = Choice(line, SPELL_TIME_UNITS, on_change=self._sync)
         self.c_time.pack(side="left", padx=(6, 0))
-        self.l_trigger = ttk.Label(line, text="Trigger")
+        self.l_trigger = ttk.Label(line, text="Trigger / condition")
         self.l_trigger.pack(side="left", padx=(14, 6))
         self.f_trigger = Field(line, width=40)
         self.f_trigger.pack(side="left", fill="x", expand=True)
@@ -634,7 +1157,7 @@ class SpellForm(FormBase):
         for field in (self.f_time_n, self.f_trigger):
             if field.custom and unit is not CUSTOM:
                 field.set_text("1" if field is self.f_time_n else "")
-        self.f_trigger.set_enabled(unit == "reaction")
+        self.f_trigger.set_enabled(unit in ("reaction", "bonus"))
 
         kind = self.c_range.get_value()
         if self.f_range_n.custom and kind is not CUSTOM:
@@ -772,7 +1295,7 @@ class SpellForm(FormBase):
         if unit is not CUSTOM:
             t = {"number": parse_num(self.f_time_n.get_text(), "Casting time", required=True, integer=True), "unit": unit}
             trigger = self.f_trigger.get_text()
-            if unit == "reaction" and trigger:
+            if unit in ("reaction", "bonus") and trigger:
                 t["condition"] = trigger
             out["time"] = [t]
 
@@ -1540,6 +2063,33 @@ def _named(name, **extra):
     return lambda src: {"name": name, "source": src, **copy.deepcopy(extra)}
 
 
+def _new_class(src):
+    return {
+        "name": "New Class", "source": src, "hd": {"number": 1, "faces": 8}, "proficiency": ["str", "con"],
+        "startingProficiencies": {"armor": ["light"], "weapons": ["simple"], "skills": [{"choose": {"from": ["athletics", "history", "insight", "survival"], "count": 2}}]},
+        "subclassTitle": "Path",
+        "_features": [
+            {"name": "First Feature", "level": 1, "entries": ["Describe the feature."]},
+            {"name": "Path", "level": 3, "entries": ["At 3rd level, you choose a path. Your choice grants you features at 3rd level and again later."],
+             "_gainSubclassFeature": True},
+        ],
+    }
+
+
+def _new_subclass(src):
+    """A new subclass belongs to the book's first class, else to any custom class, else to the PHB Fighter."""
+    classes = known_classes()
+    parent = (next((c for c in classes if c[1] == src), None) or next((c for c in classes if c[2]), None)
+              or next((c for c in classes if c[:2] == ("Fighter", "PHB")), None))
+    ent = {"name": "New Subclass", "shortName": "New Subclass", "source": src}
+    level = 3
+    if parent:
+        ent["className"], ent["classSource"] = parent[0], parent[1]
+        level = parent[3][0] if parent[3] else 3
+    ent["_features"] = [{"name": "New Subclass", "level": level, "entries": ["Describe the subclass and what it gives at this level."]}]
+    return ent
+
+
 def _new_subrace(src):
     """A new subrace belongs to the book's first race, else to any custom race, else to the PHB Elf."""
     races = known_races()
@@ -1567,6 +2117,8 @@ TYPES = {
     "background": TypeInfo("Background", "Backgrounds", GenericForm, _named("New Background", entries=["Describe the background."])),
     "race": TypeInfo("Race", "Races", GenericForm, _named("New Race", size=["M"], speed=30, entries=["Describe the race."])),
     "subrace": TypeInfo("Subrace", "Subraces", SubraceForm, _new_subrace, lambda e: e.get("raceName", "")),
+    "class": TypeInfo("Class", "Classes", ClassForm, _new_class, lambda e: f"d{e['hd']['faces']}" if isinstance(e.get("hd"), dict) and "faces" in e["hd"] else ""),
+    "subclass": TypeInfo("Subclass", "Subclasses", SubclassForm, _new_subclass, lambda e: e.get("className", "")),
     "optionalfeature": TypeInfo("Optional feature", "Optional features", GenericForm, _named(
         "New Optional Feature", featureType=["OTH"], entries=["Describe the feature."])),
     "condition": TypeInfo("Condition", "Conditions", GenericForm, _named("New Condition", entries=["Describe the condition."])),
@@ -1671,6 +2223,227 @@ def list_books():
     return books, errors
 
 
+# --- Classes and subclasses: their features are separate, linked entries ---
+#
+# A class lists its features as references ("Name|Class|ClassSource|level[|source]") and the features themselves are
+# `classFeature` entries; a subclass works the same way with `subclassFeature`. The editor shows a class or subclass with
+# its features inside, under "_features" (the class's "subclass chosen here" mark is "_gainSubclassFeature" on a feature).
+# `split_features` turns that back into the entity (with rebuilt references) plus the feature entries.
+
+FEATURE_OF = {"class": "classFeature", "subclass": "subclassFeature"}
+FEATURE_REFS = {"class": "classFeatures", "subclass": "subclassFeatures"}
+
+
+def _ref_uid(ref, fprop):
+    return ref if isinstance(ref, str) else ref.get(fprop) if isinstance(ref, dict) else None
+
+
+def _uid_key(prop, uid):
+    """Identity of a feature reference, lower-cased, with the site's defaults (PHB) filled in."""
+    parts = [p.strip().lower() for p in str(uid).split("|")]
+    if prop == "class":
+        name, cls, cls_src, level, src = (parts + [""] * 5)[:5]
+        cls_src = cls_src or "phb"
+        return name, cls, cls_src, level, src or cls_src
+    name, cls, cls_src, short, sc_src, level, src = (parts + [""] * 7)[:7]
+    cls_src, sc_src = cls_src or "phb", sc_src or "phb"
+    return name, cls, cls_src, short, sc_src, level, src or sc_src
+
+
+def _feature_key(prop, f):
+    level = str(f.get("level", ""))
+    if prop == "class":
+        cls_src = str(f.get("classSource", "")).lower()
+        return (str(f.get("name", "")).lower(), str(f.get("className", "")).lower(), cls_src, level,
+                str(f.get("source", "")).lower() or cls_src)
+    sc_src = str(f.get("subclassSource", "")).lower()
+    return (str(f.get("name", "")).lower(), str(f.get("className", "")).lower(), str(f.get("classSource", "")).lower(),
+            str(f.get("subclassShortName", "")).lower(), sc_src, level, str(f.get("source", "")).lower() or sc_src)
+
+
+def _feature_uid(prop, f):
+    if prop == "class":
+        uid = f"{f['name']}|{f['className']}|{f['classSource']}|{f['level']}"
+        return uid + (f"|{f['source']}" if f.get("source") and f["source"] != f["classSource"] else "")
+    uid = f"{f['name']}|{f['className']}|{f['classSource']}|{f['subclassShortName']}|{f['subclassSource']}|{f['level']}"
+    return uid + (f"|{f['source']}" if f.get("source") and f["source"] != f["subclassSource"] else "")
+
+
+def owns_feature(prop, ent, f, default_source=""):
+    """True if feature `f` belongs to class/subclass `ent`."""
+    if not isinstance(f, dict):
+        return False
+    src = str(ent.get("source") or default_source).lower()
+    if prop == "class":
+        return (f.get("className") == ent.get("name") and str(f.get("classSource", "PHB")).lower() == src)
+    return (f.get("className") == ent.get("className") and str(f.get("classSource", "PHB")).lower() == str(ent.get("classSource", "PHB")).lower()
+            and f.get("subclassShortName") == ent.get("shortName") and str(f.get("subclassSource", "PHB")).lower() == src)
+
+
+def _nested_feature_keys(prop, feats):
+    """Features referenced from inside other features (e.g. a subclass's intro feature lists the others)."""
+    fprop = FEATURE_OF[prop]
+    ref_type = "refClassFeature" if prop == "class" else "refSubclassFeature"
+    out = set()
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("type") == ref_type and node.get(fprop):
+                out.add(_uid_key(prop, node[fprop]))
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+    for f in feats:
+        walk(f.get("entries"))
+    return out
+
+
+def join_features(prop, ent, pool, default_source=""):
+    """A copy of a class/subclass with its features under "_features" (in reference order, by level)."""
+    ent = copy.deepcopy(ent)
+    if prop not in FEATURE_OF or "_copy" in ent:
+        return ent
+    fprop = FEATURE_OF[prop]
+    refs = ent.get(FEATURE_REFS[prop]) if isinstance(ent.get(FEATURE_REFS[prop]), list) else []
+    order = {}
+    gain = set()
+    for i, ref in enumerate(refs):
+        uid = _ref_uid(ref, fprop)
+        if uid:
+            key = _uid_key(prop, uid)
+            order.setdefault(key, i)
+            if isinstance(ref, dict) and ref.get("gainSubclassFeature"):
+                gain.add(key)
+    feats = [copy.deepcopy(f) for f in pool(fprop) if owns_feature(prop, ent, f, default_source)]
+    nested = _nested_feature_keys(prop, feats)
+    for f in feats:
+        if _feature_key(prop, f) in gain:
+            f["_gainSubclassFeature"] = True
+
+    def sort_key(ix_f):
+        i, f = ix_f
+        key = _feature_key(prop, f)
+        level = f.get("level") if isinstance(f.get("level"), int) else 99
+        return level, order.get(key, len(refs) + (0 if key in nested else 1)), i
+    ent["_features"] = [f for _, f in sorted(enumerate(feats), key=sort_key)]
+    return ent
+
+
+def split_features(prop, ent, default_source=""):
+    """(entity with rebuilt feature references, [feature entries]); the features are None if the entity has no "_features"."""
+    ent = copy.deepcopy(ent)
+    feats = ent.pop("_features", None)
+    if prop not in FEATURE_OF or not isinstance(feats, list):
+        return ent, None
+    fprop = FEATURE_OF[prop]
+    src = ent.get("source") or default_source
+    old_refs = {}
+    for ref in ent.get(FEATURE_REFS[prop]) or []:
+        uid = _ref_uid(ref, fprop)
+        if uid:
+            old_refs.setdefault(_uid_key(prop, uid), ref)
+    n_id = 2 if prop == "class" else 4
+    own_ids = {_feature_key(prop, f)[1:1 + n_id] for f in feats if isinstance(f, dict)}  # as loaded, before a rename
+    out = []
+    for f in feats:
+        f = copy.deepcopy(f)
+        gain = bool(f.pop("_gainSubclassFeature", False))
+        if prop == "class":
+            f["className"], f["classSource"] = ent.get("name"), src
+        else:
+            f["className"], f["classSource"] = ent.get("className"), ent.get("classSource")
+            f["subclassShortName"], f["subclassSource"] = ent.get("shortName"), src
+        f.setdefault("source", src)
+        out.append((f, gain))
+    out.sort(key=lambda fg: fg[0].get("level") if isinstance(fg[0].get("level"), int) else 99)
+    nested = _nested_feature_keys(prop, [f for f, _ in out])
+    refs = []
+    for f, gain in out:
+        key = _feature_key(prop, f)
+        if key in nested:
+            continue
+        ref = old_refs.get(key)
+        if ref is None or (isinstance(ref, dict) and bool(ref.get("gainSubclassFeature"))) != gain:
+            uid = _feature_uid(prop, f)
+            ref = {fprop: uid, "gainSubclassFeature": True} if gain else uid
+        refs.append(ref)
+    # References to features of another class/subclass (borrowed, e.g. a reprint reusing the original's) stay where they were
+    own_ids.add(((str(ent.get("name", "")).lower(), str(src).lower()) if prop == "class" else
+                 (str(ent.get("className", "")).lower(), str(ent.get("classSource") or "PHB").lower(), str(ent.get("shortName", "")).lower(),
+                  str(src).lower())))
+    for i, ref in enumerate(ent.get(FEATURE_REFS[prop]) or []):
+        uid = _ref_uid(ref, fprop)
+        if uid and _uid_key(prop, uid)[1:1 + n_id] not in own_ids:
+            refs.insert(min(i, len(refs)), ref)
+    ent[FEATURE_REFS[prop]] = refs
+    return ent, [f for f, _ in out]
+
+
+def put_entity(book, prop, index, ent, old=None):
+    """
+    Store an entity in a book: replace entry `index` (None = append), writing a class's/subclass's features to their own
+    list and removing the ones it had before (`old`: the entity as it was, if it was renamed). Returns the index. Doesn't save.
+    """
+    main, feats = split_features(prop, ent, book.id)
+    if feats is not None:
+        fprop = FEATURE_OF[prop]
+        owners = [main] + ([split_features(prop, old, book.id)[0]] if old else [])
+        book.data[fprop] = [f for f in book.data.get(fprop, []) if not any(owns_feature(prop, o, f, book.id) for o in owners)] + feats
+    items = book.items(prop)
+    if index is None:
+        items.append(main)
+        return len(items) - 1
+    items[index] = main
+    return index
+
+
+def remove_entity(book, prop, index):
+    """Delete an entry, and a class's/subclass's features with it. Doesn't save."""
+    ent = book.data[prop].pop(index)
+    if prop in FEATURE_OF and isinstance(ent, dict):
+        fprop = FEATURE_OF[prop]
+        book.data[fprop] = [f for f in book.data.get(fprop, []) if not owns_feature(prop, ent, f, book.id)]
+    return ent
+
+
+_OFFICIAL_CLASSES = None
+
+
+def _subclass_levels(cls):
+    levels = []
+    for ref in cls.get("classFeatures") or []:
+        if isinstance(ref, dict) and ref.get("gainSubclassFeature"):
+            level = _uid_key("class", ref.get("classFeature", ""))[3]
+            if level.isdigit():
+                levels.append(int(level))
+    return levels
+
+
+def known_classes():
+    """[(name, source, is_custom, [levels where the subclass gains features])]: your books' classes first, then the official ones."""
+    global _OFFICIAL_CLASSES
+    if _OFFICIAL_CLASSES is None:
+        found = {}
+        for path in sorted((DATA_DIR / "class").glob("class-*.json")):
+            for c in (read_json(path, {}) or {}).get("class", []):
+                if isinstance(c, dict) and c.get("name") and c.get("source") and not c.get("isSidekick"):
+                    found[(c["name"], c["source"])] = _subclass_levels(c)
+        _OFFICIAL_CLASSES = sorted(((n, s, False, lv) for (n, s), lv in found.items()), key=lambda c: (c[0].lower(), c[1]))
+    custom = []
+    for book in list_books()[0]:
+        for c in book.data.get("class", []):
+            if isinstance(c, dict) and c.get("name"):
+                custom.append((c["name"], c.get("source", book.id), True, _subclass_levels(c)))
+    return sorted(custom, key=lambda c: c[0].lower()) + _OFFICIAL_CLASSES
+
+
+def class_options():
+    """(value, label) pairs for a class dropdown; the value is (className, classSource)."""
+    return [((n, s), f"{n} ({s}{', yours' if custom else ''})") for n, s, custom, _ in known_classes()]
+
+
 _OFFICIAL_RACES = None
 
 
@@ -1756,7 +2529,7 @@ OFFICIAL_PROPS = ["spell", "item", "monster", "feat", "background", "race", "sub
                   "boon", "table", "recipe", "deck", "crochetPattern"]
 FEATURE_PROPS = ("classFeature", "subclassFeature")
 # These can be hidden, but not copied into a book: each is spread over many linked entries
-NO_COPY_PROPS = {"class", "subclass"}
+NO_COPY_PROPS = {"class"}
 
 EXTRA_LABELS = {
     "subrace": ("Subrace", "Subraces"), "class": ("Class", "Classes"), "subclass": ("Subclass", "Subclasses"),
@@ -2008,6 +2781,7 @@ class OfficialIndex:
         names = {s.id: s.name for s in load_official_sources()}
         self.books = sorted(((sid, names.get(sid, sid)) for sid in self.content), key=lambda b: (b[1].lower(), b[0]))
         self._spell_lookup = None
+        self._fluff = None
 
     def pool(self, prop):
         return self._pool.get(prop, [])
@@ -2043,14 +2817,42 @@ class OfficialIndex:
                             out.setdefault("fromSubclass", []).append({"class": {"name": class_name, "source": class_source}, "subclass": sc})
         return out or None
 
+    def fluff(self, prop, ent):
+        """An official entity's "Info"/"Images" content (kept in data/**/fluff-*.json), as {entries, images}, or None."""
+        if self._fluff is None:
+            self._fluff = {}
+            for path in DATA_DIR.rglob("fluff-*.json"):
+                if "generated" in path.parts:
+                    continue
+                for key, items in (read_json(path, {}) or {}).items():
+                    if key.endswith("Fluff") and isinstance(items, list):
+                        for f in items:
+                            if isinstance(f, dict) and f.get("name") and f.get("source"):
+                                self._fluff[(key[:-5], f["name"].lower(), f["source"].lower())] = f
+        fluff_prop = "race" if prop == "subrace" else prop
+        name = display_name(prop, ent) if prop == "subrace" else ent.get("name", "")
+        found = self._fluff.get((fluff_prop, str(name).lower(), str(ent.get("source", "")).lower()))
+        out = {}
+        for _ in range(5):  # follow "_copy" (fluff shared with another entry); the entry's own keys win
+            if not found:
+                break
+            for key in ("entries", "images"):
+                if key in found and key not in out:
+                    out[key] = copy.deepcopy(found[key])
+            ref = found.get("_copy")
+            found = self._fluff.get((fluff_prop, str(ref.get("name", "")).lower(), str(ref.get("source", "")).lower())) if isinstance(ref, dict) else None
+        return out or None
+
     def view_entity(self, prop, ent):
-        """The entity as the site shows it: a copy, with a spell's class lists filled in."""
+        """The entity as the site shows it: a copy, with a spell's class lists and the "Info"/"Images" content filled in."""
         ent = copy.deepcopy(ent)
         if prop == "spell" and "classes" not in ent:
             classes = self.spell_classes(ent)
             if classes:
                 ent["classes"] = classes
-        return ent
+        if "fluff" not in ent and (fluff := self.fluff(prop, ent)):
+            ent["fluff"] = fluff
+        return join_features(prop, ent, self.pool)
 
 
 def make_own_version(ent, book_id):
@@ -2059,6 +2861,10 @@ def make_own_version(ent, book_id):
     out["source"] = book_id
     for key in IMPORT_DROP_KEYS:
         out.pop(key, None)
+    for f in out.get("_features") or []:  # a subclass's features move into the book with it
+        f["source"] = book_id
+        for key in IMPORT_DROP_KEYS:
+            f.pop(key, None)
     if isinstance(out.get("inherits"), dict):
         out["inherits"]["source"] = book_id
         for key in IMPORT_DROP_KEYS:
@@ -2102,7 +2908,8 @@ class EntityEditor(ttk.Frame):
         self.l_shown = ttk.Label(row2, text="", style="Hint.TLabel")
         self.l_shown.pack(side="left", padx=10)
         if official:
-            note = ("Classes and subclasses can be hidden here, but not copied into your books: each is spread over many linked entries."
+            note = (("Official classes can be hidden here, but not copied into your books: their subclasses, spell lists and tables all point to the "
+                     "original. To change one, create your own class, or save your own version of one of its subclasses.")
                     if prop in NO_COPY_PROPS else
                     "Official books can't be changed directly. Edit this entry, then click \"Save as my version...\": "
                     "your version goes into one of your books, and this one is hidden.")
@@ -2731,7 +3538,8 @@ class CustomPane(BookPane):
         return self.book.name if self.book else ""
 
     def groups(self):
-        return {p: self.book.data[p] for p in self.book.props()} if self.book else {}
+        # class/subclass features are edited inside their class or subclass, not listed on their own
+        return {p: self.book.data[p] for p in self.book.props() if p not in FEATURE_PROPS} if self.book else {}
 
     def pool(self, prop):
         return self.book.data.get(prop, []) if self.book else []
@@ -2801,7 +3609,8 @@ class CustomPane(BookPane):
     # --- entries ---
 
     def open_entry(self, prop, idx):
-        self._show_editor(EntityEditor(self.right, self, prop, idx, self.book.data[prop][idx]))
+        ent = join_features(prop, self.book.data[prop][idx], self.pool, self.book.id)
+        self._show_editor(EntityEditor(self.right, self, prop, idx, ent))
 
     def save_entry(self):
         ed = self.editor
@@ -2829,13 +3638,14 @@ class CustomPane(BookPane):
         old_row, new_row = exclude_row(ed.prop, ed.saved, self.book.id), exclude_row(ed.prop, ent, self.book.id)
         if row_key(old_row) != row_key(new_row) and self.app.site.is_row_hidden(old_row):
             self.app.site.update(add_rows=[new_row], remove_rows=[old_row])
-        self.book.data[ed.prop][ed.index] = ent
+        put_entity(self.book, ed.prop, ed.index, ent, old=ed.saved)
         self.book.save()
-        moved = self._rename_subraces(ed.saved, ent) if ed.prop == "race" else 0
+        moved = (self._rename_subraces(ed.saved, ent) if ed.prop == "race" else
+                 self._rename_subclasses(ed.saved, ent) if ed.prop == "class" else 0)
         ed.mark_saved(ent)
         self.refresh_tree()
         self.app.set_status(f"Saved \"{name}\" to homebrew/{self.book.path.name}."
-                            + (f" {moved} subrace(s) now point to the new name." if moved else ""))
+                            + (f" {moved} sub{'race' if ed.prop == 'race' else 'class'}(es) now point to the new name." if moved else ""))
         return True
 
     def _rename_subraces(self, old, new):
@@ -2861,6 +3671,25 @@ class CustomPane(BookPane):
             self.app.site.update(add_rows=add_rows, remove_rows=remove_rows)
         return moved
 
+    def _rename_subclasses(self, old, new):
+        """After a class is renamed, point its subclasses (in every book) and their features at the new name."""
+        old_key = (old.get("name"), old.get("source", self.book.id))
+        new_key = (new.get("name"), new.get("source", self.book.id))
+        if old_key == new_key:
+            return 0
+        moved = 0
+        for book in [self.book] + [b for b in self.books if b.path != self.book.path]:
+            changed = False
+            for i, sub in enumerate(book.data.get("subclass", [])):
+                if isinstance(sub, dict) and (sub.get("className"), sub.get("classSource")) == old_key:
+                    joined = join_features("subclass", sub, lambda p, b=book: b.data.get(p, []), book.id)
+                    joined["className"], joined["classSource"] = new_key  # features and references follow on save
+                    put_entity(book, "subclass", i, joined, old=sub)
+                    moved, changed = moved + 1, True
+            if changed:
+                book.save()
+        return moved
+
     def _selected(self):
         sel = self.tree.selection()
         if len(sel) != 1 or not sel[0].startswith("e|"):
@@ -2873,12 +3702,13 @@ class CustomPane(BookPane):
             return
         ent = TYPES[prop].template(self.book.id)
         ent["name"] = self.book.unique_name(prop, ent["name"], parent=ent.get("raceName"))
-        items = self.book.items(prop)
-        items.append(ent)
+        if prop == "subclass":
+            ent["shortName"] = ent["name"]
+        idx = put_entity(self.book, prop, None, ent)
         self.book.save()
         self.close_editor()
         self.refresh_tree()
-        self.open_entry(prop, len(items) - 1)
+        self.open_entry(prop, idx)
         self.editor.form.f_name.focus_set()
         self.editor.form.f_name.select_range(0, "end")
         self.app.set_status(f"Created \"{ent['name']}\". Fill it in and click Save entry.")
@@ -2888,9 +3718,12 @@ class CustomPane(BookPane):
         if not target or not self.confirm_leave():
             return
         prop, idx = target
-        ent = copy.deepcopy(self.book.data[prop][idx])
+        ent = join_features(prop, self.book.data[prop][idx], self.pool, self.book.id)
         ent["name"] = self.book.unique_name(prop, f"{ent.get('name', '')} (copy)", parent=ent.get("raceName"))
-        self.book.data[prop].insert(idx + 1, ent)
+        if prop == "subclass":  # the short name tells subclasses (and their features) apart
+            ent["shortName"] = f"{ent.get('shortName') or ent['name']} (copy)"
+        self.book.data[prop].insert(idx + 1, {})
+        put_entity(self.book, prop, idx + 1, ent)
         self.book.save()
         self.close_editor()
         self.refresh_tree()
@@ -2911,7 +3744,7 @@ class CustomPane(BookPane):
         row = exclude_row(prop, ent, self.book.id)
         if self.app.site.is_row_hidden(row):
             self.app.site.update(remove_rows=[row])
-        del self.book.data[prop][idx]
+        remove_entity(self.book, prop, idx)
         self.book.save()
         self.refresh_tree()
         self.show_empty("Deleted. Select another entry, or create one with \"+ New\".")
@@ -2959,11 +3792,10 @@ class CustomPane(BookPane):
             if not messagebox.askyesno("Replace?", f"{book.name} already has a {type_label(prop).lower()} named \"{ent['name']}\". "
                                                    "Replace it with this version?", parent=self):
                 return False
-            book.data[prop][existing] = ent
-            idx = existing
+            old = join_features(prop, book.data[prop][existing], lambda p: book.data.get(p, []), book.id)
+            idx = put_entity(book, prop, existing, ent, old=old)
         else:
-            book.items(prop).append(ent)
-            idx = len(book.data[prop]) - 1
+            idx = put_entity(book, prop, None, ent)
         book.save()
         if self.book is not book:
             if not self.confirm_leave():

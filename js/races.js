@@ -75,9 +75,9 @@ class RacesPage extends ListPage {
 			dataProps: ["race"],
 
 			bookViewOptions: {
-				nameSingular: "race",
-				namePlural: "races",
-				pageTitle: "Races Book View",
+				nameSingular: "species",
+				namePlural: "species",
+				pageTitle: "Species Book View",
 			},
 
 			isPreviewable: true,
@@ -99,6 +99,8 @@ class RacesPage extends ListPage {
 	getListItem (race, rcI, isExcluded, hash) {
 		if (this._seenHashes.has(hash)) return null;
 		this._seenHashes.add(hash);
+
+		isExcluded ||= Renderer.race.isExcludedSubrace(race);
 
 		this._pageFilter.mutateAndAddToFilters(race, isExcluded);
 

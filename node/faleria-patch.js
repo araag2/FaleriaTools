@@ -74,8 +74,8 @@ const RULES = [
 	{name: "browsercheck", files: f => f === "js/browsercheck.js", find: /\b5etools recommends/g, replace: `${NAME_SPACED} recommends`},
 	{name: "dmscreen Discord link", files: f => f === "js/dmscreen.js", find: /drop past our <a href="https:\/\/discord\.gg\/5etools"[^>]*>Discord<\/a>\./g, replace: "please open an issue in this fork's repository."},
 	{name: "brew manager Discord link", files: f => f.startsWith("js/utils-brew/"), find: /, or stop by our <a href="https:\/\/discord\.gg\/5etools"[^>]*>Discord<\/a>/g, replace: ""},
-	{name: "index.js version link", files: f => f === "js/index.js", find: /(#version_number`\)[^\n]*?attr\("href", )`https:\/\/github\.com\/5etools-mirror-3\/5etools-2014-src\/releases\/latest`/g, replace: "$1`./`"},
-	{name: "changelog release URL", files: f => f === "js/utils-changelog.js", find: /_RELEASE_URL = "https:\/\/github\.com\/5etools-mirror-3\/5etools-2014-src\/releases"/g, replace: `_RELEASE_URL = "./"`},
+	{name: "index.js version link", files: f => f === "js/index.js", find: /(#version_number`\)[^\n]*?attr\("href", )`https:\/\/github\.com\/5etools-mirror-3\/5etools(?:-2014)?-src\/releases\/latest`/g, replace: "$1`./`"},
+	{name: "changelog release URL", files: f => f === "js/utils-changelog.js", find: /_RELEASE_URL = "https:\/\/github\.com\/5etools-mirror-3\/5etools(?:-2014)?-src\/releases"/g, replace: `_RELEASE_URL = "./"`},
 	{name: "config @tag help", files: f => f.startsWith("js/utils-config/"), find: /rendering a 5etools "@tag"/g, replace: `rendering a ${NAME_SPACED} "@tag"`},
 	{name: "source builder 'Converted By'", files: f => f.startsWith("js/utils-ui/"), find: /to 5etools' format/g, replace: `to ${NAME_SPACED} format`},
 	{name: "settings export file name", files: f => f === "js/navigation.js", find: /userDownload\("5etools", dump, \{fileType: "5etools"\}\)/g, replace: `userDownload("faleria-tools", dump, {fileType: "faleria-tools"})`},
@@ -83,11 +83,11 @@ const RULES = [
 	// endregion
 
 	// region Faleria terminology: "Races" are shown as "Mortal Types" (labels only; URLs, data and filters keep "race")
-	{name: "Mortal Types: page title", files: f => f === "node/generate-pages/generate-pages-page-generator-config-list.js", find: /(_page = UrlUtil\.PG_RACES;\r?\n\t_pageTitle = )"Races";/g, replace: `$1"Mortal Types";`},
-	{name: "Mortal Types: nav menu", files: f => f === "js/navigation.js", find: /page: "races\.html", aText: "Races"/g, replace: `page: "races.html", aText: "Mortal Types"`},
-	{name: "Mortal Types: home page tile", files: f => f === "node/generate-pages/template/page/template-page-index.hbs", find: /home__lbl-page">Races</g, replace: `home__lbl-page">Mortal Types<`},
-	{name: "Mortal Types: page name", files: f => f === "js/utils.js", find: /UrlUtil\.PG_TO_NAME\[UrlUtil\.PG_RACES\] = "Races";/g, replace: `UrlUtil.PG_TO_NAME[UrlUtil.PG_RACES] = "Mortal Types";`},
-	{name: "Mortal Types: search category", files: f => f === "js/parser.js", find: /Parser\.CAT_ID_TO_FULL\[Parser\.CAT_ID_RACE\] = "Race";/g, replace: `Parser.CAT_ID_TO_FULL[Parser.CAT_ID_RACE] = "Mortal Type";`},
+	{name: "Mortal Types: page title", files: f => f === "node/generate-pages/generate-pages-page-generator-config-list.js", find: /(_page = UrlUtil\.PG_RACES;\r?\n\t_pageTitle = )"(?:Races|Species)";/g, replace: `$1"Mortal Types";`},
+	{name: "Mortal Types: nav menu", files: f => f === "js/navigation.js", find: /page: "races\.html", aText: "(?:Races|Species)"/g, replace: `page: "races.html", aText: "Mortal Types"`},
+	{name: "Mortal Types: home page tile", files: f => f === "node/generate-pages/template/page/template-page-index.hbs", find: /home__lbl-page">(?:Races|Species)</g, replace: `home__lbl-page">Mortal Types<`},
+	{name: "Mortal Types: page name", files: f => f === "js/utils.js", find: /UrlUtil\.PG_TO_NAME\[UrlUtil\.PG_RACES\] = "(?:Races|Species)";/g, replace: `UrlUtil.PG_TO_NAME[UrlUtil.PG_RACES] = "Mortal Types";`},
+	{name: "Mortal Types: search category", files: f => f === "js/parser.js", find: /Parser\.CAT_ID_TO_FULL\[Parser\.CAT_ID_RACE\] = "(?:Race|Species)";/g, replace: `Parser.CAT_ID_TO_FULL[Parser.CAT_ID_RACE] = "Mortal Type";`},
 	// endregion
 
 	// region Markdown

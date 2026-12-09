@@ -29,13 +29,17 @@ The editor has two tabs: **My books** for your own books, and **Official books**
 
 **Subraces** (the site calls races "Mortal Types"): pick **+ New → Subrace**, give it a name, and choose its **Race** from the list: one of your own races or an official one, such as the Player's Handbook Elf. On the site a subrace appears as "Race (Subrace)", for example "Elf (Moon)". It gets everything from its race, so only list what it adds. If you rename one of your races, its subraces are updated to match.
 
-Text boxes use a simple format. Leave a blank line between paragraphs. Start a line with `- ` for a bullet or `## ` for a heading. **Insert tag** adds dice rolls, attacks and links, for example `{@damage 2d6}` or `{@spell fireball}`.
+**Classes and subclasses:** **+ New → Class** has a **Class** tab (hit die, saving throws, proficiencies, spellcasting, subclass title) and a **Features** tab. Give each feature a level, a name and its text. Tick ★ on the feature at each level where players pick their subclass or get its next feature. **+ New → Subclass** asks for the class: one of yours or an official one, such as the Fighter. It shows the levels at which that class gets subclass features, and only features at those levels appear on the site. Spell slot tables, starting equipment and multiclassing go in the JSON tab. If you rename one of your classes, its subclasses follow.
+
+**Info & images:** every entry has an **Info & images** tab. The text there appears in the entry's **Info** tab on the site (lore, appearance, history), and the pictures in its **Images** tab. **Add from a file...** copies a picture into `homebrew/images/`; commit that folder too when you publish. **Add a web link...** uses a picture that is already online.
+
+Text boxes use a simple format. Leave a blank line between paragraphs. Start a line with `- ` for a bullet or `## ` for a heading. A line like `![caption](homebrew/images/map.png)` shows a picture. The **Insert** menu adds pictures (from a file or a web link), dice rolls, attacks and links, for example `{@damage 2d6}` or `{@spell fireball}`.
 
 ### Official books
 
 The official files are never changed. You can do two things with them:
 
-- **Change an entry:** open it, edit it in the form, then click **Save as my version...**. Pick one of your books. Your version is saved there, opens in **My books**, and the original is hidden, so the site doesn't list both. Classes and subclasses can be hidden but not copied, because each one is spread over many linked entries.
+- **Change an entry:** open it, edit it in the form, then click **Save as my version...**. Pick one of your books. Your version is saved there, opens in **My books**, and the original is hidden, so the site doesn't list both. This works for subclasses too: their features are copied with them. Official classes can be hidden but not copied, because their subclasses and tables all point to the original. Create your own class instead.
 - **Hide parts of a book** (see below).
 
 ### Hiding content on the site
@@ -87,7 +91,7 @@ The site (https://araag2.github.io/FaleriaTools/) is served straight from the `m
 **With the command line:**
 
 ```bash
-git add faleria-config.json homebrew
+git add faleria-config.json homebrew   # homebrew/ includes homebrew/images/
 git commit -m "Add Faleria spells"
 git push origin main
 ```
@@ -96,7 +100,7 @@ GitHub takes about a minute to update the site. Check progress in the repository
 
 Before pushing, remember:
 - The repository is **public**. Never commit passwords, keys or private information.
-- Only `faleria-config.json` and `homebrew/` should change when you edit content. If other files show up as changed and you didn't mean to change them, leave them out of the commit.
+- Only `faleria-config.json` and `homebrew/` (with your pictures in `homebrew/images/`) should change when you edit content. If other files show up as changed and you didn't mean to change them, leave them out of the commit.
 
 ## Tests
 

@@ -2,7 +2,7 @@
 
 // in deployment, `IS_DEPLOYED = "<version number>";` should be set below.
 globalThis.IS_DEPLOYED = undefined;
-globalThis.VERSION_NUMBER = /* 5ETOOLS_VERSION__OPEN */"1.221.10"/* 5ETOOLS_VERSION__CLOSE */;
+globalThis.VERSION_NUMBER = /* 5ETOOLS_VERSION__OPEN */"2.42.0"/* 5ETOOLS_VERSION__CLOSE */;
 globalThis.DEPLOYED_IMG_ROOT = undefined;
 // for the roll20 script to set
 globalThis.IS_VTT = false;
@@ -742,12 +742,14 @@ globalThis.SourceUtil = class {
 			|| Parser.SOURCES_NON_STANDARD_WOTC.has(source);
 	}
 
+	static _CLASSIC_THRESHOLD_TIMESTAMP = null;
+
 	static isClassicSource (source) {
 		if (typeof PrereleaseUtil !== "undefined" && PrereleaseUtil.hasSourceJson(source)) return PrereleaseUtil.isClassicSource(source);
 		if (typeof BrewUtil2 !== "undefined" && BrewUtil2.hasSourceJson(source)) return BrewUtil2.isClassicSource(source);
 
-		// ('14 stub)
-		return true;
+		this._CLASSIC_THRESHOLD_TIMESTAMP ||= new Date(Parser.sourceJsonToDate(Parser.SRC_XPHB));
+		return new Date(Parser.sourceJsonToDate(source)) < this._CLASSIC_THRESHOLD_TIMESTAMP;
 	}
 
 	static FILTER_GROUP_STANDARD = 0;
@@ -2227,7 +2229,8 @@ globalThis.MiscUtil = class {
 	/**
 	 * @deprecated
 	 */
-	static mix = (superclass) => new MiscUtil._MixinBuilder(superclass);
+	static mix (superclass) { return new MiscUtil._MixinBuilder(superclass); }
+
 	static _MixinBuilder = function (superclass) {
 		this.superclass = superclass;
 
@@ -3719,8 +3722,9 @@ globalThis.UrlUtil = class {
 	static PG_MAPS = "maps.html";
 	static PG_SEARCH = "search.html";
 	static PG_DECKS = "decks.html";
+	static PG_BASTIONS = "bastions.html";
 
-	static URL_TO_HASH_GENERIC = (it) => UrlUtil.encodeArrayForHash(it.name, it.source);
+	static URL_TO_HASH_GENERIC (it) { return UrlUtil.encodeArrayForHash(it.name, it.source); }
 
 	/* -------------------------------------------- */
 
@@ -4130,6 +4134,7 @@ UrlUtil.URL_TO_HASH_BUILDER[UrlUtil.PG_CHAR_CREATION_OPTIONS] = UrlUtil.URL_TO_H
 UrlUtil.URL_TO_HASH_BUILDER[UrlUtil.PG_RECIPES] = (it) => `${UrlUtil.encodeArrayForHash(it.name, it.source)}${it._scaleFactor ? `${HASH_PART_SEP}${VeCt.HASH_SCALED}${HASH_SUB_KV_SEP}${it._scaleFactor}` : ""}`;
 UrlUtil.URL_TO_HASH_BUILDER[UrlUtil.PG_HOMECRAFTS] = UrlUtil.URL_TO_HASH_GENERIC;
 UrlUtil.URL_TO_HASH_BUILDER[UrlUtil.PG_DECKS] = UrlUtil.URL_TO_HASH_GENERIC;
+UrlUtil.URL_TO_HASH_BUILDER[UrlUtil.PG_BASTIONS] = UrlUtil.URL_TO_HASH_GENERIC;
 UrlUtil.URL_TO_HASH_BUILDER[UrlUtil.PG_NAMES] = ent => UrlUtil.encodeForHash([ent.name, ent.source, ent.option]);
 UrlUtil.URL_TO_HASH_BUILDER[UrlUtil.PG_ENCOUNTERGEN] = ent => UrlUtil.encodeForHash([ent.name, ent.source, `${ent.minlvl ?? 0}-${ent.maxlvl ?? 0}-${ent.caption || ""}`]);
 UrlUtil.URL_TO_HASH_BUILDER[UrlUtil.PG_CLASS_SUBCLASS_FEATURES] = (it) => (it.__prop === "subclassFeature" || it.subclassSource) ? UrlUtil.URL_TO_HASH_BUILDER["subclassFeature"](it) : UrlUtil.URL_TO_HASH_BUILDER["classFeature"](it);
@@ -4183,6 +4188,7 @@ UrlUtil.URL_TO_HASH_BUILDER["charoption"] = UrlUtil.URL_TO_HASH_BUILDER[UrlUtil.
 UrlUtil.URL_TO_HASH_BUILDER["recipe"] = UrlUtil.URL_TO_HASH_BUILDER[UrlUtil.PG_RECIPES];
 UrlUtil.URL_TO_HASH_BUILDER["crochetPattern"] = UrlUtil.URL_TO_HASH_BUILDER[UrlUtil.PG_HOMECRAFTS];
 UrlUtil.URL_TO_HASH_BUILDER["deck"] = UrlUtil.URL_TO_HASH_BUILDER[UrlUtil.PG_DECKS];
+UrlUtil.URL_TO_HASH_BUILDER["facility"] = UrlUtil.URL_TO_HASH_BUILDER[UrlUtil.PG_BASTIONS];
 UrlUtil.URL_TO_HASH_BUILDER["renderdemo"] = UrlUtil.URL_TO_HASH_BUILDER[UrlUtil.PG_DEMO_RENDER];
 
 UrlUtil.URL_TO_HASH_BUILDER["subclass"] = it => {
@@ -4236,14 +4242,14 @@ UrlUtil.PG_TO_NAME[UrlUtil.PG_OPT_FEATURES] = "Other Options and Features";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_PSIONICS] = "Psionics";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_RACES] = "Mortal Types";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_REWARDS] = "Supernatural Gifts & Rewards";
-UrlUtil.PG_TO_NAME[UrlUtil.PG_VARIANTRULES] = "Optional, Variant, and Expanded Rules";
+UrlUtil.PG_TO_NAME[UrlUtil.PG_VARIANTRULES] = "Rules Glossary";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_ADVENTURES] = "Adventures";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_BOOKS] = "Books";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_DEITIES] = "Deities";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_CULTS_BOONS] = "Cults & Supernatural Boons";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_OBJECTS] = "Objects";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_TRAPS_HAZARDS] = "Traps & Hazards";
-UrlUtil.PG_TO_NAME[UrlUtil.PG_QUICKREF] = "Quick Reference";
+UrlUtil.PG_TO_NAME[UrlUtil.PG_QUICKREF] = "Quick Reference (5e/2014)";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_MANAGE_BREW] = "Homebrew Manager";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_MANAGE_PRERELEASE] = "Prerelease Content Manager";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_MAKE_BREW] = "Homebrew Builder";
@@ -4271,6 +4277,7 @@ UrlUtil.PG_TO_NAME[UrlUtil.PG_OBJECT_FEATURES] = "Object Features";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_TRAP_FEATURES] = "Trap Features";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_MAPS] = "Maps";
 UrlUtil.PG_TO_NAME[UrlUtil.PG_DECKS] = "Decks";
+UrlUtil.PG_TO_NAME[UrlUtil.PG_BASTIONS] = "Bastions";
 
 UrlUtil.CAT_TO_PAGE[Parser.CAT_ID_CREATURE] = UrlUtil.PG_BESTIARY;
 UrlUtil.CAT_TO_PAGE[Parser.CAT_ID_SPELL] = UrlUtil.PG_SPELLS;
@@ -4325,6 +4332,7 @@ UrlUtil.CAT_TO_PAGE[Parser.CAT_ID_RECIPE] = UrlUtil.PG_RECIPES;
 UrlUtil.CAT_TO_PAGE[Parser.CAT_ID_CROCHET_PATTERN] = UrlUtil.PG_HOMECRAFTS;
 UrlUtil.CAT_TO_PAGE[Parser.CAT_ID_STATUS] = UrlUtil.PG_CONDITIONS_DISEASES;
 UrlUtil.CAT_TO_PAGE[Parser.CAT_ID_DECK] = UrlUtil.PG_DECKS;
+UrlUtil.CAT_TO_PAGE[Parser.CAT_ID_FACILITY] = UrlUtil.PG_BASTIONS;
 UrlUtil.CAT_TO_PAGE[Parser.CAT_ID_CARD] = "card";
 UrlUtil.CAT_TO_PAGE[Parser.CAT_ID_SKILLS] = "skill";
 UrlUtil.CAT_TO_PAGE[Parser.CAT_ID_SENSES] = "sense";
@@ -4370,6 +4378,7 @@ UrlUtil.SUBLIST_PAGES = {
 	[UrlUtil.PG_RECIPES]: true,
 	[UrlUtil.PG_HOMECRAFTS]: true,
 	[UrlUtil.PG_DECKS]: true,
+	[UrlUtil.PG_BASTIONS]: true,
 };
 
 UrlUtil.FAUX_PAGES = {
@@ -4739,13 +4748,19 @@ globalThis.MultiSourceUtil = class {
 		switch (prop) {
 			case "class":
 			case "classFluff":
-				return (ent.name || "").toLowerCase().split(" ").at(-1);
+				return this._getClassIndexKey(ent.name);
 			case "subclass":
 			case "subclassFluff":
-				return (ent.className || "").toLowerCase().split(" ").at(-1);
+				return this._getClassIndexKey(ent.className);
 			default:
 				return ent.source;
 		}
+	}
+
+	static _getClassIndexKey (name) {
+		name = (name || "").toLowerCase();
+		if (name.endsWith(" sidekick")) return "sidekick";
+		return name.replace(/\s+/g, "");
 	}
 
 	static isEntityIndexKeyMatch (indexKey, prop, ent) {
@@ -5469,7 +5484,10 @@ globalThis.DataUtil = class {
 			case "item":
 			case "itemGroup":
 			case "baseitem":
-			case "magicvariant": {
+			case "magicvariant":
+			case "itemType":
+			case "itemProperty":
+			case "itemMastery": {
 				const data = await DataUtil.item.loadRawJSON();
 				if (SourceUtil.isSiteSource(source)) return data;
 				return DataUtil._pLoadByMeta_pGetPrereleaseBrew(source);
@@ -5593,6 +5611,9 @@ globalThis.DataUtil = class {
 			if (opts.isLower) uid = uid.toLowerCase();
 			let [name, source, displayText, ...others] = uid.split("|").map(Function.prototype.call.bind(String.prototype.trim));
 
+			// If "ambiguous" source, allow linking to version-dependent entity
+			const isAllowRedirect = !source;
+
 			source = source || Parser.getTagSource(tag, source);
 			if (opts.isLower) source = source.toLowerCase();
 
@@ -5601,6 +5622,7 @@ globalThis.DataUtil = class {
 				source,
 				displayText,
 				others,
+				isAllowRedirect,
 			};
 		}
 
@@ -7997,6 +8019,16 @@ globalThis.DataUtil = class {
 		static _FILENAME = "actions.json";
 	};
 
+	static facility = class extends _DataUtilPropConfigSingleSource {
+		static _PAGE = UrlUtil.PG_BASTIONS;
+		static _FILENAME = "bastions.json";
+	};
+
+	static facilityFluff = class extends _DataUtilPropConfigSingleSource {
+		static _PAGE = UrlUtil.PG_BASTIONS;
+		static _FILENAME = "fluff-bastions.json";
+	};
+
 	static namez = class extends _DataUtilPropConfigSingleSource {
 		static _PAGE = UrlUtil.PG_NAMES;
 		static _FILENAME = "names.json";
@@ -8115,7 +8147,7 @@ globalThis.RollerUtil = class {
 		return array[RollerUtil.randomise(array.length) - 1];
 	}
 
-	static _getRandomCryptoRoll = (min, max) => {
+	static _getRandomCryptoRoll (min, max) {
 		if (isNaN(min) || isNaN(max)) throw new Error(`Invalid min/max!`);
 
 		const range = max - min;
@@ -8137,7 +8169,7 @@ globalThis.RollerUtil = class {
 				return min + randomInteger;
 			}
 		}
-	};
+	}
 
 	/**
 	 * Result in range: 0 to (max-1); inclusive
@@ -8434,7 +8466,7 @@ globalThis.SessionStorageUtil = class {
 
 	static __storage = null;
 
-	static getStorage = () => {
+	static getStorage () {
 		try {
 			return window.sessionStorage;
 		} catch (e) {
@@ -8455,23 +8487,23 @@ globalThis.SessionStorageUtil = class {
 				};
 			}
 		}
-	};
+	}
 
 	static isFake () {
 		return SessionStorageUtil.getStorage().isSyncFake;
 	}
 
-	static setForPage = (key, value) => {
+	static setForPage (key, value) {
 		SessionStorageUtil.set(`${key}_${UrlUtil.getCurrentPage()}`, value);
-	};
+	}
 
 	static set (key, value) {
 		SessionStorageUtil.getStorage().setItem(key, JSON.stringify(value));
 	}
 
-	static getForPage = (key) => {
+	static getForPage (key) {
 		return SessionStorageUtil.get(`${key}_${UrlUtil.getCurrentPage()}`);
-	};
+	}
 
 	static get (key) {
 		const rawOut = SessionStorageUtil.getStorage().getItem(key);
@@ -8479,9 +8511,9 @@ globalThis.SessionStorageUtil = class {
 		return null;
 	}
 
-	static removeForPage = (key) => {
+	static removeForPage (key) {
 		SessionStorageUtil.remove(`${key}_${UrlUtil.getCurrentPage()}`);
-	};
+	}
 
 	static remove (key) {
 		SessionStorageUtil.getStorage().removeItem(key);
@@ -8492,7 +8524,7 @@ globalThis.SessionStorageUtil = class {
 globalThis.CryptUtil = class {
 	// region md5 internals
 	// stolen from http://www.myersdaily.org/joseph/javascript/md5.js
-	static _md5cycle = (x, k) => {
+	static _md5cycle (x, k) {
 		let a = x[0];
 		let b = x[1];
 		let c = x[2];
@@ -8570,30 +8602,30 @@ globalThis.CryptUtil = class {
 		x[1] = CryptUtil._add32(b, x[1]);
 		x[2] = CryptUtil._add32(c, x[2]);
 		x[3] = CryptUtil._add32(d, x[3]);
-	};
+	}
 
-	static _cmn = (q, a, b, x, s, t) => {
+	static _cmn (q, a, b, x, s, t) {
 		a = CryptUtil._add32(CryptUtil._add32(a, q), CryptUtil._add32(x, t));
 		return CryptUtil._add32((a << s) | (a >>> (32 - s)), b);
-	};
+	}
 
-	static _ff = (a, b, c, d, x, s, t) => {
+	static _ff (a, b, c, d, x, s, t) {
 		return CryptUtil._cmn((b & c) | ((~b) & d), a, b, x, s, t);
-	};
+	}
 
-	static _gg = (a, b, c, d, x, s, t) => {
+	static _gg (a, b, c, d, x, s, t) {
 		return CryptUtil._cmn((b & d) | (c & (~d)), a, b, x, s, t);
-	};
+	}
 
-	static _hh = (a, b, c, d, x, s, t) => {
+	static _hh (a, b, c, d, x, s, t) {
 		return CryptUtil._cmn(b ^ c ^ d, a, b, x, s, t);
-	};
+	}
 
-	static _ii = (a, b, c, d, x, s, t) => {
+	static _ii (a, b, c, d, x, s, t) {
 		return CryptUtil._cmn(c ^ (b | (~d)), a, b, x, s, t);
-	};
+	}
 
-	static _md51 = (s) => {
+	static _md51 (s) {
 		let n = s.length;
 		let state = [1732584193, -271733879, -1732584194, 271733878];
 		let i;
@@ -8611,45 +8643,57 @@ globalThis.CryptUtil = class {
 		tail[14] = n * 8;
 		CryptUtil._md5cycle(state, tail);
 		return state;
-	};
+	}
 
-	static _md5blk = (s) => {
+	static _md5blk (s) {
 		let md5blks = [];
 		for (let i = 0; i < 64; i += 4) {
 			md5blks[i >> 2] = s.charCodeAt(i) + (s.charCodeAt(i + 1) << 8) + (s.charCodeAt(i + 2) << 16) + (s.charCodeAt(i + 3) << 24);
 		}
 		return md5blks;
-	};
+	}
 
 	static _hex_chr = "0123456789abcdef".split("");
 
-	static _rhex = (n) => {
+	static _rhex (n) {
 		let s = "";
 		for (let j = 0; j < 4; j++) {
 			s += CryptUtil._hex_chr[(n >> (j * 8 + 4)) & 0x0F] + CryptUtil._hex_chr[(n >> (j * 8)) & 0x0F];
 		}
 		return s;
-	};
+	}
 
-	static _add32 = (a, b) => {
+	static _add32 (a, b) {
 		return (a + b) & 0xFFFFFFFF;
-	};
+	}
 	// endregion
 
-	static hex = (x) => {
+	static hex (x) {
 		for (let i = 0; i < x.length; i++) {
 			x[i] = CryptUtil._rhex(x[i]);
 		}
 		return x.join("");
-	};
+	}
 
 	static hex2Dec (hex) {
 		return parseInt(`0x${hex}`);
 	}
 
-	static md5 = (s) => {
+	static md5 (s) {
 		return CryptUtil.hex(CryptUtil._md51(s));
-	};
+	}
+
+	static getStableObjectMd5 (obj) {
+		return this.md5(
+			JSON.stringify(
+				obj,
+				(key, value) => {
+					if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+					return Object.fromEntries(Object.keys(value).sort().map(k => [k, value[k]]));
+				},
+			),
+		);
+	}
 
 	/**
 	 * Based on Java's implementation.
@@ -8766,7 +8810,7 @@ globalThis.CollectionUtil = class {
 		return false;
 	}
 
-	static _eq_isPlainObject = (value) => value.constructor === Object || value.constructor == null;
+	static _eq_isPlainObject (value) { return value.constructor === Object || value.constructor == null; }
 
 	static _eq_areObjectsEqual (a, b) {
 		const keysA = Object.keys(a);

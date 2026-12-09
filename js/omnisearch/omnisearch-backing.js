@@ -1,5 +1,6 @@
 import {OmnisearchState} from "./omnisearch-state.js";
 import {VetoolsConfig} from "../utils-config/utils-config-config.js";
+import {SITE_STYLE__CLASSIC} from "../consts.js";
 import {SyntaxMetaCategories, SyntaxMetaGroup, SyntaxMetaPageRange, SyntaxMetaSource} from "./omnisearch-models.js";
 import {PARTNERED_CONTENT_MODE_ALL, PARTNERED_CONTENT_MODE_LOCAL, PARTNERED_CONTENT_MODE_NONE} from "./omnisearch-consts.js";
 
@@ -175,23 +176,29 @@ export class OmnisearchBacking {
 		}
 
 		if (!OmnisearchState.isShowBlocklisted && ExcludeUtil.getList().length) {
-			const resultsNxt = [];
-			for (const res of results) {
-				if (res.doc.c === Parser.CAT_ID_QUICKREF || res.doc.c === Parser.CAT_ID_PAGE) {
-					resultsNxt.push(res);
-					continue;
-				}
+			results = (
+				await results
+					.pSerialAwaitMap(async res => {
+						if (res.doc.c === Parser.CAT_ID_QUICKREF || res.doc.c === Parser.CAT_ID_PAGE) {
+							return res;
+						}
 
-				const bCat = Parser.pageCategoryToProp(res.doc.c);
-				if (bCat !== "item") {
-					if (!ExcludeUtil.isExcluded(res.doc.u, bCat, res.doc.s, {isNoCount: true})) resultsNxt.push(res);
-					continue;
-				}
+						const bCat = Parser.pageCategoryToProp(res.doc.c);
+						if (Renderer[bCat]?.isExcluded) {
+							const entity = await DataLoader.pCacheAndGetHash(UrlUtil.categoryToPage(res.doc.c), res.doc.u);
 
-				const item = await DataLoader.pCacheAndGetHash(UrlUtil.PG_ITEMS, res.doc.u);
-				if (!Renderer.item.isExcluded(item, {hash: res.doc.u})) resultsNxt.push(res);
-			}
-			results = resultsNxt;
+							if (entity) {
+								if (Renderer[bCat].isExcluded(entity, {hash: res.doc.u, isNoCount: true})) return null;
+								return res;
+							}
+						}
+
+						if (ExcludeUtil.isExcluded(res.doc.u, bCat, res.doc.s, {isNoCount: true})) return null;
+
+						return res;
+					})
+			)
+				.filter(Boolean);
 		}
 
 		const styleHint = VetoolsConfig.get("styleSwitcher", "style");
@@ -329,6 +336,12 @@ export class OmnisearchBacking {
 
 	/* -------------------------------------------- */
 
+	static _SOURCES_CORE_MODERN = new Set([
+		Parser.SRC_XPHB,
+		Parser.SRC_XDMG,
+		Parser.SRC_XMM,
+	]);
+
 	static _SOURCES_CORE_LEGACY = new Set([
 		Parser.SRC_PHB,
 		Parser.SRC_DMG,
@@ -343,6 +356,10 @@ export class OmnisearchBacking {
 	static _CATEGORIES_DEPRIORITIZED_MORE = new Set([
 		Parser.CAT_ID_RECIPE,
 		Parser.CAT_ID_CROCHET_PATTERN,
+	]);
+
+	static _CATEGORIES_DEPRIORITIZED_MODERN = new Set([
+		Parser.CAT_ID_QUICKREF,
 	]);
 
 	static _CATEGORIES_CORPORA = new Set([
@@ -361,12 +378,13 @@ export class OmnisearchBacking {
 			}
 		}
 
-		if (this._SOURCES_CORE_LEGACY.has(result.doc.s)) result.score *= 1.1;
+		if ((styleHint !== SITE_STYLE__CLASSIC ? this._SOURCES_CORE_MODERN : this._SOURCES_CORE_LEGACY).has(result.doc.s)) result.score *= 1.1;
 		if (SourceUtil.isNonstandardSource(result.doc.s)) result.score *= 0.66;
-		if (SourceUtil.isLegacySourceWotc(result.doc.s)) result.score *= 0.75;
+		if (styleHint !== SITE_STYLE__CLASSIC && SourceUtil.isLegacySourceWotc(result.doc.s)) result.score *= 0.75;
 
 		if (this._CATEGORIES_DEPRIORITIZED.has(result.doc.c)) result.score *= 0.5;
 		if (this._CATEGORIES_DEPRIORITIZED_MORE.has(result.doc.c)) result.score *= 0.38;
+		if (styleHint !== SITE_STYLE__CLASSIC && this._CATEGORIES_DEPRIORITIZED_MODERN.has(result.doc.c)) result.score *= 0.5;
 
 		if (result.doc.dR) result.score *= 0.9;
 	}
