@@ -713,6 +713,49 @@ def test_manager_sources():
     print(f"  source manager: {len(names)} official sources, incl. template-built names")
 
 
+def test_manager_colors():
+    """Source Manager colors: site defaults, overrides for official books (config), custom books' own color (book file)."""
+    import faleria_manager as fm
+    check(fm.normalize_color("ABC") == "#aabbcc" and fm.normalize_color("#12ab9F") == "#12ab9f" and fm.normalize_color("red") is None, "normalize colors")
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        (tmp / "index.json").write_text(json.dumps({"toImport": ["FalTest.json"]}), encoding="utf-8")
+        (tmp / "FalTest.json").write_text(json.dumps({"_meta": {"sources": [{"json": "FalTest", "full": "Test Book", "version": "1.0.0"}],
+                                                                "dateAdded": 0, "dateLastModified": 0, "edition": "classic"}}), encoding="utf-8")
+        (tmp / "config.json").write_text(json.dumps({"disabledSources": [], "faleriaSources": [], "disabledEntries": [{"category": "spell", "source": "XGE"}]}),
+                                         encoding="utf-8")
+        old = fm.BREW_DIR, fm.BREW_INDEX_PATH, fm.CONFIG_PATH
+        fm.BREW_DIR, fm.BREW_INDEX_PATH, fm.CONFIG_PATH = tmp, tmp / "index.json", tmp / "config.json"
+        try:
+            repo = fm.Repo()
+            check(repo.color("PHB") == "#4a6898" and repo.color("XPHB") == "#ed7c00" and repo.color("FalTest") is None, "default colors")
+            repo.set_color("PHB", "#112233")
+            repo.set_color("XPHB", "#ED7C00")  # same as the default: no override
+            repo.set_color("FalTest", "#aa0000")
+            repo.save_config()
+            cfg = json.loads((tmp / "config.json").read_text(encoding="utf-8"))
+            check(cfg.get("sourceColors") == {"PHB": "#112233"} and cfg["disabledEntries"] == [{"category": "spell", "source": "XGE"}],
+                  f"official color override saved: {cfg.get('sourceColors')}")
+            meta = json.loads((tmp / "FalTest.json").read_text(encoding="utf-8"))["_meta"]["sources"][0]
+            check(meta.get("color") == "aa0000", f"custom book color saved in its file: {meta}")
+            repo = fm.Repo()
+            check(repo.color("PHB") == "#112233" and repo.color("FalTest") == "#aa0000", "colors reloaded")
+            repo.set_color("PHB", None)
+            repo.set_color("FalTest", None)
+            repo.save_config()
+            cfg = json.loads((tmp / "config.json").read_text(encoding="utf-8"))
+            meta = json.loads((tmp / "FalTest.json").read_text(encoding="utf-8"))["_meta"]["sources"][0]
+            check("sourceColors" not in cfg and "color" not in meta, "default colors restored")
+            repo.create_book("FalNew", "New Book", "", [], "", "", False, color="#00ff00")
+            check(fm.read_json(tmp / "FalNew.json")["_meta"]["sources"][0]["color"] == "00ff00" and repo.color("FalNew") == "#00ff00", "new book color")
+            repo.set_color("FalTest", "#123456")  # unsaved pick on another book survives editing this one
+            repo.update_book("FalNew", "New Book", "", [], "", "", "#0000ff")
+            check(repo.color("FalNew") == "#0000ff" and repo.color("FalTest") == "#123456", "update book color keeps other unsaved picks")
+        finally:
+            fm.BREW_DIR, fm.BREW_INDEX_PATH, fm.CONFIG_PATH = old
+    print("  source manager: colors (defaults, overrides, custom books) OK")
+
+
 def test_manager_disable_all():
     """Source manager: "Disable all official" / "Enable all" (in memory only; the config file is not saved)."""
     import faleria_manager as fm
@@ -756,6 +799,7 @@ if __name__ == "__main__":
     test_classes()
     test_info_and_pictures()
     test_manager_sources()
+    test_manager_colors()
     test_manager_disable_all()
 
     if FAILURES:

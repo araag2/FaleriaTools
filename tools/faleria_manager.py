@@ -15,7 +15,7 @@ import re
 import time
 import tkinter as tk
 from pathlib import Path
-from tkinter import messagebox, ttk
+from tkinter import colorchooser, messagebox, ttk
 
 REPO = Path(__file__).resolve().parent.parent
 CONFIG_PATH = REPO / "faleria-config.json"
@@ -24,6 +24,9 @@ BREW_INDEX_PATH = BREW_DIR / "index.json"
 
 # Disabling these hides most of the site's core content (classes, races, base items, ...)
 CORE_SOURCES = {"PHB", "MM", "DMG"}
+
+CSS_PATH = REPO / "css" / "main.css"
+HEX_COLOR = re.compile(r"^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$")
 
 ID_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{1,19}$")
 
@@ -128,12 +131,35 @@ def load_official_sources():
     return sorted(out.values(), key=lambda s: (s.name.lower(), s.id))
 
 
+def normalize_color(color):
+    """'#a1b2c3' for a hex color given with or without '#', else None."""
+    m = HEX_COLOR.match(str(color or "").strip())
+    if not m:
+        return None
+    h = m.group(1).lower()
+    return "#" + ("".join(c * 2 for c in h) if len(h) == 3 else h)
+
+
+def load_default_colors(css_path=None):
+    """{source ID: CSS color} for the official books: the site's `.ve-source__ID{color:...}` rules (day mode)."""
+    try:
+        css = (css_path or CSS_PATH).read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    out = {}
+    for selectors, color in re.findall(r"((?:\.ve-source__[\w-]+,?)+)\{color:([^;}!]+)", css):
+        for sid in re.findall(r"\.ve-source__([\w-]+)", selectors):
+            out.setdefault(sid, color.strip())
+    return out
+
+
 class Repo:
     """Reads and writes everything the app edits."""
 
     def __init__(self):
         self.official = load_official_sources()
         self.official_ids_lower = {s.id.lower() for s in self.official}
+        self.default_colors = load_default_colors()
         self.load()
 
     # --- mutable state ---
@@ -142,12 +168,14 @@ class Repo:
         config = read_json(CONFIG_PATH, {}) or {}
         self.disabled = set(config.get("disabledSources", []))
         self.faleria = set(config.get("faleriaSources", []))
+        self.color_overrides = {k: c for k, v in (config.get("sourceColors") or {}).items() if (c := normalize_color(v))}
         self.load_custom()
 
     def load_custom(self):
         """Re-read only the custom book files (keeps unsaved enable/disable changes)."""
         self.brew_index = read_json(BREW_INDEX_PATH, {"toImport": []}) or {"toImport": []}
         self.custom = []
+        self.custom_colors = {}  # custom book ID -> color; saved into the book's own file (_meta.sources[].color)
         for filename in self.brew_index.get("toImport", []):
             path = BREW_DIR / filename
             brew = read_json(path)
@@ -155,6 +183,9 @@ class Repo:
                 continue
             for src in brew.get("_meta", {}).get("sources", []):
                 self.custom.append(Source(src["json"], src.get("full", src["json"]), "Custom", src.get("dateReleased", ""), custom_file=path))
+                if color := normalize_color(src.get("color")):
+                    self.custom_colors[src["json"]] = color
+        self._saved_custom_colors = dict(self.custom_colors)
 
     def all_sources(self):
         return sorted(self.custom, key=lambda s: s.name.lower()) + self.official
@@ -163,7 +194,54 @@ class Repo:
         existing = read_json(CONFIG_PATH, {}) or {}
         existing["disabledSources"] = sorted(self.disabled, key=str.lower)
         existing["faleriaSources"] = sorted(self.faleria, key=str.lower)
+        if self.color_overrides:
+            existing["sourceColors"] = dict(sorted(self.color_overrides.items(), key=lambda kv: kv[0].lower()))
+        else:
+            existing.pop("sourceColors", None)
         write_json(CONFIG_PATH, existing)
+        for sid in {*self.custom_colors, *self._saved_custom_colors}:
+            if self.custom_colors.get(sid) != self._saved_custom_colors.get(sid) and any(s.id == sid for s in self.custom):
+                self._write_book_color(sid, self.custom_colors.get(sid))
+        self._saved_custom_colors = dict(self.custom_colors)
+
+    # --- colors ---
+
+    def is_custom_id(self, sid):
+        return any(s.id == sid for s in self.custom)
+
+    def default_color(self, sid):
+        """The color the site gives a book when nobody picked one (None for custom books: plain text)."""
+        return None if self.is_custom_id(sid) else self.default_colors.get(sid)
+
+    def color(self, sid):
+        """The color a book is shown in on the site."""
+        if self.is_custom_id(sid):
+            return self.custom_colors.get(sid)
+        return self.color_overrides.get(sid) or self.default_colors.get(sid)
+
+    def set_color(self, sid, color):
+        """Pick a color (None = back to the default). Saved with the rest of the Sources tab."""
+        color = normalize_color(color)
+        if self.is_custom_id(sid):
+            if color:
+                self.custom_colors[sid] = color
+            else:
+                self.custom_colors.pop(sid, None)
+        elif color and color != normalize_color(self.default_colors.get(sid)):
+            self.color_overrides[sid] = color
+        else:
+            self.color_overrides.pop(sid, None)
+
+    def _write_book_color(self, sid, color):
+        path = self.get_custom(sid).custom_file
+        brew = read_json(path)
+        for source in brew["_meta"]["sources"]:
+            if source["json"] == sid:
+                if color:
+                    source["color"] = color.lstrip("#")
+                else:
+                    source.pop("color", None)
+        write_json(path, brew)
 
     # --- custom books ---
 
@@ -171,7 +249,7 @@ class Repo:
         low = sid.lower()
         return low in self.official_ids_lower or any(s.id.lower() == low for s in self.custom)
 
-    def create_book(self, sid, full, abbreviation, authors, version, url, is_faleria):
+    def create_book(self, sid, full, abbreviation, authors, version, url, is_faleria, color=None):
         path = BREW_DIR / f"{sid}.json"
         if path.exists():
             raise ValueError(f"The file homebrew/{path.name} already exists.")
@@ -182,6 +260,8 @@ class Repo:
             source["authors"] = authors
         if url:
             source["url"] = url
+        if normalize_color(color):
+            source["color"] = normalize_color(color).lstrip("#")
 
         brew = {
             "_meta": {
@@ -201,7 +281,7 @@ class Repo:
         self.save_config()
         self.load_custom()
 
-    def update_book(self, sid, full, abbreviation, authors, version, url):
+    def update_book(self, sid, full, abbreviation, authors, version, url, color=None):
         src_ent = self.get_custom(sid)
         brew = read_json(src_ent.custom_file)
         for source in brew["_meta"]["sources"]:
@@ -210,14 +290,22 @@ class Repo:
             source["full"] = full
             source["abbreviation"] = abbreviation or sid
             source["version"] = version or "1.0.0"
-            for key, val in (("authors", authors), ("url", url)):
+            color_hex = (normalize_color(color) or "").lstrip("#")
+            for key, val in (("authors", authors), ("url", url), ("color", color_hex)):
                 if val:
                     source[key] = val
                 else:
                     source.pop(key, None)
         brew["_meta"]["dateLastModified"] = int(time.time())
         write_json(src_ent.custom_file, brew)
+        # keep the unsaved color picks of the other books (this one's color was just written to its file)
+        pending = {s.id: self.custom_colors.get(s.id) for s in self.custom if s.id != sid}
         self.load_custom()
+        for other, color in pending.items():
+            if color:
+                self.custom_colors[other] = color
+            else:
+                self.custom_colors.pop(other, None)
 
     def delete_book(self, sid):
         src_ent = self.get_custom(sid)
@@ -245,10 +333,28 @@ class Repo:
 
 # region UI
 
+def to_hex(widget, color):
+    """Any Tk/CSS color name or hex -> '#rrggbb' (None if Tk doesn't know it)."""
+    if not color:
+        return None
+    try:
+        r, g, b = widget.winfo_rgb(color)
+    except tk.TclError:
+        return None
+    return f"#{r // 256:02x}{g // 256:02x}{b // 256:02x}"
+
+
+def ask_color(parent, initial, title):
+    try:
+        return colorchooser.askcolor(color=initial or "#4a6898", title=title, parent=parent)[1]
+    except tk.TclError:
+        return colorchooser.askcolor(title=title, parent=parent)[1]
+
+
 class SourcesTab(ttk.Frame):
     """Enable/disable any source site-wide, and toggle the Faleria tag on custom books."""
 
-    COLUMNS = ("enabled", "faleria", "kind", "id", "name", "published")
+    COLUMNS = ("enabled", "faleria", "color", "kind", "id", "name", "published")
 
     def __init__(self, master, app):
         super().__init__(master, padding=8)
@@ -272,6 +378,7 @@ class SourcesTab(ttk.Frame):
         for col, label, width, anchor in (
             ("enabled", "Enabled", 70, "center"),
             ("faleria", "Faleria", 60, "center"),
+            ("color", "Color", 100, "w"),
             ("kind", "Type", 110, "w"),
             ("id", "ID", 110, "w"),
             ("name", "Name", 420, "w"),
@@ -291,6 +398,8 @@ class SourcesTab(ttk.Frame):
         bottom.pack(fill="x")
         ttk.Button(bottom, text="Enable / disable selected", command=self.toggle_enabled).pack(side="left")
         ttk.Button(bottom, text="Toggle Faleria tag", command=self.toggle_faleria).pack(side="left", padx=6)
+        ttk.Button(bottom, text="Color...", command=self.pick_color).pack(side="left")
+        ttk.Button(bottom, text="Default color", command=self.reset_color).pack(side="left", padx=(6, 18))
         ttk.Button(bottom, text="Enable all", command=self.enable_all).pack(side="left")
         ttk.Button(bottom, text="Disable all official", command=self.disable_all).pack(side="left", padx=6)
         self.btn_save = ttk.Button(bottom, text="Save", command=self.save)
@@ -300,7 +409,8 @@ class SourcesTab(ttk.Frame):
 
         ttk.Label(
             self,
-            text="Double-click a row to enable/disable it. Disabled sources are hidden for every visitor of the site. The Faleria tag applies to custom books only.",
+            text="Double-click a row to enable/disable it. Disabled sources are hidden for every visitor of the site. The Faleria tag applies to "
+                 "custom books only.\nColor: how a book's name is shown on the site (lists, filters, search). * = changed from the site's default.",
             foreground="#666666",
         ).pack(fill="x", pady=(6, 0))
 
@@ -318,10 +428,13 @@ class SourcesTab(ttk.Frame):
                 continue
             if self.var_only_custom.get() and not s.is_custom:
                 continue
-            tags = (["disabled"] if is_disabled else []) + (["custom"] if s.is_custom else [])
+            color = to_hex(self, self.repo.color(s.id))
+            tags = (["disabled"] if is_disabled else [self._color_tag(color)] if color else []) + (["custom"] if s.is_custom else [])
+            changed = color and s.id in self.repo.color_overrides
             self.tree.insert("", "end", iid=s.id, tags=tags, values=(
                 "no" if is_disabled else "yes",
                 "★" if s.id in self.repo.faleria else "",
+                f"● {color}{' *' if changed else ''}" if color else "(none)",
                 s.kind,
                 s.id,
                 s.name,
@@ -329,6 +442,34 @@ class SourcesTab(ttk.Frame):
             ))
         self.tree.selection_set([iid for iid in selected if self.tree.exists(iid)])
         self._update_status()
+
+    def _color_tag(self, color):
+        """A row tag that shows the row's text in the book's color (disabled rows stay grey)."""
+        tag = f"color{color}"
+        self.tree.tag_configure(tag, foreground=color)
+        return tag
+
+    def pick_color(self):
+        ids = list(self.tree.selection())
+        if not ids:
+            messagebox.showinfo("Pick a book", "Select one or more books first.")
+            return
+        initial = to_hex(self, self.repo.color(ids[0]))
+        color = ask_color(self, initial, f"Color for {ids[0]}" if len(ids) == 1 else f"Color for {len(ids)} books")
+        if not color:
+            return
+        for sid in ids:
+            self.repo.set_color(sid, color)
+        self.app.mark_dirty()
+        self.refresh()
+
+    def reset_color(self):
+        ids = list(self.tree.selection())
+        for sid in ids:
+            self.repo.set_color(sid, None)
+        if ids:
+            self.app.mark_dirty()
+            self.refresh()
 
     def _update_status(self):
         n_disabled = len(self.repo.disabled)
@@ -440,8 +581,21 @@ class BooksTab(ttk.Frame):
         self.chk_faleria = ttk.Checkbutton(right, text="Tag as Faleria", variable=self.var_faleria)
         self.chk_faleria.grid(row=len(rows) * 2, column=1, sticky="w", pady=8)
 
+        self.var_color = tk.StringVar()
+        ttk.Label(right, text="Color").grid(row=len(rows) * 2 + 1, column=0, sticky="w")
+        line = ttk.Frame(right)
+        line.grid(row=len(rows) * 2 + 1, column=1, sticky="w")
+        self.swatch = tk.Label(line, width=4, relief="solid", borderwidth=1)
+        self.swatch.pack(side="left")
+        self._swatch_bg = self.swatch.cget("background")
+        self.lbl_color = ttk.Label(line, text="", width=10)
+        self.lbl_color.pack(side="left", padx=6)
+        ttk.Button(line, text="Choose...", command=self.choose_color).pack(side="left")
+        ttk.Button(line, text="None", command=lambda: self.set_form_color(None)).pack(side="left", padx=4)
+        ttk.Label(right, text="how the book's name is shown on the site", foreground="#888888").grid(row=len(rows) * 2 + 2, column=1, sticky="w")
+
         buttons = ttk.Frame(right)
-        buttons.grid(row=len(rows) * 2 + 1, column=0, columnspan=2, sticky="we", pady=(8, 0))
+        buttons.grid(row=len(rows) * 2 + 3, column=0, columnspan=2, sticky="we", pady=(8, 0))
         ttk.Button(buttons, text="New", command=self.clear_form).pack(side="left")
         self.btn_save = ttk.Button(buttons, text="Create book", command=self.save)
         self.btn_save.pack(side="left", padx=6)
@@ -454,10 +608,27 @@ class BooksTab(ttk.Frame):
     def refresh(self):
         self.tree.delete(*self.tree.get_children())
         for s in sorted(self.repo.custom, key=lambda s: s.name.lower()):
-            self.tree.insert("", "end", iid=s.id, values=(s.id, s.name, "★" if s.id in self.repo.faleria else ""))
+            color = self.repo.color(s.id)
+            tags = ()
+            if color:
+                self.tree.tag_configure(f"color{color}", foreground=color)
+                tags = (f"color{color}",)
+            self.tree.insert("", "end", iid=s.id, tags=tags, values=(s.id, s.name, "★" if s.id in self.repo.faleria else ""))
+
+    def set_form_color(self, color):
+        color = normalize_color(color)
+        self.var_color.set(color or "")
+        self.swatch.configure(background=color or self._swatch_bg)
+        self.lbl_color.configure(text=color or "(none)")
+
+    def choose_color(self):
+        color = ask_color(self, self.var_color.get() or None, "Book color")
+        if color:
+            self.set_form_color(color)
 
     def clear_form(self):
         self.editing_id = None
+        self.set_form_color(None)
         self.tree.selection_remove(self.tree.selection())
         for key, var in self.vars.items():
             var.set("1.0.0" if key == "version" else "")
@@ -482,6 +653,7 @@ class BooksTab(ttk.Frame):
         self.vars["version"].set(meta.get("version", ""))
         self.vars["url"].set(meta.get("url", ""))
         self.var_faleria.set(sid in self.repo.faleria)
+        self.set_form_color(self.repo.color(sid))
         self.entries["id"].state(["disabled"])
         self.chk_faleria.state(["disabled"])  # toggled from the Sources tab, so it's saved with the other config
         self.btn_save.configure(text="Save changes")
@@ -503,7 +675,7 @@ class BooksTab(ttk.Frame):
             return
 
         if self.editing_id:
-            self.repo.update_book(self.editing_id, full, abbreviation, authors, version, url)
+            self.repo.update_book(self.editing_id, full, abbreviation, authors, version, url, self.var_color.get() or None)
             self.app.on_books_changed(select=self.editing_id)
             return
 
@@ -516,7 +688,7 @@ class BooksTab(ttk.Frame):
         if self.app.is_dirty and not messagebox.askyesno("Unsaved changes", "Creating a book also saves your unsaved changes in the Sources tab. Continue?"):
             return
         try:
-            self.repo.create_book(sid, full, abbreviation, authors, version, url, self.var_faleria.get())
+            self.repo.create_book(sid, full, abbreviation, authors, version, url, self.var_faleria.get(), self.var_color.get() or None)
         except ValueError as e:
             messagebox.showerror("Could not create book", str(e))
             return

@@ -682,6 +682,7 @@ export class SourceFilter extends Filter {
 			tag: "div",
 			clazz: "ve-fltr__pill",
 			children: [
+				...[globalThis.FaleriaUtil?.getSourcePillDot?.(item)].filter(Boolean), // FaleriaTools
 				dispAbbreviation,
 				spc,
 				dispName,

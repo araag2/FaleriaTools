@@ -14,7 +14,8 @@ Both apps only change files in this folder (`faleria-config.json` and `homebrew/
 - **Sources tab:** double-click a row to turn a book on or off, then click **Save**. Turned-off books are hidden for everyone.
   - **Disable all official** turns off every official book and adventure, so only your own books are left. This is handy for testing.
   - **Enable all** undoes it.
-- **Custom books tab:** create a book with a name and a short ID (for example `FalBG`). Tick **Tag as Faleria** to give it its own "Faleria" button in the site's filters.
+- **Custom books tab:** create a book with a name and a short ID (for example `FalBG`). Tick **Tag as Faleria** to give it its own "Faleria" button in the site's filters. Pick a **Color** so the book stands out on the site.
+- **Colors:** every book has a color, shown on the site in lists, search and the source filters (where each source button now starts with a colored dot). In the Sources tab, select one or more books and click **Color...** to change it, or **Default color** to undo. Click **Save**. Official books keep the site's colors unless you change them (marked `*`). Books without a color show in the plain text color.
 
 ## Content Editor
 

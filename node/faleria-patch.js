@@ -184,6 +184,13 @@ const HOOKS = [
 
 	// region "Faleria" source filter group (filter UI)
 	{
+		name: "SourceFilter: colored dot on source pills",
+		files: ["js/filter/filter/filter-filter-source.js"],
+		anchor: `\t\t\tclazz: "ve-fltr__pill",\n\t\t\tchildren: [\n`,
+		position: "after",
+		text: `\t\t\t\t...[globalThis.FaleriaUtil?.getSourcePillDot?.(item)].filter(Boolean), // FaleriaTools\n`,
+	},
+	{
 		name: "SourceFilter: Faleria pill icon",
 		files: ["js/filter/filter/filter-filter-source.js"],
 		anchor: `\t\t\tcase SourceUtil.FILTER_GROUP_HOMEBREW: return \`<span title="(Homebrew)" class="glyphicon glyphicon-glass"></span>\`;\n`,
