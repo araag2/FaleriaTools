@@ -8,11 +8,12 @@
 				"version": "1.0.0",
 				"authors": [
 					"LuckyCrow"
-				]
+				],
+				"color": "b45f06"
 			}
 		],
 		"dateAdded": 1796339786,
-		"dateLastModified": 1796817149,
+		"dateLastModified": 1796907972,
 		"edition": "classic"
 	},
 	"race": [
