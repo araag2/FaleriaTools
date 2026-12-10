@@ -12,7 +12,7 @@
 			}
 		],
 		"dateAdded": 1796326359,
-		"dateLastModified": 1796905186,
+		"dateLastModified": 1796905522,
 		"edition": "classic"
 	},
 	"monster": [
@@ -203,12 +203,7 @@
 			"size": [
 				"L"
 			],
-			"type": {
-				"type": "beast",
-				"tags": [
-					"mount"
-				]
-			},
+			"type": "beast",
 			"alignment": [
 				"U"
 			],
@@ -245,12 +240,7 @@
 			"size": [
 				"L"
 			],
-			"type": {
-				"type": "beast",
-				"tags": [
-					"mount"
-				]
-			},
+			"type": "beast",
 			"alignment": [
 				"U"
 			],
@@ -295,12 +285,7 @@
 			"size": [
 				"L"
 			],
-			"type": {
-				"type": "beast",
-				"tags": [
-					"mount"
-				]
-			},
+			"type": "beast",
 			"alignment": [
 				"U"
 			],
