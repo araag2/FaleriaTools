@@ -12,7 +12,7 @@
 			}
 		],
 		"dateAdded": 1796326359,
-		"dateLastModified": 1796905522,
+		"dateLastModified": 1796905819,
 		"edition": "classic"
 	},
 	"monster": [
@@ -82,9 +82,14 @@
 			"page": 40,
 			"summonedByClass": "Druid|PHB",
 			"size": [
-				"S"
+				"H"
 			],
-			"type": "beast",
+			"type": {
+				"type": "beast",
+				"tags": [
+					"beast master"
+				]
+			},
 			"alignment": [
 				"U"
 			],
@@ -155,7 +160,8 @@
 						"Your pet can carry up to 5 people on it while travelling, but will refuse to serve as a carry mule for just loot."
 					]
 				}
-			]
+			],
+			"cr": "0"
 		},
 		{
 			"name": "Ogre",
