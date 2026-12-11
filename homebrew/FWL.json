@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796326359,
-		"dateLastModified": 1796996876,
+		"dateLastModified": 1796999276,
 		"edition": "classic"
 	},
 	"monster": [
@@ -393,7 +393,7 @@
 						"type": "token",
 						"href": {
 							"type": "external",
-							"url": "homebrew/images/evelthon-tearblade-token.png"
+							"url": "https://i.imgur.com/UsfKrAy.png"
 						}
 					},
 					{
