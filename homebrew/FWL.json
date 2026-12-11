@@ -147,7 +147,6 @@
 				"AOE",
 				"RW"
 			],
-			"hasToken": true,
 			"trait": [
 				{
 					"name": "Behemoth",
@@ -161,8 +160,7 @@
 						"Your pet can carry up to 5 people on it while travelling, but will refuse to serve as a carry mule for just loot."
 					]
 				}
-			],
-			"cr": "0"
+			]
 		},
 		{
 			"name": "Ogre",
