@@ -76,12 +76,28 @@ ALIGNMENTS = [(["L", "G"], "Lawful good"), (["N", "G"], "Neutral good"), (["C", 
               (["N"], "Neutral"), (["C", "N"], "Chaotic neutral"), (["L", "E"], "Lawful evil"), (["N", "E"], "Neutral evil"),
               (["C", "E"], "Chaotic evil"), (["U"], "Unaligned"), (["A"], "Any alignment")]
 CRS = [(c, c) for c in ["0", "1/8", "1/4", "1/2"] + [str(i) for i in range(1, 31)]]
+NO_CR = (None, "None")  # summoned creatures (Wildfire Spirit, Beast Master companions, ...) have no CR
+ENVIRONMENTS = [(e, e.title()) for e in ["arctic", "coastal", "desert", "forest", "grassland", "hill", "mountain", "swamp", "underdark",
+                                          "underwater", "urban", "any"]]
+PLANAR = "planar, "  # other environments are planes: "planar, feywild"
 SPEEDS = ["walk", "fly", "swim", "climb", "burrow"]
 MONSTER_SECTIONS = [("trait", "Traits"), ("action", "Actions"), ("bonus", "Bonus actions"), ("reaction", "Reactions"), ("legendary", "Legendary actions")]
 
 # Keys that only make sense for official content (page numbers, art, reprints, ...). Dropped when importing into a book.
 IMPORT_DROP_KEYS = ["page", "srd", "basicRules", "otherSources", "additionalSources", "referenceSources", "reprintedAs", "isReprinted",
                     "hasToken", "hasFluff", "hasFluffImages", "soundClip", "altArt", "tokenUrl", "foundryTokenScale"]
+
+
+
+def drop_official_keys(ent):
+    """Remove IMPORT_DROP_KEYS from an entity copied out of an official book. Call before changing its source.
+    A creature with an official token keeps it, through a "token" reference to the original (its own name has no token)."""
+    if ent.get("hasToken") and not ent.get("token") and not ent.get("tokenUrl") and ent.get("name") and ent.get("source"):
+        ent["token"] = {"name": ent["name"], "source": ent["source"]}
+    for key in IMPORT_DROP_KEYS:
+        ent.pop(key, None)
+    return ent
+
 
 SNIPPETS = [
     ("Dice roll", "{@dice 1d6}"),
@@ -1768,6 +1784,27 @@ class FeaturesEditor(ttk.Frame):
                 out.pop(prop, None)
 
 
+def speed_to_text(val):
+    """A creature speed as text: 30, or 30 (hover) for {"number": 30, "condition": "(hover)"}. None if it can't be shown."""
+    if isinstance(val, int) and not isinstance(val, bool):
+        return str(val)
+    if (isinstance(val, dict) and set(val) == {"number", "condition"} and isinstance(val["number"], int) and not isinstance(val["number"], bool)
+            and isinstance(val["condition"], str) and val["condition"] and val["condition"] == val["condition"].strip()):
+        return f"{val['number']} {val['condition']}"
+    return None
+
+
+def text_to_speed(text, label):
+    text = (text or "").strip()
+    if not text:
+        return None
+    m = re.fullmatch(r"(\d+)(?:\s*(?:ft\.?|feet))?(?:\s+(.+))?", text)
+    if not m:
+        raise FormError(f"{label} must be a number of feet, optionally followed by a note: 30  or  30 (hover)")
+    n = int(m.group(1))
+    return {"number": n, "condition": m.group(2).strip()} if m.group(2) else n
+
+
 class MonsterForm(FormBase):
     TAB_TITLES = ("Creature", "Stats", "Traits & actions")
 
@@ -1788,9 +1825,23 @@ class MonsterForm(FormBase):
         g.row("Size", line)
         self.c_align = g.row("Alignment", Choice(g.p, ALIGNMENTS))
         line = g.line()
-        self.c_cr = Choice(line, CRS, width=6)
+        self.c_cr = Choice(line, [NO_CR] + CRS, width=6)
         self.c_cr.pack(side="left")
+        pack_label(line, "In its lair")
+        self.c_cr_lair = Choice(line, [(None, "-")] + CRS, width=6)
+        self.c_cr_lair.pack(side="left")
         g.row("Challenge", line)
+        ttk.Label(g.p, text="\"None\" for creatures without a CR, such as summons and companions (their stats scale with you).",
+                  style="Hint.TLabel").grid(row=g.r, column=1, sticky="w")
+        g.r += 1
+
+        frame, self.v_envs = check_grid(g.p, ENVIRONMENTS, 6)
+        g.row("Environment", frame)
+        line = g.line()
+        self.f_planes = Field(line, width=40)
+        self.f_planes.pack(side="left")
+        ttk.Label(line, text="e.g. feywild, abyss", style="Hint.TLabel").pack(side="left", padx=6)
+        g.row("Planes", line)
 
         line = g.line()
         self.f_ac = Field(line, width=5)
@@ -1811,20 +1862,23 @@ class MonsterForm(FormBase):
         self.f_hp_formula.pack(side="left")
         ttk.Label(line, text="e.g. 2d8 + 2", style="Hint.TLabel").pack(side="left", padx=6)
         g.row("Hit Points", line)
+        self.f_hp_special = g.row("  or special", Field(g.p, width=50), sticky="we")
+        ttk.Label(g.p, text="Instead of a number, e.g. 5 + five times your druid level", style="Hint.TLabel").grid(row=g.r, column=1, sticky="w")
+        g.r += 1
 
         line = g.line()
         self.f_speeds = {}
         for i, key in enumerate(SPEEDS):
             if i:
                 pack_label(line, key.title())
-            field = Field(line, width=4)
+            field = Field(line, width=9)
             field.pack(side="left")
             self.f_speeds[key] = field
         self.v_hover = tk.BooleanVar()
         self.chk_hover = ttk.Checkbutton(line, text="Hover", variable=self.v_hover)
         self.chk_hover.pack(side="left", padx=14)
         g.row("Speed (walk)", line)
-        ttk.Label(g.p, text="Feet. Leave a speed empty if the creature doesn't have it.", style="Hint.TLabel").grid(row=g.r, column=1, sticky="w")
+        ttk.Label(g.p, text="Feet, optionally with a note: 30 (hover). Leave a speed empty if the creature doesn't have it.", style="Hint.TLabel").grid(row=g.r, column=1, sticky="w")
         g.r += 1
 
         # Stats tab
@@ -1880,7 +1934,29 @@ class MonsterForm(FormBase):
             self.f_tags.set_custom()
 
         self.c_align.set_value(e.get("alignment"))
-        self.c_cr.set_value(e.get("cr"))
+        cr = e.get("cr")
+        if isinstance(cr, dict) and set(cr) == {"cr", "lair"} and isinstance(cr["cr"], str) and isinstance(cr["lair"], str):
+            cr, lair = cr["cr"], cr["lair"]
+        else:
+            lair = None
+        if not (self.c_cr.set_value(cr) and self.c_cr_lair.set_value(lair)):
+            self.c_cr.set_custom()
+            self.c_cr_lair.set_custom()
+
+        envs = e.get("environment")
+        basic = {v for v, _ in ENVIRONMENTS}
+        planes = comma_list_to_text([x[len(PLANAR):] for x in envs if x.startswith(PLANAR)]) if isinstance(envs, list) and all(
+            isinstance(x, str) for x in envs) else None
+        if envs is None or (planes is not None and all(x in basic or x.startswith(PLANAR) for x in envs) and len(set(envs)) == len(envs)):
+            for v, var in self.v_envs.items():
+                var.set(v in (envs or []))
+            self.f_planes.set_text(planes or "")
+            self._env_custom = False
+        else:
+            for var in self.v_envs.values():
+                var.set(False)
+            self.f_planes.set_custom()
+            self._env_custom = True
 
         ac = e.get("ac")
         ac0 = ac[0] if isinstance(ac, list) and len(ac) == 1 else None
@@ -1899,15 +1975,21 @@ class MonsterForm(FormBase):
         if isinstance(hp, dict) and set(hp) <= {"average", "formula"} and isinstance(hp.get("average"), int) and isinstance(hp.get("formula", ""), str):
             self.f_hp.set_text(hp["average"])
             self.f_hp_formula.set_text(hp.get("formula", ""))
+            self.f_hp_special.set_text("")
+        elif isinstance(hp, dict) and set(hp) == {"special"} and isinstance(hp["special"], str) and hp["special"] == hp["special"].strip() and hp["special"]:
+            self.f_hp.set_text("")
+            self.f_hp_formula.set_text("")
+            self.f_hp_special.set_text(hp["special"])
         else:
             self.f_hp.set_custom()
             self.f_hp_formula.set_custom()
+            self.f_hp_special.set_custom()
 
         speed = e.get("speed")
         if (isinstance(speed, dict) and set(speed) <= set(SPEEDS) | {"canHover"} and speed.get("canHover", True) is True
-                and all(isinstance(speed[k], int) and not isinstance(speed[k], bool) for k in SPEEDS if k in speed)):
+                and all(speed_to_text(speed[k]) is not None for k in SPEEDS if k in speed)):
             for key, field in self.f_speeds.items():
-                field.set_text(fmt_num(speed.get(key)))
+                field.set_text(speed_to_text(speed.get(key)) if key in speed else "")
             self.v_hover.set(bool(speed.get("canHover")))
             self._speed_custom = False
         else:
@@ -1973,10 +2055,22 @@ class MonsterForm(FormBase):
             else:
                 out["type"] = typ
 
-        for key, choice in (("alignment", self.c_align), ("cr", self.c_cr)):
-            val = choice.get_value()
-            if val is not CUSTOM:
-                out[key] = val
+        val = self.c_align.get_value()
+        if val is not CUSTOM:
+            out["alignment"] = val
+        cr, lair = self.c_cr.get_value(), self.c_cr_lair.get_value()
+        if cr is not CUSTOM and lair is not CUSTOM:
+            if lair is not None and cr is None:
+                raise FormError("A creature with a lair CR needs a normal CR too.")
+            set_or_pop(out, "cr", {"cr": cr, "lair": lair} if lair is not None else cr)
+
+        if not self._env_custom:
+            envs = [v for v, var in self.v_envs.items() if var.get()]
+            envs += [PLANAR + x.lower() for x in text_to_comma_list(self.f_planes.get_text())]
+            orig = self.orig.get("environment")
+            if isinstance(orig, list) and sorted(orig) == sorted(envs):
+                envs = orig  # keep the original order
+            set_or_pop(out, "environment", envs)
 
         ac = self.f_ac.get_text()
         if ac is not CUSTOM:
@@ -1984,8 +2078,12 @@ class MonsterForm(FormBase):
             src = text_to_comma_list(self.f_ac_from.get_text() or "")
             out["ac"] = [{"ac": n, "from": src}] if src else [n]
 
-        hp = self.f_hp.get_text()
-        if hp is not CUSTOM:
+        hp, special = self.f_hp.get_text(), self.f_hp_special.get_text()
+        if hp is not CUSTOM and special:
+            if hp or self.f_hp_formula.get_text():
+                raise FormError("Hit Points: fill in either the number and formula, or the special text, not both.")
+            out["hp"] = {"special": special}
+        elif hp is not CUSTOM:
             h = {"average": parse_num(hp, "Hit Points", required=True, integer=True)}
             formula = self.f_hp_formula.get_text()
             if formula:
@@ -1995,9 +2093,9 @@ class MonsterForm(FormBase):
         if not self._speed_custom:
             speed = {}
             for key, field in self.f_speeds.items():
-                n = parse_num(field.get_text(), f"{key.title()} speed", integer=True)
-                if n is not None:
-                    speed[key] = n
+                val = text_to_speed(field.get_text(), f"{key.title()} speed")
+                if val is not None:
+                    speed[key] = val
             if self.v_hover.get():
                 speed["canHover"] = True
             out["speed"] = speed
@@ -2498,9 +2596,8 @@ def parse_import(text, prop_choice, book_id, set_source=True):
     for prop, e in pairs:
         e = copy.deepcopy(e)
         if set_source:
+            drop_official_keys(e)
             e["source"] = book_id
-            for key in IMPORT_DROP_KEYS:
-                e.pop(key, None)
         out.append((prop, e))
     return out
 
@@ -2858,9 +2955,8 @@ class OfficialIndex:
 def make_own_version(ent, book_id):
     """A copy of an official entity, moved into a custom book."""
     out = copy.deepcopy(ent)
+    drop_official_keys(out)
     out["source"] = book_id
-    for key in IMPORT_DROP_KEYS:
-        out.pop(key, None)
     for f in out.get("_features") or []:  # a subclass's features move into the book with it
         f["source"] = book_id
         for key in IMPORT_DROP_KEYS:

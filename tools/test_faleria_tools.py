@@ -195,7 +195,44 @@ def test_form_edits(root):
         check(False, "monster form: bad save accepted")
     except fc.FormError:
         pass
+
+    # Creature: summon-style stats (no CR, special HP, speed with a note), lair CR, environment
+    form.load(fc.TYPES["monster"].template("FalTest"))
+    form.c_cr.set_value(None)
+    form.f_hp.set_text("")
+    form.f_hp_formula.set_text("")
+    form.f_hp_special.set_text("5 + five times your druid level")
+    form.f_speeds["fly"].set_text("30 ft. (hover)")
+    form.v_envs["forest"].set(True)
+    form.f_planes.set_text("Feywild, abyss")
+    out = form.dump()
+    check("cr" not in out, f"monster: no CR expected, got {out.get('cr')!r}")
+    check(out["hp"] == {"special": "5 + five times your druid level"}, f"monster special hp: {out.get('hp')}")
+    check(out["speed"]["fly"] == {"number": 30, "condition": "(hover)"}, f"monster speed note: {out['speed']}")
+    check(out["environment"] == ["forest", "planar, feywild", "planar, abyss"], f"monster environment: {out.get('environment')}")
+    form.load(out)
+    check(form.dump() == out and form.c_cr.get() == "None", "monster: summon stats reload as they were saved")
+    form.f_hp.set_text("12")
+    try:
+        form.dump()
+        check(False, "monster form: HP number and special text both accepted")
+    except fc.FormError:
+        pass
+    form.f_hp.set_text("")
+    form.c_cr.set_value("5")
+    form.c_cr_lair.set_value("6")
+    check(form.dump()["cr"] == {"cr": "5", "lair": "6"}, "monster lair CR")
+    form.c_cr.set_value(None)
+    try:
+        form.dump()
+        check(False, "monster form: lair CR without CR accepted")
+    except fc.FormError:
+        pass
     nb.destroy()
+
+    # Copies of official creatures keep their token through a reference, never a "hasToken" of their own
+    own = fc.make_own_version({"name": "Wildfire Spirit", "source": "TCE", "page": 40, "hasToken": True}, "FalTest")
+    check(own == {"name": "Wildfire Spirit", "source": "FalTest", "token": {"name": "Wildfire Spirit", "source": "TCE"}}, f"own version token: {own}")
     print("  form edits: spell, item and creature forms produce the expected JSON")
 
 
