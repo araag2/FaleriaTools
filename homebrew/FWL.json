@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796326359,
-		"dateLastModified": 1796993852,
+		"dateLastModified": 1796996876,
 		"edition": "classic"
 	},
 	"monster": [
@@ -243,8 +243,7 @@
 				"grassland",
 				"hill",
 				"mountain",
-				"urban",
-				"planar, aaa"
+				"urban"
 			]
 		},
 		{
@@ -344,12 +343,17 @@
 			]
 		},
 		{
-			"name": "New Creature",
+			"name": "Evelthon Tearblade",
 			"source": "FWL",
 			"size": [
 				"M"
 			],
-			"type": "humanoid",
+			"type": {
+				"type": "humanoid",
+				"tags": [
+					"Silver Tears"
+				]
+			},
 			"alignment": [
 				"N"
 			],
@@ -381,7 +385,33 @@
 						"{@atk mw} {@hit 2} to hit, reach 5 ft., one target. {@h}3 ({@damage 1d4}) bludgeoning damage."
 					]
 				}
-			]
+			],
+			"hasToken": true,
+			"fluff": {
+				"images": [
+					{
+						"type": "token",
+						"href": {
+							"type": "external",
+							"url": "homebrew/images/evelthon-tearblade-token.png"
+						}
+					},
+					{
+						"type": "image",
+						"href": {
+							"type": "external",
+							"url": "homebrew/images/evelthon-tearblade-portrait.png"
+						}
+					},
+					{
+						"type": "image",
+						"href": {
+							"type": "external",
+							"url": "homebrew/images/untitled-design-43.png"
+						}
+					}
+				]
+			}
 		}
 	]
 }
