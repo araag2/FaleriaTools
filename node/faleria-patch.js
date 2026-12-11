@@ -118,6 +118,23 @@ const HOOKS = [
 	},
 	// endregion
 
+	// region Official images: `img/` is not in the repo, so load them from upstream's image repo (as `.github/set-img-root.sh` does)
+	{
+		name: "Images: DEPLOYED_IMG_ROOT = 5etools-img",
+		files: ["js/utils.js"],
+		anchor: `globalThis.DEPLOYED_IMG_ROOT = undefined;`,
+		position: "replace",
+		text: `globalThis.DEPLOYED_IMG_ROOT = "https://raw.githubusercontent.com/5etools-mirror-3/5etools-img/main/"; // FaleriaTools`,
+	},
+	{
+		name: "Images: bestiary stat block texture",
+		files: ["css/bestiary.css", "scss/bestiary.scss"],
+		anchor: `url("../img/bestiary/stat-block-top-texture.webp")`,
+		position: "replace",
+		text: `url("https://raw.githubusercontent.com/5etools-mirror-3/5etools-img/main/bestiary/stat-block-top-texture.webp")`,
+	},
+	// endregion
+
 	// region Site-wide disabled sources (`ExcludeUtil`, js/utils.js)
 	{
 		name: "ExcludeUtil: load config before building blocklist",
