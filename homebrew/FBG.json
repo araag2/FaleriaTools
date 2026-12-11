@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1796907219,
+		"dateLastModified": 1796993379,
 		"edition": "classic"
 	},
 	"race": [
@@ -236,6 +236,26 @@
 					}
 				]
 			}
+		}
+	],
+	"item": [
+		{
+			"name": "War Scythe",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"Describe what the item does."
+			],
+			"type": "M",
+			"value": 200,
+			"weight": 3,
+			"dmg1": "1d6",
+			"weaponCategory": "simple",
+			"dmgType": "S",
+			"property": [
+				"2H",
+				"R"
+			]
 		}
 	]
 }
