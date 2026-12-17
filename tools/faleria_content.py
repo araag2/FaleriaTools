@@ -1632,6 +1632,7 @@ class FeaturesEditor(ttk.Frame):
         self.data = {}
         self.section = "action"
         self.index = None
+        self.lookup = None  # set by EntityEditor: where "Insert from..." finds other creatures
 
         tabs = ttk.Frame(self)
         tabs.pack(fill="x", pady=(0, 8))
@@ -1654,6 +1655,7 @@ class FeaturesEditor(ttk.Frame):
         buttons.pack(fill="x", pady=(6, 0))
         for text, cmd in (("+ Add", self.add), ("Remove", self.remove), ("↑", lambda: self.move(-1)), ("↓", lambda: self.move(1))):
             ttk.Button(buttons, text=text, command=cmd, width=7 if len(text) > 1 else 3).pack(side="left", padx=(0, 4))
+        ttk.Button(left, text="Insert from another creature...", command=self.insert_from).pack(fill="x", pady=(6, 0))
 
         right = ttk.Frame(body)
         right.pack(side="left", fill="both", expand=True, padx=(14, 0))
@@ -1774,6 +1776,30 @@ class FeaturesEditor(ttk.Frame):
         self._on_select()
         self.f_name.focus_set()
         self.f_name.select_range(0, "end")
+
+    def insert_from(self):
+        if self._items() is None:
+            return
+        blocks = ask_abilities(self.winfo_toplevel(), self.lookup or CreatureLookup(), self.section)
+        if blocks:
+            self.insert_blocks(blocks)
+
+    def insert_blocks(self, blocks):
+        """Add copies of `blocks` at the end of the section shown and select the first one."""
+        if self._items() is None:
+            return
+        self.commit()
+        if self.data.get(self.section) is None:
+            self.data[self.section] = []
+        first = len(self.data[self.section])
+        self.data[self.section].extend(copy.deepcopy(b) for b in blocks)
+        self._refresh_buttons()
+        self._show_section()
+        self.listbox.selection_clear(0, "end")
+        self.listbox.selection_set(first)
+        self.listbox.see(first)
+        self.index = None
+        self._on_select()
 
     def remove(self):
         items = self._items()
@@ -2770,6 +2796,45 @@ class CreatureLookup:
         off = sorted(((m["name"], m["source"], False) for m in official_monsters().values()), key=lambda c: (c[0].lower(), c[1]))
         return own + off
 
+    def _abilities_of(self, creatures, yours, seen, out):
+        for m in creatures:
+            if copy_base(m):
+                try:
+                    m = self.resolve(m)
+                except Exception:  # an unsupported copy: offer what it stores itself
+                    pass
+            for section, _ in MONSTER_SECTIONS:
+                blocks = m.get(section)
+                if not isinstance(blocks, list):
+                    continue
+                for block in blocks:
+                    if not (isinstance(block, dict) and isinstance(block.get("name"), str) and block["name"].strip()):
+                        continue
+                    key = (section, json.dumps(block, sort_keys=True, ensure_ascii=False))
+                    if key in seen:
+                        seen[key]["others"] += 1
+                        continue
+                    seen[key] = {"section": section, "block": block, "creature": m.get("name", ""),
+                                 "source": m.get("source", ""), "yours": yours, "others": 0}
+                    out.append(seen[key])
+
+    def abilities(self):
+        """Every named trait / action / bonus action / reaction / legendary action of every creature, yours first.
+        Dicts {section, block, creature, source, yours, others}; identical blocks are listed once ("others" counts the rest)."""
+        global _OFFICIAL_ABILITIES
+        own, seen = [], {}
+        self._abilities_of(sorted(self.own.values(), key=lambda m: str(m.get("name", "")).lower()), True, seen, own)
+        if _OFFICIAL_ABILITIES is None:
+            official = CreatureLookup(books=[])
+            _OFFICIAL_ABILITIES = []
+            official._abilities_of(sorted(official_monsters().values(), key=lambda m: m["name"].lower()), False, {},
+                                   _OFFICIAL_ABILITIES)
+        return own + [a for a in _OFFICIAL_ABILITIES
+                      if (a["section"], json.dumps(a["block"], sort_keys=True, ensure_ascii=False)) not in seen]
+
+
+_OFFICIAL_ABILITIES = None
+
 
 def copy_base(ent):
     """(name, source) of the entry this one is based on, or None."""
@@ -3256,6 +3321,8 @@ class EntityEditor(ttk.Frame):
         self.nb.pack(fill="both", expand=True, padx=8, pady=(0, 8))
         info = TYPES.get(prop)
         self.form = info.form(self.nb) if info else None
+        if self.lookup is not None and isinstance(getattr(self.form, "features", None), FeaturesEditor):
+            self.form.features.lookup = self.lookup
         if self.form:
             for title, frame in self.form.tabs:
                 self.nb.add(frame, text=f"  {title}  ")
@@ -4470,6 +4537,123 @@ class BaseCreatureDialog(tk.Toplevel):
             return
         name, src, _ = self.shown[sel[0]]
         self.result = (name, src)
+        self.destroy()
+
+
+def ask_abilities(app, lookup, section):
+    """Pick traits / actions from any creature. Returns a list of copies of the chosen blocks, or None."""
+    app.configure(cursor="watch")
+    app.update_idletasks()
+    try:
+        abilities = lookup.abilities()
+    finally:
+        app.configure(cursor="")
+    dialog = AbilityDialog(app, abilities, section)
+    app.wait_window(dialog)
+    return dialog.result
+
+
+def ability_label(a):
+    section = dict(MONSTER_SECTIONS).get(a["section"], a["section"])
+    who = f"{a['creature']} ({a['source']}{', yours' if a['yours'] else ''})"
+    more = f" and {a['others']} more" if a["others"] else ""
+    return f"{a['block']['name']}   ·   {section}   ·   {who}{more}"
+
+
+def ability_preview(block):
+    text = entries_to_text(block.get("entries"))
+    if text is None or set(block) - {"name", "entries"}:
+        text = json.dumps(block, indent=2, ensure_ascii=False)
+    return f"{block['name']}\n\n{text}"
+
+
+class AbilityDialog(tk.Toplevel):
+    ALL = "All sections"
+
+    def __init__(self, app, abilities, section):
+        super().__init__(app)
+        self.result = None
+        self.abilities = abilities
+        self.shown = []
+        self.title("Insert traits or actions")
+        self.geometry("900x560")
+        self.transient(app)
+        body = ttk.Frame(self, padding=18)
+        body.pack(fill="both", expand=True)
+        ttk.Label(body, text="Insert from another creature", style="Title.TLabel").pack(anchor="w")
+        label = dict(MONSTER_SECTIONS).get(section, section)
+        ttk.Label(body, text=f"Pick traits or actions from any creature, yours or official. They are copied into {label}, "
+                             "where you can change them. Ctrl+click or Shift+click to pick several.",
+                  style="Hint.TLabel", wraplength=840, justify="left").pack(anchor="w", pady=(4, 10))
+        bar = ttk.Frame(body)
+        bar.pack(fill="x")
+        self.v_search = tk.StringVar()
+        self.v_search.trace_add("write", lambda *_: self._refresh())
+        entry = ttk.Entry(bar, textvariable=self.v_search, width=50)
+        entry.pack(side="left", fill="x", expand=True)
+        self.v_section = tk.StringVar(value=label)
+        combo = ttk.Combobox(bar, textvariable=self.v_section, state="readonly", width=18,
+                             values=[self.ALL] + [lbl for _, lbl in MONSTER_SECTIONS])
+        combo.pack(side="left", padx=(8, 0))
+        combo.bind("<<ComboboxSelected>>", lambda _: self._refresh())
+        ttk.Label(body, text="Type to filter by name or by creature, e.g. \"bite\" or \"pack tactics wolf\"",
+                  style="Hint.TLabel").pack(anchor="w")
+
+        pane = ttk.Frame(body)
+        pane.pack(fill="both", expand=True, pady=(6, 0))
+        self.lb = tk.Listbox(pane, width=70, activestyle="none", exportselection=False, selectmode="extended")
+        vsb = ttk.Scrollbar(pane, orient="vertical", command=self.lb.yview)
+        self.lb.configure(yscrollcommand=vsb.set)
+        self.lb.pack(side="left", fill="both", expand=True)
+        vsb.pack(side="left", fill="y")
+        self.lb.bind("<<ListboxSelect>>", lambda _: self._preview())
+        self.lb.bind("<Double-1>", lambda _: self.ok())
+        self.preview = tk.Text(pane, width=40, wrap="word", relief="solid", borderwidth=1, padx=6, pady=4,
+                               font="TkTextFont", highlightthickness=0, state="disabled")
+        self.preview.pack(side="left", fill="both", expand=True, padx=(10, 0))
+
+        buttons = ttk.Frame(body)
+        buttons.pack(fill="x", pady=(12, 0))
+        self.l_count = ttk.Label(buttons, text="", style="Hint.TLabel")
+        self.l_count.pack(side="left")
+        ttk.Button(buttons, text="Insert", style="Accent.TButton", command=self.ok).pack(side="right")
+        ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right", padx=6)
+        self.bind("<Return>", lambda _: self.ok())
+        self.bind("<Escape>", lambda _: self.destroy())
+        self._refresh()
+        entry.focus_set()
+        self.grab_set()
+
+    def _refresh(self):
+        words = self.v_search.get().lower().split()
+        label = self.v_section.get()
+        section = next((p for p, lbl in MONSTER_SECTIONS if lbl == label), None)
+        matches = [a for a in self.abilities
+                   if (section is None or a["section"] == section)
+                   and all(w in f"{a['block']['name']} {a['creature']}".lower() for w in words)]
+        self.shown = matches[:500]
+        self.lb.delete(0, "end")
+        for a in self.shown:
+            self.lb.insert("end", ability_label(a))
+        more = f", showing the first {len(self.shown)}" if len(matches) > len(self.shown) else ""
+        self.l_count.configure(text=f"{len(matches)} found{more}")
+        if self.shown:
+            self.lb.selection_set(0)
+        self._preview()
+
+    def _preview(self):
+        sel = self.lb.curselection()
+        self.preview.configure(state="normal")
+        self.preview.delete("1.0", "end")
+        if sel:
+            self.preview.insert("1.0", ability_preview(self.shown[sel[-1]]["block"]))
+        self.preview.configure(state="disabled")
+
+    def ok(self):
+        sel = self.lb.curselection()
+        if not sel:
+            return
+        self.result = [copy.deepcopy(self.shown[i]["block"]) for i in sel]
         self.destroy()
 
 

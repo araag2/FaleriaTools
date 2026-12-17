@@ -357,6 +357,27 @@ def test_copies():
         check(repo.book()["_meta"].get("dependencies") == {"monster": ["MM"]}, f"copy: dependencies {repo.book()['_meta'].get('dependencies')}")
         check(repo.book()["monster"][2].get("token") == {"name": "Warhorse", "source": "MM"}, "copy: official base's token reused")
 
+        # Insert an ability from another creature: the dialog finds it, the copy stores it as an addition
+        feats = pane.editor.form.features
+        check(feats.lookup is pane.editor.lookup, "abilities: the form uses the editor's lookup")
+        abilities = feats.lookup.abilities()
+        check(any(a["yours"] and a["creature"] == "New Creature" for a in abilities), "abilities: your creatures' blocks are offered")
+        dialog = fc.AbilityDialog(app, abilities, "trait")
+        dialog.v_search.set("pack tactics wolf")
+        app.update()
+        check(dialog.shown and all(a["section"] == "trait" for a in dialog.shown), f"abilities: filter {len(dialog.shown)}")
+        dialog.ok()
+        check(dialog.result and dialog.result[0]["name"] == "Pack Tactics", f"abilities: picked {dialog.result}")
+        feats.v_section.set("trait")
+        feats._on_section()
+        n_traits = len(feats._items())
+        feats.insert_blocks(dialog.result)
+        check(len(feats._items()) == n_traits + 1 and feats.f_name.get_text() == "Pack Tactics", "abilities: inserted and selected")
+        check(pane.save_entry(), "abilities: save")
+        mod = repo.book()["monster"][2]["_copy"].get("_mod", {})
+        check(mod.get("trait", {}).get("mode") == "appendArr" and mod["trait"]["items"]["name"] == "Pack Tactics",
+              f"abilities: stored as an addition: {mod}")
+
         pane.open_entry("monster", 0)  # rename the base: its copy follows
         pane.editor.form.f_name.set_text("Base Beast")
         check(pane.save_entry(), "copy: rename base")
