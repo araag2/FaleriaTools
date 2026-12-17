@@ -236,6 +236,144 @@ def test_form_edits(root):
     print("  form edits: spell, item and creature forms produce the expected JSON")
 
 
+def test_tokens_and_item_properties():
+    """The creature form's token field, the item property form, and "Your properties" on weapons."""
+    nb = ttk.Notebook(ROOT)
+    form = fc.MonsterForm(nb)
+    form.load(fc.TYPES["monster"].template("FalTest"))
+    form._set_token("https://example.com/token.png")
+    out = form.dump()
+    check(out.get("tokenHref") == {"type": "external", "url": "https://example.com/token.png"}, f"token: {out.get('tokenHref')}")
+    form.load({**out, "hasToken": True})
+    check(form.dump() == {**out, "hasToken": True}, "token: unchanged entry stays as it is")
+    form._set_token("")
+    check(not any(k in form.dump() for k in ("tokenHref", "hasToken")), "token: Remove clears the token")
+    stale = {**fc.TYPES["monster"].template("FalTest"), "hasToken": True}
+    form.load(stale)
+    check(form.dump() == stale and "hasToken" in form.l_token.cget("text"), "token: stale hasToken kept, with a hint")
+    form._set_token("homebrew/images/me.png")
+    out = form.dump()
+    check("hasToken" not in out and out["tokenHref"]["url"] == "homebrew/images/me.png", "token: picking one replaces hasToken")
+
+    form = fc.ItemPropertyForm(nb)
+    form.load(fc.TYPES["itemProperty"].template("FalTest"))
+    form.f_name.set_text("Silvered Edge")
+    form.f_abbr.set_text("SV")
+    form.e_desc.set_entries(["Counts as silvered."])
+    out = form.dump()
+    check(out == {"name": "Silvered Edge", "abbreviation": "SV", "source": "FalTest",
+                  "entries": [{"type": "entries", "name": "Silvered Edge", "entries": ["Counts as silvered."]}]}, f"item property: {out}")
+    form.f_abbr.set_text("S|V")
+    try:
+        form.dump()
+        check(False, "item property: bad abbreviation accepted")
+    except fc.FormError:
+        pass
+    check(fc.guess_prop(out) == "itemProperty", "item property: import recognises it")
+
+    orig = fc.known_item_properties
+    fc.known_item_properties = lambda books=None: [("SV|FalTest", "Silvered Edge (FalTest)")]
+    try:
+        form = fc.ItemForm(nb)
+        sword = {"name": "Test Sword", "source": "FalTest", "type": "M", "rarity": "none", "weaponCategory": "martial", "dmg1": "1d8",
+                 "dmgType": "S", "property": ["V", "sv|faltest"], "dmg2": "1d10"}
+        form.load(sword)
+        check(form.dump() == sword, "item: custom property round-trips in the item's own spelling")
+        check(form.v_my_props["sv|faltest"].get(), "item: custom property ticked")
+        form.v_my_props["sv|faltest"].set(False)
+        check(form.dump()["property"] == ["V"], "item: custom property unticked")
+        form.v_my_props["sv|faltest"].set(True)
+        form.v_props["F"].set(True)
+        check(form.dump()["property"] == ["sv|faltest", "F", "V"], f"item: properties {form.dump()['property']}")
+    finally:
+        fc.known_item_properties = orig
+    nb.destroy()
+    print("  tokens + item properties: token field, property form, custom properties on weapons OK")
+
+
+def test_copies():
+    """Creatures based on another ("_copy"): resolved like the site, stored as differences, created / renamed / deleted in the app."""
+    import copy as copylib
+    import faleria_copy as fcp
+    off = fc.official_monsters()
+    look, tm = (lambda n, s: off.get((n.lower(), s.lower()))), fc.monster_templates()
+    n_ok = n_kept = n_edit = 0
+    for m in off.values():
+        if "_copy" not in m:
+            continue
+        try:
+            full = fcp.resolve(m, look, tm)
+        except fcp.CopyError:
+            continue
+        n_ok += 1
+        n_kept += fcp.make_copy(full, m, look, tm) is m
+        new = copylib.deepcopy(full)
+        new["name"] += " Variant"
+        new["hp"] = {"average": 99, "formula": "9d10 + 54"}
+        new.pop("languages", None)
+        new["trait"] = (new.get("trait") or []) + [{"name": "Brand New", "entries": ["New trait."]}]
+        if new.get("action") and isinstance(new["action"][0], dict):
+            new["action"][0] = {**new["action"][0], "entries": ["Changed."]}
+        try:
+            n_edit += fcp.resolve(fcp.make_copy(new, m, look, tm), look, tm) == new
+        except fcp.CopyError as ex:
+            check(False, f"copy {m['name']}: {ex}")
+    # 980 of the official copies resolve here; the site was checked to build all 980 the same way
+    check(n_ok >= 950 and n_kept == n_ok and n_edit == n_ok, f"copies: {n_ok} resolved, {n_kept} kept unchanged, {n_edit} edits stored right")
+
+    stored0 = {"name": "Riding Warhorse", "source": "FalTest", "_copy": {"name": "Warhorse", "source": "MM"}}
+    full = fcp.resolve(stored0, look)
+    full["speed"] = {"walk": 50}
+    full["action"].append({"name": "Kick", "entries": ["Kick!"]})
+    full["trait"] = [t for t in full["trait"] if t["name"] != "Trampling Charge"]
+    stored = fcp.make_copy(full, stored0, look)
+    check(stored == {"name": "Riding Warhorse", "source": "FalTest", "_copy": {"name": "Warhorse", "source": "MM", "_mod": {
+        "trait": {"mode": "removeArr", "names": "Trampling Charge"},
+        "action": {"mode": "appendArr", "items": {"name": "Kick", "entries": ["Kick!"]}}}}, "speed": {"walk": 50}}, f"copy diff: {stored}")
+    check(fcp.split_by_tags("a {@b x {@i y}} c") == ["a ", "{@b x {@i y}}", " c"], "split_by_tags")
+
+    with TempRepo() as repo:
+        ROOT.withdraw()
+        app = fc.App()
+        app.withdraw()
+        app.update()
+        pane = app.custom
+        pane.new_entry("monster")
+        pane.new_based_on(base=("New Creature", "FalTest"))
+        ed = pane.editor
+        check(ed.form.c_cr.get() == "1/4" and "Based on New Creature" in ed.l_based.cget("text"), "copy: form shows the base's stats")
+        ed.form.c_cr.set_value("5")
+        check(pane.save_entry(), "copy: save")
+        check(repo.book()["monster"][1] == {"name": "New Creature 2", "source": "FalTest", "_copy": {"name": "New Creature", "source": "FalTest"},
+                                            "cr": "5"}, f"copy: only the change is stored: {repo.book()['monster'][1]}")
+        check(repo.book()["_meta"].get("internalCopies") == ["monster"], "copy: book lists its internal copies")
+        ed.nb.select(ed.nb.index("end") - 1)
+        app.update()
+        check(json.loads(ed.json_text.get("1.0", "end")) == repo.book()["monster"][1], "copy: JSON tab shows what is stored")
+        ed.nb.select(0)
+        app.update()
+
+        pane.new_based_on(base=("Warhorse", "MM"))
+        check(repo.book()["_meta"].get("dependencies") == {"monster": ["MM"]}, f"copy: dependencies {repo.book()['_meta'].get('dependencies')}")
+        check(repo.book()["monster"][2].get("token") == {"name": "Warhorse", "source": "MM"}, "copy: official base's token reused")
+
+        pane.open_entry("monster", 0)  # rename the base: its copy follows
+        pane.editor.form.f_name.set_text("Base Beast")
+        check(pane.save_entry(), "copy: rename base")
+        check(repo.book()["monster"][1]["_copy"]["name"] == "Base Beast", "copy: follows its renamed base")
+
+        asked = []
+        fc.messagebox.askyesno, orig_ask = (lambda title, msg, **k: asked.append(msg) or False), fc.messagebox.askyesno
+        try:
+            pane.open_entry("monster", 0)
+            pane.delete_entry()
+        finally:
+            fc.messagebox.askyesno = orig_ask
+        check(asked and "based on it" in asked[0] and len(repo.book()["monster"]) == 3, "copy: deleting a base warns")
+        app.destroy()
+    print(f"  copies: {n_ok} official copies resolve and store edits as differences; create / edit / rename base OK")
+
+
 def test_book_and_import():
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "FalTest.json"
@@ -835,6 +973,8 @@ if __name__ == "__main__":
     test_subraces()
     test_classes()
     test_info_and_pictures()
+    test_tokens_and_item_properties()
+    test_copies()
     test_manager_sources()
     test_manager_colors()
     test_manager_disable_all()

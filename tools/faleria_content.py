@@ -29,6 +29,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter import font as tkfont
 
+import faleria_copy as fcp
 from faleria_manager import BREW_DIR, BREW_INDEX_PATH, CONFIG_PATH, CORE_SOURCES, REPO, load_official_sources, read_json, write_json
 
 # region Constants
@@ -1438,6 +1439,9 @@ class ItemForm(FormBase):
         gw.row("Range", line)
         frame, self.v_props = check_grid(self.box_weapon, ITEM_PROPERTIES, 5)
         gw.row("Properties", frame)
+        self.frame_my_props = ttk.Frame(self.box_weapon)
+        gw.row("Your properties", self.frame_my_props)
+        self.v_my_props = {}
         self.row_weapon = g.full(self.box_weapon)
 
         # Armor
@@ -1530,12 +1534,31 @@ class ItemForm(FormBase):
         props = e.get("property") if isinstance(e.get("property"), list) else []
         for key, var in self.v_props.items():
             var.set(key in props)
+        self._load_my_props(props)
         self.v_stealth.set(bool(e.get("stealth")))
 
         self._has_weapon_data = any(k in e for k in ("weaponCategory", "dmg1", "dmgType", "property", "bonusWeapon"))
         self._has_armor_data = any(k in e for k in ("ac", "bonusAc", "strength", "stealth"))
         self.e_desc.set_entries(e.get("entries"))
         self._sync()
+
+    def _load_my_props(self, props):
+        """Checkboxes for the item properties of your books (uid "ABBR|SOURCE", matched like the site: any case)."""
+        for child in self.frame_my_props.winfo_children():
+            child.destroy()
+        self.v_my_props = {}
+        options = []
+        for uid, label in known_item_properties():
+            key = next((p for p in props if isinstance(p, str) and p.lower() == uid.lower()), uid)  # keep the item's spelling
+            options.append((key, label))
+            self.v_my_props[key] = None
+        if not options:
+            ttk.Label(self.frame_my_props, text="None yet. Create one with + New > Item property.", style="Hint.TLabel").pack(anchor="w")
+            return
+        frame, self.v_my_props = check_grid(self.frame_my_props, options, 3)
+        frame.pack(anchor="w")
+        for key, var in self.v_my_props.items():
+            var.set(key in props)
 
     def _dump(self, out):
         cat = self.c_cat.get_value()
@@ -1585,6 +1608,9 @@ class ItemForm(FormBase):
                     set_or_pop(out, key, val)
             set_or_pop(out, "property", merge_checked(self.orig.get("property"), [k for k, _ in ITEM_PROPERTIES],
                                                       [k for k, v in self.v_props.items() if v.get()]))
+            if self.v_my_props:
+                set_or_pop(out, "property", merge_checked(out.get("property"), list(self.v_my_props),
+                                                          [k for k, v in self.v_my_props.items() if v.get()]))
         if armor_shown:
             for field, key in ((self.f_bonus_ac, "bonusAc"), (self.f_strength, "strength")):
                 val = field.get_text()
@@ -1784,6 +1810,79 @@ class FeaturesEditor(ttk.Frame):
                 out.pop(prop, None)
 
 
+class ItemPropertyForm(FormBase):
+    """A weapon (or item) property of your own, like Finesse or Versatile. Items list it in "property" as "ABBR|SOURCE"."""
+
+    def _build(self):
+        g = Grid(self.frames[0].inner)
+        self.f_name = g.row("Name", Field(g.p, width=40), sticky="we")
+        line = g.line()
+        self.f_abbr = Field(line, width=8)
+        self.f_abbr.pack(side="left")
+        ttk.Label(line, text="A short code, unique in this book, e.g. SV for Silvered", style="Hint.TLabel").pack(side="left", padx=6)
+        g.row("Abbreviation", line)
+        g.section("Description", "What the property does. The site shows it when you hover over the property on an item.")
+        self.e_desc = g.full(EntriesField(g.p, height=12))
+        ttk.Label(g.p, text="To give the property to a weapon, open the weapon and tick it under \"Your properties\".",
+                  style="Hint.TLabel").grid(row=g.r, column=0, columnspan=2, sticky="w", pady=(8, 0))
+
+    def _load(self, e):
+        name, entries = e.get("name"), e.get("entries")
+        block = entries[0] if isinstance(entries, list) and len(entries) == 1 and isinstance(entries[0], dict) else None
+        if entries is None or (block and set(block) <= {"type", "name", "entries"} and block.get("type") == "entries"
+                               and (name is None or block.get("name") == name)):
+            self._block = True  # the usual shape: one block named after the property
+            self.f_name.set_text(name or (block or {}).get("name", ""))
+            self.e_desc.set_entries((block or {}).get("entries"))
+        else:
+            self._block = False
+            self.f_name.set_text(name or "")
+            self.e_desc.set_entries(entries)
+        abbr = e.get("abbreviation")
+        if isinstance(abbr, str):
+            self.f_abbr.set_text(abbr)
+        else:
+            self.f_abbr.set_custom()
+
+    def _dump(self, out):
+        abbr = self.f_abbr.get_text()
+        if abbr is not CUSTOM:
+            if not abbr or "|" in abbr or "," in abbr or abbr != abbr.strip():
+                raise FormError("The abbreviation is required, and can't contain | or a comma.")
+            out["abbreviation"] = abbr
+        desc = self.e_desc.get_entries()
+        if not self._block:
+            if desc is not CUSTOM:
+                set_or_pop(out, "entries", desc)
+        elif desc is not CUSTOM:
+            if desc:
+                out["entries"] = [{"type": "entries", "name": out.get("name", ""), "entries": desc}]
+            else:
+                out.pop("entries", None)
+        elif isinstance(out.get("entries"), list) and out["entries"]:
+            out["entries"][0]["name"] = out.get("name", "")
+
+
+def item_property_name(p):
+    entries = p.get("entries")
+    block = entries[0] if isinstance(entries, list) and entries and isinstance(entries[0], dict) else {}
+    return p.get("name") or block.get("name") or p.get("abbreviation", "")
+
+
+def known_item_properties(books=None):
+    """[(uid "ABBR|SOURCE", label)] of the item properties in your books."""
+    out = []
+    for book in (list_books()[0] if books is None else books):
+        for p in book.data.get("itemProperty", []):
+            if isinstance(p, dict) and p.get("abbreviation"):
+                src = p.get("source", book.id)
+                out.append((f"{p['abbreviation']}|{src}", f"{item_property_name(p)} ({src})"))
+    return out
+
+
+TOKEN_HINT = "The round picture next to the stat block on the site. Pictures from your computer are copied into homebrew/images/."
+
+
 def speed_to_text(val):
     """A creature speed as text: 30, or 30 (hover) for {"number": 30, "condition": "(hover)"}. None if it can't be shown."""
     if isinstance(val, int) and not isinstance(val, bool):
@@ -1811,6 +1910,17 @@ class MonsterForm(FormBase):
     def _build(self):
         g = Grid(self.frames[0].inner)
         self.f_name = g.row("Name", Field(g.p, width=50), sticky="we")
+
+        line = g.line()
+        self.f_token = Field(line, width=40)
+        self.f_token.pack(side="left", fill="x", expand=True)
+        ttk.Button(line, text="From a file...", command=lambda: self._set_token(ask_picture_file(self.f_token))).pack(side="left", padx=(6, 0))
+        ttk.Button(line, text="Web link...", command=lambda: self._set_token(ask_picture_link(self.f_token))).pack(side="left", padx=4)
+        ttk.Button(line, text="Remove", command=lambda: self._set_token("")).pack(side="left")
+        g.row("Token", line, sticky="we")
+        self.l_token = ttk.Label(g.p, text="", style="Hint.TLabel")
+        self.l_token.grid(row=g.r, column=1, sticky="w")
+        g.r += 1
 
         line = g.line()
         self.c_size = Choice(line, SIZES)
@@ -1917,8 +2027,43 @@ class MonsterForm(FormBase):
         self.features = FeaturesEditor(self.frames[2].inner)
         self.features.pack(fill="both", expand=True)
 
+    def _set_token(self, url):
+        if url is None:  # dialog cancelled
+            return
+        self.f_token.set_text(url)
+        self._token_changed = True
+        self.l_token.configure(text=TOKEN_HINT)
+
+    def _load_token(self, e):
+        self._token_changed = False
+        href, ref = e.get("tokenHref"), e.get("token")
+        hint = TOKEN_HINT
+        if isinstance(href, dict) and set(href) == {"type", "url"} and href["type"] == "external" and isinstance(href["url"], str):
+            self.f_token.set_text(href["url"])
+        elif href is None and not e.get("tokenUrl"):
+            self.f_token.set_text("")
+            if isinstance(ref, dict) and ref.get("name"):
+                hint = f"Shows the token of {ref['name']} ({ref.get('source', '')}). Pick a picture to use your own instead."
+            elif e.get("hasToken"):
+                hint = "\"hasToken\" is set, but there's no token file for your book: pick a picture, or click Remove."
+        else:
+            self.f_token.set_custom()
+        self.l_token.configure(text=hint)
+
+    def _dump_token(self, out):
+        url = self.f_token.get_text()
+        href = self.orig.get("tokenHref")
+        old_url = href.get("url") if isinstance(href, dict) else None
+        if url is CUSTOM or (url or None) == old_url and not self._token_changed:
+            return  # token unchanged
+        for key in ("tokenHref", "token", "tokenUrl", "hasToken"):
+            out.pop(key, None)
+        if url:
+            out["tokenHref"] = {"type": "external", "url": url}
+
     def _load(self, e):
         self.f_name.set_text(e.get("name", ""))
+        self._load_token(e)
         size = e.get("size")
         if not (isinstance(size, list) and len(size) == 1 and self.c_size.set_value(size[0])):
             self.c_size.set_custom()
@@ -2040,6 +2185,7 @@ class MonsterForm(FormBase):
         self.features.load(e)
 
     def _dump(self, out):
+        self._dump_token(out)
         size = self.c_size.get_value()
         if size is not CUSTOM:
             out["size"] = [size]
@@ -2152,6 +2298,8 @@ def _spell_info(e):
 
 
 def _monster_info(e):
+    if copy_base(e):
+        return f"based on {copy_base(e)[0]}"
     cr = e.get("cr")
     cr = cr.get("cr") if isinstance(cr, dict) else cr
     return f"CR {cr}" if cr else ""
@@ -2206,6 +2354,9 @@ TYPES = {
         components={"v": True, "s": True}, duration=[{"type": "instant"}], entries=["Describe what the spell does."]), _spell_info),
     "item": TypeInfo("Item", "Items", ItemForm, _named(
         "New Item", rarity="uncommon", wondrous=True, entries=["Describe what the item does."]), lambda e: str(e.get("rarity", "")).title()),
+    "itemProperty": TypeInfo("Item property", "Item properties", ItemPropertyForm, lambda src: {
+        "name": "New Property", "abbreviation": "NP", "source": src,
+        "entries": [{"type": "entries", "name": "New Property", "entries": ["Describe what the property does."]}]}, lambda e: e.get("abbreviation", "")),
     "monster": TypeInfo("Creature", "Creatures", MonsterForm, _named(
         "New Creature", size=["M"], type="humanoid", alignment=["N"], ac=[12], hp={"average": 11, "formula": "2d8 + 2"}, speed={"walk": 30},
         str=10, dex=12, con=12, int=10, wis=10, cha=10, passive=10, languages=["Common"], cr="1/4",
@@ -2256,6 +2407,8 @@ def guess_prop(ent):
         return "subrace"
     if "trapHazType" in ent:
         return "hazard" if ent["trapHazType"] in ("ENV", "HAZ", "WTH", "WLD") else "trap"
+    if "abbreviation" in ent and "entries" in ent:
+        return "itemProperty"
     return None
 
 # endregion
@@ -2306,6 +2459,7 @@ class Book:
         for prop in self.props():
             if not self.data[prop]:
                 del self.data[prop]
+        update_copy_meta(self)
         self.data["_meta"]["dateLastModified"] = int(time.time())
         write_json(self.path, self.data)
 
@@ -2564,6 +2718,88 @@ def race_options():
     return [((n, s), f"{n} ({s}{', yours' if custom else ''})") for n, s, custom in known_races()]
 
 
+# --- Creatures based on another creature ("_copy", see faleria_copy.py) ---
+
+_OFFICIAL_MONSTERS = None
+_MONSTER_TEMPLATES = None
+COPY_PROPS = {"monster"}  # types whose "_copy" entries the editor builds (and keeps the book's dependencies for)
+
+
+def official_monsters():
+    """{(name, source) in lower case: raw creature} of every official creature."""
+    global _OFFICIAL_MONSTERS
+    if _OFFICIAL_MONSTERS is None:
+        _OFFICIAL_MONSTERS = {}
+        for path in sorted((DATA_DIR / "bestiary").glob("bestiary-*.json")):
+            for m in (read_json(path, {}) or {}).get("monster", []):
+                if isinstance(m, dict) and m.get("name") and m.get("source"):
+                    _OFFICIAL_MONSTERS[(m["name"].lower(), m["source"].lower())] = m
+    return _OFFICIAL_MONSTERS
+
+
+def monster_templates():
+    global _MONSTER_TEMPLATES
+    if _MONSTER_TEMPLATES is None:
+        _MONSTER_TEMPLATES = (read_json(DATA_DIR / "bestiary" / "template.json", {}) or {}).get("monsterTemplate", [])
+    return _MONSTER_TEMPLATES
+
+
+class CreatureLookup:
+    """Finds a copy's base among your books' creatures and the official ones, and resolves / stores copies."""
+
+    def __init__(self, books=None):
+        self.own = {}
+        for book in (list_books()[0] if books is None else books):
+            for m in book.data.get("monster", []):
+                if isinstance(m, dict) and m.get("name"):
+                    self.own[(str(m["name"]).lower(), str(m.get("source", book.id)).lower())] = m
+
+    def __call__(self, name, source):
+        key = (str(name).lower(), str(source).lower())
+        return self.own.get(key) or official_monsters().get(key)
+
+    def resolve(self, ent):
+        return fcp.resolve(ent, self, monster_templates())
+
+    def make_copy(self, full, stored):
+        return fcp.make_copy(full, stored, self, monster_templates())
+
+    def choices(self):
+        """[(name, source, is_yours)] of every creature, yours first."""
+        own = sorted(((m["name"], m.get("source", ""), True) for m in self.own.values()), key=lambda c: (c[0].lower(), c[1]))
+        off = sorted(((m["name"], m["source"], False) for m in official_monsters().values()), key=lambda c: (c[0].lower(), c[1]))
+        return own + off
+
+
+def copy_base(ent):
+    """(name, source) of the entry this one is based on, or None."""
+    c = ent.get("_copy") if isinstance(ent, dict) else None
+    return (c.get("name"), c.get("source")) if isinstance(c, dict) else None
+
+
+def update_copy_meta(book):
+    """Copies only work on the site if the book lists their bases' books: `_meta.dependencies` (other books)
+    and `_meta.internalCopies` (this book). Adds what is missing; never removes anything."""
+    meta = book.data["_meta"]
+    for prop in COPY_PROPS:
+        bases = {str(b[1]) for b in (copy_base(e) for e in book.data.get(prop, [])) if b and b[1]}
+        if any(src.lower() == book.id.lower() for src in bases):
+            internal = meta.setdefault("internalCopies", [])
+            if prop not in internal:
+                internal.append(prop)
+        others = sorted(src for src in bases if src.lower() != book.id.lower())
+        if others:
+            deps = meta.setdefault("dependencies", {}).setdefault(prop, [])
+            deps += [src for src in others if src not in deps]
+
+
+def copies_of(books, prop, name, source):
+    """[(book, index)] of the entries (in any book) based on this one."""
+    key = (str(name).lower(), str(source).lower())
+    return [(b, i) for b in books for i, e in enumerate(b.data.get(prop, []))
+            if copy_base(e) and (str(copy_base(e)[0]).lower(), str(copy_base(e)[1]).lower()) == key]
+
+
 def parse_import(text, prop_choice, book_id, set_source=True):
     """
     Parse pasted / loaded JSON into [(prop, entity)]. Accepts a whole homebrew file, a {prop: [...]} object,
@@ -2610,6 +2846,7 @@ DATA_DIR = REPO / "data"
 SPELL_LOOKUP_PATH = DATA_DIR / "generated" / "gendata-spell-source-lookup.json"
 
 # Fields (besides name and source) the site needs to build an entity's blocklist hash; js/faleria.js builds it.
+NO_HIDE_PROPS = {"itemProperty"}  # no page of their own on the site, so no blocklist row
 HASH_FIELDS = {
     "deity": ("pantheon",),
     "subclass": ("className", "classSource", "shortName"),
@@ -2979,6 +3216,10 @@ class EntityEditor(ttk.Frame):
         super().__init__(master)
         self.pane, self.app, self.prop, self.index, self.official = pane, pane.app, prop, index, official
         self.saved = copy.deepcopy(ent)
+        # A creature based on another one: the forms show the whole stat block, only the differences are stored
+        self.lookup = CreatureLookup(getattr(pane, "books", None)) if prop in COPY_PROPS else None
+        self.stored = ent  # the entry as stored (with "_copy"), while the forms show it resolved
+        self.copy_error = None
 
         header = ttk.Frame(self, padding=(16, 12, 16, 6))
         header.pack(fill="x")
@@ -3031,6 +3272,8 @@ class EntityEditor(ttk.Frame):
         self.nb.add(frame_json, text="  JSON  ")
         if not self.form:
             ttk.Label(header, text="There is no form for this type; edit it as JSON.", style="Hint.TLabel").pack(anchor="w")
+        self.l_based = ttk.Label(header, text="", style="Hint.TLabel", wraplength=760, justify="left")
+        self.l_based.pack(anchor="w")
 
         self._switching = False
         self._last_tab = 0
@@ -3057,10 +3300,56 @@ class EntityEditor(ttk.Frame):
             raise FormError("The JSON must be a single object: { \"name\": ..., ... }")
         return data
 
-    def _load(self, ent):
+    def _is_copy(self, ent):
+        return self.lookup is not None and copy_base(ent) is not None
+
+    def _full(self, ent):
+        """What the forms show for a stored entry: copies resolved against their base. Sets copy_error if that fails."""
+        self.copy_error = None
+        if not self._is_copy(ent):
+            return ent
+        try:
+            return self.lookup.resolve(ent)
+        except fcp.CopyError as ex:
+            self.copy_error = str(ex)
+            return None
+
+    def _from_form(self):
+        """The entry to store, from the forms."""
+        full = self.form.dump()
+        if not self._is_copy(self.stored) or self.copy_error:
+            return full
+        try:
+            return self.lookup.make_copy(full, self.stored)
+        except fcp.CopyError as ex:
+            raise FormError(str(ex)) from ex
+
+    def _update_based_label(self):
+        base = copy_base(self.stored) if self.lookup is not None else None
+        if not base:
+            text = ""
+        elif self.copy_error:
+            text = (f"Based on {base[0]} ({base[1]}). The form can't show this one ({self.copy_error}), so edit it in the JSON tab.")
+        else:
+            text = (f"Based on {base[0]} ({base[1]}). The form shows the whole stat block, but only your changes are saved, "
+                    f"so later changes to {base[0]} show up here too. The JSON tab shows what is saved.")
+        self.l_based.configure(text=text)
         if self.form:
-            self.form.load(ent)
+            for i in range(len(self.form.tabs)):
+                self.nb.tab(i, state="disabled" if self.copy_error else "normal")
+            if self.copy_error:
+                self._switching = True
+                self.nb.select(self.nb.index("end") - 1)
+                self._switching = False
+                self._last_tab = self.nb.index("end") - 1
+
+    def _load(self, ent):
+        self.stored = ent
+        full = self._full(ent)
+        if self.form and full is not None:
+            self.form.load(full)
         self._set_json(ent)
+        self._update_based_label()
 
     def _on_tab_changed(self, _):
         if self._switching or not self.form:
@@ -3068,9 +3357,16 @@ class EntityEditor(ttk.Frame):
         new, old = self.nb.index("current"), self._last_tab
         try:
             if self._is_json_tab(new) and not self._is_json_tab(old):
-                self._set_json(self.form.dump())
+                self.stored = self._from_form()
+                self._set_json(self.stored)
             elif self._is_json_tab(old) and not self._is_json_tab(new):
-                self.form.load(self._parse_json())
+                data = self._parse_json()
+                full = self._full(data)
+                if full is None:
+                    raise FormError(f"The form can't show this entry: {self.copy_error}")
+                self.stored = data
+                self.form.load(full)
+                self._update_based_label()
         except FormError as ex:
             messagebox.showerror("Can't switch tab", str(ex), parent=self)
             self._switching = True
@@ -3082,7 +3378,7 @@ class EntityEditor(ttk.Frame):
     def value(self):
         if self.form is None or self._is_json_tab():
             return self._parse_json()
-        return self.form.dump()
+        return self._from_form()
 
     def is_dirty(self):
         try:
@@ -3101,6 +3397,11 @@ class EntityEditor(ttk.Frame):
         self.app.set_status("Reverted unsaved changes.")
 
     def refresh_shown(self):
+        if self.prop in NO_HIDE_PROPS:
+            self.v_shown.set(True)
+            self.cb_shown.state(["disabled"])
+            self.l_shown.configure(text="Item properties can't be hidden on their own: they show wherever an item uses them.")
+            return
         reason = self.app.site.hidden_reason(self.prop, self.saved, self.pane.book_id())
         self.v_shown.set(reason is None)
         self.cb_shown.state(["disabled"] if reason in ("book", "section") else ["!disabled"])
@@ -3576,17 +3877,25 @@ class BookPane(ttk.Frame):
     def _rows_for(self, items):
         src, rows = self.book_id(), []
         for prop, ent in items:
+            if prop in NO_HIDE_PROPS:
+                continue
             rows.append(exclude_row(prop, ent, src))
             rows += related_rows(prop, ent, self.pool, src)
         return rows
 
     def set_entries_hidden(self, items, hidden):
         rows = self._rows_for(items)
+        if not rows:
+            self.app.set_status("Item properties can't be hidden on their own.")
+            return
         self.app.site.update(add_rows=rows if hidden else (), remove_rows=() if hidden else rows)
         what = f"\"{display_name(*items[0])}\"" if len(items) == 1 else f"{len(items)} entries"
         self.app.on_site_changed(f"{what} {'hidden' if hidden else 'shown'} on the site.")
 
     def set_section_hidden(self, prop, hidden):
+        if prop in NO_HIDE_PROPS:
+            self.app.set_status("Item properties can't be hidden on their own.")
+            return
         src = self.book_id()
         entry_rows = self._rows_for([(prop, e) for e in self.groups().get(prop, []) if isinstance(e, dict)])
         sect = section_rows(prop, src)
@@ -3616,6 +3925,8 @@ class CustomPane(BookPane):
         menu = tk.Menu(self.btn_new, tearoff=False)
         for prop in TYPES:
             menu.add_command(label=TYPES[prop].label, command=lambda p=prop: self.new_entry(p))
+            if prop == "monster":
+                menu.add_command(label="Creature based on another...", command=self.new_based_on)
             if prop == MAIN_TYPES[-1]:
                 menu.add_separator()
         self.btn_new["menu"] = menu
@@ -3737,11 +4048,12 @@ class CustomPane(BookPane):
         put_entity(self.book, ed.prop, ed.index, ent, old=ed.saved)
         self.book.save()
         moved = (self._rename_subraces(ed.saved, ent) if ed.prop == "race" else
-                 self._rename_subclasses(ed.saved, ent) if ed.prop == "class" else 0)
+                 self._rename_subclasses(ed.saved, ent) if ed.prop == "class" else
+                 self._rename_copies(ed.prop, ed.saved, ent) if ed.prop in COPY_PROPS else 0)
         ed.mark_saved(ent)
         self.refresh_tree()
-        self.app.set_status(f"Saved \"{name}\" to homebrew/{self.book.path.name}."
-                            + (f" {moved} sub{'race' if ed.prop == 'race' else 'class'}(es) now point to the new name." if moved else ""))
+        what = {"race": "subrace(s)", "class": "subclass(es)"}.get(ed.prop, "creature(s) based on it")
+        self.app.set_status(f"Saved \"{name}\" to homebrew/{self.book.path.name}." + (f" {moved} {what} now point to the new name." if moved else ""))
         return True
 
     def _rename_subraces(self, old, new):
@@ -3765,6 +4077,19 @@ class CustomPane(BookPane):
                 book.save()
         if add_rows or remove_rows:
             self.app.site.update(add_rows=add_rows, remove_rows=remove_rows)
+        return moved
+
+    def _rename_copies(self, prop, old, new):
+        """After an entry is renamed, point the entries based on it (in every book) at the new name."""
+        old_key = (old.get("name"), old.get("source", self.book.id))
+        new_key = (new.get("name"), new.get("source", self.book.id))
+        if old_key == new_key:
+            return 0
+        moved = 0
+        for book, i in copies_of(self.books, prop, *old_key):
+            book.data[prop][i]["_copy"]["name"], book.data[prop][i]["_copy"]["source"] = new_key
+            book.save()
+            moved += 1
         return moved
 
     def _rename_subclasses(self, old, new):
@@ -3809,6 +4134,32 @@ class CustomPane(BookPane):
         self.editor.form.f_name.select_range(0, "end")
         self.app.set_status(f"Created \"{ent['name']}\". Fill it in and click Save entry.")
 
+    def new_based_on(self, base=None):
+        """A new creature that copies another one ("_copy"): its stats come from the base, only changes are stored."""
+        if not self.book or not self.confirm_leave():
+            return
+        lookup = CreatureLookup(self.books)
+        base = base or ask_base_creature(self.app, lookup)
+        if not base:
+            return
+        ent = {"name": self.book.unique_name("monster", base[0]), "source": self.book.id, "_copy": {"name": base[0], "source": base[1]}}
+        raw = lookup(*base)
+        if raw and raw.get("hasToken") and not any(raw.get(k) for k in ("token", "tokenHref", "tokenUrl")):
+            ent["token"] = {"name": raw["name"], "source": raw["source"]}  # official art: show the base's token
+        try:
+            lookup.resolve(ent)
+        except fcp.CopyError as ex:
+            messagebox.showerror("Can't use this creature", f"\"{base[0]}\" can't be used as a base here: {ex}", parent=self)
+            return
+        idx = put_entity(self.book, "monster", None, ent)
+        self.book.save()
+        self.close_editor()
+        self.refresh_tree()
+        self.open_entry("monster", idx)
+        self.editor.form.f_name.focus_set()
+        self.editor.form.f_name.select_range(0, "end")
+        self.app.set_status(f"Created \"{ent['name']}\", based on {base[0]} ({base[1]}). Rename it, change what is different, and click Save entry.")
+
     def duplicate_entry(self):
         target = self._selected()
         if not target or not self.confirm_leave():
@@ -3833,7 +4184,11 @@ class CustomPane(BookPane):
         prop, idx = target
         ent = self.book.data[prop][idx]
         name = ent.get("name", "")
-        if not messagebox.askyesno("Delete entry?", f"Delete the {type_label(prop).lower()} \"{name}\" from {self.book.name}?",
+        based = copies_of(self.books, prop, name, ent.get("source", self.book.id)) if prop in COPY_PROPS else []
+        warn = (f"\n\n{len(based)} entr{'y is' if len(based) == 1 else 'ies are'} based on it "
+                f"({', '.join(b.data[prop][i].get('name', '') for b, i in based[:5])}{', ...' if len(based) > 5 else ''}). "
+                "They will stop working on the site." if based else "")
+        if not messagebox.askyesno("Delete entry?", f"Delete the {type_label(prop).lower()} \"{name}\" from {self.book.name}?{warn}",
                                    icon="warning", parent=self):
             return
         self.close_editor()
@@ -4053,6 +4408,68 @@ class CopyDialog(tk.Toplevel):
 
     def ok(self):
         self.result = (self.books[self.c_book.current()], self.v_hide.get())
+        self.destroy()
+
+
+def ask_base_creature(app, lookup):
+    """Ask which creature a new one is based on. Returns (name, source) or None."""
+    dialog = BaseCreatureDialog(app, lookup)
+    app.wait_window(dialog)
+    return dialog.result
+
+
+class BaseCreatureDialog(tk.Toplevel):
+    def __init__(self, app, lookup):
+        super().__init__(app)
+        self.result = None
+        self.choices = lookup.choices()
+        self.shown = []
+        self.title("New creature based on another")
+        self.transient(app)
+        body = ttk.Frame(self, padding=18)
+        body.pack(fill="both", expand=True)
+        ttk.Label(body, text="New creature based on another", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(body, text="Pick the creature to start from: one of yours or an official one. The new creature gets all of its stats, "
+                             "and you only change what is different. Later changes to the original show up in the new one too.",
+                  style="Hint.TLabel", wraplength=520, justify="left").pack(anchor="w", pady=(4, 10))
+        self.v_search = tk.StringVar()
+        self.v_search.trace_add("write", lambda *_: self._refresh())
+        entry = ttk.Entry(body, textvariable=self.v_search, width=60)
+        entry.pack(fill="x")
+        ttk.Label(body, text="Type to filter by name", style="Hint.TLabel").pack(anchor="w")
+        frame = ttk.Frame(body)
+        frame.pack(fill="both", expand=True, pady=(6, 0))
+        self.lb = tk.Listbox(frame, height=16, width=70, activestyle="none", exportselection=False)
+        vsb = ttk.Scrollbar(frame, orient="vertical", command=self.lb.yview)
+        self.lb.configure(yscrollcommand=vsb.set)
+        self.lb.pack(side="left", fill="both", expand=True)
+        vsb.pack(side="right", fill="y")
+        self.lb.bind("<Double-1>", lambda _: self.ok())
+        buttons = ttk.Frame(body)
+        buttons.pack(fill="x", pady=(12, 0))
+        ttk.Button(buttons, text="Create", style="Accent.TButton", command=self.ok).pack(side="right")
+        ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right", padx=6)
+        self.bind("<Return>", lambda _: self.ok())
+        self.bind("<Escape>", lambda _: self.destroy())
+        self._refresh()
+        entry.focus_set()
+        self.grab_set()
+
+    def _refresh(self):
+        words = self.v_search.get().lower().split()
+        self.shown = [c for c in self.choices if all(w in c[0].lower() for w in words)][:500]
+        self.lb.delete(0, "end")
+        for name, src, yours in self.shown:
+            self.lb.insert("end", f"{name}   ({src}{', yours' if yours else ''})")
+        if self.shown:
+            self.lb.selection_set(0)
+
+    def ok(self):
+        sel = self.lb.curselection()
+        if not sel:
+            return
+        name, src, _ = self.shown[sel[0]]
+        self.result = (name, src)
         self.destroy()
 
 
