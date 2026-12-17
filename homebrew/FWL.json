@@ -378,6 +378,10 @@
 				"Common"
 			],
 			"cr": "1/4",
+			"tokenHref": {
+				"type": "external",
+				"url": "https://i.imgur.com/UsfKrAy.png"
+			},
 			"action": [
 				{
 					"name": "Club",
@@ -386,16 +390,8 @@
 					]
 				}
 			],
-			"hasToken": true,
 			"fluff": {
 				"images": [
-					{
-						"type": "token",
-						"href": {
-							"type": "external",
-							"url": "https://i.imgur.com/UsfKrAy.png"
-						}
-					},
 					{
 						"type": "image",
 						"href": {
