@@ -395,6 +395,118 @@ def test_copies():
     print(f"  copies: {n_ok} official copies resolve and store edits as differences; create / edit / rename base OK")
 
 
+def test_bonus_versions():
+    flail = {"name": "Flail", "source": "FalTest", "rarity": "none", "type": "M", "value": 1000, "dmg1": "1d8", "dmgType": "B",
+             "weaponCategory": "martial", "entries": ["A ball on a chain."]}
+    v2 = fc.make_bonus_version(flail, 2)
+    check(v2 == {"name": "+2 Flail", "source": "FalTest", "rarity": "rare", "type": "M", "dmg1": "1d8", "dmgType": "B", "weaponCategory": "martial",
+                 "bonusWeapon": "+2", "entries": ["You have a +2 bonus to attack and damage rolls made with this magic weapon.", "A ball on a chain."]},
+          f"+2 weapon: {v2}")
+    check(fc.make_bonus_version(fc.make_bonus_version(flail, 1), 2) == v2, "+2 from +1 is the same as +2 from the plain item")
+    check([fc.make_bonus_version({**flail, "rarity": "rare"}, n)["rarity"] for n in (1, 2, 3)] == ["very rare", "legendary", "legendary"], "rarity steps")
+    check(fc.make_bonus_version({**flail, "rarity": "artifact"}, 1)["rarity"] == "artifact", "artifacts keep their rarity")
+    shield = fc.make_bonus_version({"name": "Shield", "type": "S|XPHB", "ac": 2, "rarity": "none"}, 1)
+    check(shield["bonusAc"] == "+1" and shield["entries"] == ["You have a +1 bonus to AC while holding this shield."], f"+1 shield: {shield}")
+    amulet = fc.make_bonus_version({"name": "Amulet", "wondrous": True, "rarity": "common", "entries": ["x"]}, 3)
+    check((amulet["bonusSpellAttack"], amulet["bonusSpellSaveDc"], amulet["rarity"]) == ("+3", "+3", "very rare") and len(amulet["entries"]) == 2, f"+3 amulet: {amulet}")
+    # Official +1 items turn into their official +2 counterparts (bonuses, rarity and the number in the text)
+    items = {(i["name"], i["source"]): i for i in load_all("items.json", "item")}
+    for name, src in (("Rod of the Pact Keeper", "XDMG"), ("Moon Sickle", "TCE"), ("Wand of the War Mage", "DMG"), ("Wraps of Unarmed Power", "XDMG")):
+        got, want = fc.make_bonus_version(items["+1 " + name, src], 2), items["+2 " + name, src]
+        check(all(got.get(k) == want.get(k) for k in ("name", "rarity", "entries", *fc.BONUS_KEYS)), f"+2 {name}: {got}")
+    check(fc.bonus_name("Flail +1", 3) == "Flail +3" and fc.split_bonus_name("10-foot Pole") == (0, "10-foot Pole"), "bonus names")
+
+    with TempRepo() as repo:
+        ROOT.withdraw()
+        app = fc.App()
+        app.withdraw()
+        app.update()
+        pane = app.custom
+        pane.new_entry("item")
+        check(repo.book()["item"][0]["rarity"] == "common", "new items are common")
+        pane.open_entry("item", fc.put_entity(pane.book, "item", 0, flail))
+        ed = pane.editor
+        check(not ed.is_dirty(), "versions: nothing ticked by default")
+        for n in (1, 3):
+            ed.v_versions[n].set(True)
+        check(ed.is_dirty() and pane.save_entry(), "versions: save")
+        names = lambda: [i["name"] for i in repo.book()["item"]]
+        check(names() == ["Flail", "+1 Flail", "+3 Flail"], f"versions created: {names()}")
+        check(ed.v_versions[1].get() and ed.cb_versions[1].instate(["disabled"]) and ed.cb_versions[2].instate(["!disabled"]) and not ed.is_dirty(),
+              "versions: existing ones are locked")
+
+        asked = []
+        orig_ask = fc.messagebox.askyesnocancel
+        try:
+            for answer, dmg, expected in ((False, "1d10", "1d8"), (True, "2d6", "2d6"), (None, "1d4", "2d6")):
+                fc.messagebox.askyesnocancel = lambda title, msg, **k: asked.append(msg) or answer
+                ed.form.f_dmg1.set_text(dmg)
+                check(pane.save_entry() == (answer is not None), f"versions: save answered {answer}")
+                check([i["dmg1"] for i in repo.book()["item"][1:]] == [expected] * 2, f"versions: answered {answer}")
+            check(len(asked) == 3 and "+1 Flail" in asked[0] and repo.book()["item"][0]["dmg1"] == "2d6", "versions: asks; cancel saves nothing")
+            ed.revert()
+            ed.form.f_value.set_text("99")  # versions have no price: nothing to ask
+            check(pane.save_entry() and len(asked) == 3, "versions: no question if they aren't affected")
+            pane.open_entry("item", 1)  # +1 Flail: only +2 can be added; editing it doesn't touch +3 (that follows the Flail)
+            ed = pane.editor
+            check([ed.cb_versions[n].instate(["!disabled"]) for n in (1, 2, 3)] == [False, True, False], "versions: offered on +1")
+            ed.v_versions[2].set(True)
+            ed.form.f_dmg1.set_text("3d6")
+            check(pane.save_entry() and len(asked) == 3, "versions: +2 from +1")
+            check([(i["name"], i["dmg1"], i["rarity"]) for i in repo.book()["item"][1:]] ==
+                  [("+1 Flail", "3d6", "uncommon"), ("+3 Flail", "2d6", "very rare"), ("+2 Flail", "3d6", "rare")], f"versions: {repo.book()['item']}")
+        finally:
+            fc.messagebox.askyesnocancel = orig_ask
+        app.destroy()
+    print("  +1 / +2 / +3 versions: weapons, armor, others, official counterparts; create / update / cancel OK")
+
+
+def test_nonmagical_resist():
+    nb = ttk.Notebook(ROOT)
+    form = fc.TYPES["monster"].form(nb)
+    ent = fc.TYPES["monster"].template("FalTest")
+    form.load(ent)
+    form.v_nonmagical.set(True)
+    check(form.dump()["resist"] == [fc.NONMAGICAL_RESIST], "nonmagical: added")
+    form.f_resist.set_text("fire")
+    check(form.dump()["resist"] == ["fire", fc.NONMAGICAL_RESIST], "nonmagical: next to others")
+    form.load({**ent, "resist": ["cold", fc.NONMAGICAL_RESIST, "fire"]})
+    check(form.v_nonmagical.get() and form.f_resist.get_text() == "cold, fire" and form.dump()["resist"][1] == fc.NONMAGICAL_RESIST, "nonmagical: shown")
+    form.v_nonmagical.set(False)
+    check(form.dump()["resist"] == ["cold", "fire"], "nonmagical: removed")
+    form.load({**ent, "resist": ["bludgeoning", "piercing and slashing from non-magical weapons", "cold"]})  # typed by hand
+    form.cb_nonmagical.invoke()
+    check(form.dump()["resist"] == ["cold", fc.NONMAGICAL_RESIST], f"nonmagical: replaces the typed one: {form.dump()['resist']}")
+    nb.destroy()
+    print("  nonmagical resistance: add / show / remove / replace typed text OK")
+
+
+def test_mundane_items_listed():
+    with TempRepo() as repo:
+        ROOT.withdraw()
+        app = fc.App()
+        app.withdraw()
+        pane = app.official
+        pane.ensure_loaded()
+        pane.open_source("XPHB")
+        tree = pane.tree
+        groups = tree.get_children()
+        names = [tree.item(i, "text") for i in tree.get_children("g|item")]
+        check("g|baseitem" not in groups and "Dagger" in names and names == sorted(names, key=str.lower), "mundane items are listed under Items")
+        n_all = sum(len(v) for v in pane.groups().values())
+        check(sum(len(tree.get_children(g)) for g in groups) == n_all, "every entry is listed")
+        pane.c_type.set_value("item")
+        pane._on_type_filter()
+        check(len(tree.get_children("g|item")) == len(names), "the Items filter includes mundane items")
+        pane.set_section_hidden("item", True)
+        check({(r["category"], r.get("name")) for r in repo.config()["disabledEntries"]} == {("item", None), ("baseitem", None)}, "hide all items: both kinds")
+        check("all hidden" in str(tree.item("g|item", "values")), "heading shows all hidden")
+        pane.set_section_hidden("item", False)
+        check(not repo.config().get("disabledEntries"), "show all items again")
+        app.destroy()
+    print("  official list: mundane items under Items, hide / show both OK")
+
+
 def test_book_and_import():
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "FalTest.json"
@@ -996,6 +1108,9 @@ if __name__ == "__main__":
     test_info_and_pictures()
     test_tokens_and_item_properties()
     test_copies()
+    test_bonus_versions()
+    test_nonmagical_resist()
+    test_mundane_items_listed()
     test_manager_sources()
     test_manager_colors()
     test_manager_disable_all()

@@ -1930,6 +1930,17 @@ def text_to_speed(text, label):
     return {"number": n, "condition": m.group(2).strip()} if m.group(2) else n
 
 
+NONMAGICAL_PHYSICAL = ["bludgeoning", "piercing", "slashing"]
+NONMAGICAL_RESIST = {"resist": NONMAGICAL_PHYSICAL, "note": "from non-magical weapons", "cond": True}
+
+
+def is_nonmagical_resist(r):
+    """Resistance to all physical damage from nonmagical attacks / weapons, in any of the official wordings."""
+    return (isinstance(r, dict) and set(r) == {"resist", "note", "cond"} and r["cond"] is True
+            and isinstance(r["resist"], list) and sorted(map(str, r["resist"])) == NONMAGICAL_PHYSICAL
+            and re.fullmatch(r"from non-?magical (attacks|weapons)", str(r["note"])) is not None)
+
+
 class MonsterForm(FormBase):
     TAB_TITLES = ("Creature", "Stats", "Traits & actions")
 
@@ -2045,6 +2056,9 @@ class MonsterForm(FormBase):
 
         g.section("Defenses", "Comma-separated, e.g. fire, poison   /   charmed, frightened")
         self.f_resist = g.row("Resistances", Field(g.p, width=50), sticky="we")
+        self.v_nonmagical = tk.BooleanVar()
+        self.cb_nonmagical = g.row("", ttk.Checkbutton(g.p, text="+ bludgeoning, piercing and slashing from non-magical weapons",
+                                                       variable=self.v_nonmagical, command=self._on_nonmagical))
         self.f_immune = g.row("Immunities", Field(g.p, width=50), sticky="we")
         self.f_vuln = g.row("Vulnerabilities", Field(g.p, width=50), sticky="we")
         self.f_cond = g.row("Condition immunities", Field(g.p, width=50), sticky="we")
@@ -2052,6 +2066,13 @@ class MonsterForm(FormBase):
         # Traits & actions tab
         self.features = FeaturesEditor(self.frames[2].inner)
         self.features.pack(fill="both", expand=True)
+
+    def _on_nonmagical(self):
+        """Ticked: drop the same resistance typed by hand, so it isn't listed twice."""
+        text = self.f_resist.get_text()
+        if self.v_nonmagical.get() and text is not CUSTOM:
+            self.f_resist.set_text(re.sub(r"(^|,)\s*bludgeoning\s*,\s*piercing,?\s*and slashing from non-?magical (attacks|weapons)\s*(?=,|$)", "",
+                                          text, flags=re.I).strip(" ,"))
 
     def _set_token(self, url):
         if url is None:  # dialog cancelled
@@ -2197,11 +2218,16 @@ class MonsterForm(FormBase):
 
         for field, key in ((self.f_senses, "senses"), (self.f_languages, "languages"), (self.f_resist, "resist"), (self.f_immune, "immune"),
                            (self.f_vuln, "vulnerable"), (self.f_cond, "conditionImmune")):
-            text = comma_list_to_text(e.get(key))
+            val = e.get(key)
+            if key == "resist" and isinstance(val, list):
+                val = [r for r in val if not is_nonmagical_resist(r)]
+            text = comma_list_to_text(val)
             if text is None:
                 field.set_custom()
             else:
                 field.set_text(text)
+        self.v_nonmagical.set(any(is_nonmagical_resist(r) for r in _as_list(e.get("resist"))))
+        self.cb_nonmagical.state(["disabled"] if self.f_resist.custom else ["!disabled"])
         passive = e.get("passive")
         if passive is None or (isinstance(passive, int) and not isinstance(passive, bool)):
             self.f_passive.set_text(fmt_num(passive))
@@ -2299,8 +2325,17 @@ class MonsterForm(FormBase):
         for field, key in ((self.f_senses, "senses"), (self.f_languages, "languages"), (self.f_resist, "resist"), (self.f_immune, "immune"),
                            (self.f_vuln, "vulnerable"), (self.f_cond, "conditionImmune")):
             val = field.get_text()
-            if val is not CUSTOM:
-                set_or_pop(out, key, text_to_comma_list(val))
+            if val is CUSTOM:
+                continue
+            lst = text_to_comma_list(val)
+            if key == "resist":
+                old = _as_list(self.orig.get("resist"))
+                ticked = [r for r in old if is_nonmagical_resist(r)]
+                if self.v_nonmagical.get() == bool(ticked) and lst == [r for r in old if not is_nonmagical_resist(r)]:
+                    continue  # unchanged: keep the original order
+                if self.v_nonmagical.get():
+                    lst += ticked or [copy.deepcopy(NONMAGICAL_RESIST)]
+            set_or_pop(out, key, lst)
         passive = self.f_passive.get_text()
         if passive is not CUSTOM:
             set_or_pop(out, "passive", parse_num(passive, "Passive Perception", integer=True))
@@ -2379,7 +2414,7 @@ TYPES = {
         "New Spell", level=1, school="V", time=[{"number": 1, "unit": "action"}], range={"type": "point", "distance": {"type": "feet", "amount": 60}},
         components={"v": True, "s": True}, duration=[{"type": "instant"}], entries=["Describe what the spell does."]), _spell_info),
     "item": TypeInfo("Item", "Items", ItemForm, _named(
-        "New Item", rarity="uncommon", wondrous=True, entries=["Describe what the item does."]), lambda e: str(e.get("rarity", "")).title()),
+        "New Item", rarity="common", wondrous=True, entries=["Describe what the item does."]), lambda e: str(e.get("rarity", "")).title()),
     "itemProperty": TypeInfo("Item property", "Item properties", ItemPropertyForm, lambda src: {
         "name": "New Property", "abbreviation": "NP", "source": src,
         "entries": [{"type": "entries", "name": "New Property", "entries": ["Describe what the property does."]}]}, lambda e: e.get("abbreviation", "")),
@@ -2441,6 +2476,112 @@ def guess_prop(ent):
 
 
 # region Data model
+
+# --- "+1" / "+2" / "+3" versions of an item ---
+
+BONUS_LEVELS = (1, 2, 3)
+BONUS_KEYS = ("bonusWeapon", "bonusAc", "bonusSpellAttack", "bonusSpellSaveDc")
+BONUS_TEXT = {
+    ("bonusWeapon",): "You have a +{n} bonus to attack and damage rolls made with this {what}.",
+    ("bonusAc",): "You have a +{n} bonus to AC while {wearing} this {what}.",
+    ("bonusSpellAttack", "bonusSpellSaveDc"): "While holding or wearing this item, you have a +{n} bonus to spell attack rolls and spell save DC.",
+}
+# An existing "+1 bonus to attack rolls..." in the text, which a higher version raises instead of adding a second sentence
+BONUS_IN_TEXT = r"\+{n}(?= bonus to (?:the )?(?:attack|damage|weapon attack|spell attack|spell save|AC\b|armor class|\{{@variantrule armor class))"
+RARITY_STEPS = ["common", "uncommon", "rare", "very rare", "legendary"]
+
+
+def split_bonus_name(name):
+    """"+1 Flail" or "Flail +1" -> (1, "Flail"); no bonus in the name -> (0, name)."""
+    m = re.fullmatch(r"\+(\d)\s+(.+)", name) or re.fullmatch(r"(.+?)\s+\+(\d)", name)
+    if not m:
+        return 0, name
+    a, b = m.groups()
+    return (int(a), b) if a.isdigit() and name.startswith("+") else (int(b), a)
+
+
+def bonus_name(name, n):
+    """The name of the +n version, in the style of `name` ("Flail +1" -> "Flail +2", else "+2 Flail"). n = 0: the plain item."""
+    cur, base = split_bonus_name(name)
+    if not n:
+        return base
+    return f"{base} +{n}" if cur and not name.startswith("+") else f"+{n} {base}"
+
+
+def _item_bonus(ent, key):
+    m = re.fullmatch(r"\+(\d)", str(ent.get(key, "")))
+    return int(m.group(1)) if m else 0
+
+
+def item_bonus_keys(ent):
+    """The fields a +n bonus goes into: weapons -> attack and damage, armor and shields -> AC, others -> spell attacks and save DC."""
+    typ = str(ent.get("type") or "").split("|")[0]
+    if typ in ITEM_ARMORS:
+        return ("bonusAc",)
+    if typ in ITEM_WEAPONS or typ in ("A", "AF") or ent.get("weaponCategory") or ent.get("dmg1"):
+        return ("bonusWeapon",)
+    present = tuple(k for k in BONUS_KEYS if _item_bonus(ent, k))
+    return present or ("bonusSpellAttack", "bonusSpellSaveDc")
+
+
+def item_bonus(ent):
+    """The magic bonus an item already has (from its bonus field or its name), 0 if none."""
+    return max([split_bonus_name(str(ent.get("name", "")))[0]] + [_item_bonus(ent, k) for k in item_bonus_keys(ent)])
+
+
+def _raise_bonus(val, cur, n):
+    """(entries with "+cur bonus to attack / AC / spells" raised to +n, how many were raised)."""
+    if isinstance(val, str):
+        return re.subn(BONUS_IN_TEXT.format(n=cur), f"+{n}", val, flags=re.I)
+    if isinstance(val, list):
+        pairs = [_raise_bonus(v, cur, n) for v in val]
+        return [v for v, _ in pairs], sum(c for _, c in pairs)
+    if isinstance(val, dict):
+        pairs = {k: _raise_bonus(v, cur, n) for k, v in val.items()}
+        return {k: v for k, (v, _) in pairs.items()}, sum(c for _, c in pairs.values())
+    return val, 0
+
+
+def make_bonus_version(ent, n):
+    """The +n version of an item: name, bonus fields, rarity (one step up per +1) and the sentence that says so. No price."""
+    cur, keys = item_bonus(ent), item_bonus_keys(ent)
+    out = copy.deepcopy(ent)
+    out["name"] = bonus_name(str(ent.get("name", "")), n)
+    out.pop("value", None)
+    for key in keys + tuple(k for k in BONUS_KEYS if cur and _item_bonus(ent, k) == cur):
+        out[key] = f"+{n}"
+    rarity = ent.get("rarity", "none")
+    rarity = "common" if rarity == "none" else rarity  # a mundane Flail counts as common: its +1 is uncommon
+    if rarity in RARITY_STEPS:  # artifacts, "varies", ... keep theirs
+        out["rarity"] = RARITY_STEPS[min(RARITY_STEPS.index(rarity) + n - cur, len(RARITY_STEPS) - 1)]
+    entries, raised = _raise_bonus(out.get("entries", []), cur, n) if cur else (out.get("entries", []), 0)
+    if not raised and keys in BONUS_TEXT:
+        typ = str(ent.get("type") or "").split("|")[0]
+        what = ("piece of magic ammunition" if typ in ("A", "AF") else "magic weapon" if keys == ("bonusWeapon",) else
+                "shield" if typ == "S" else "armor")
+        entries = [BONUS_TEXT[keys].format(n=n, what=what, wearing="holding" if typ == "S" else "wearing")] + entries
+    out["entries"] = entries
+    return out
+
+
+def bonus_versions(book, ent):
+    """{n: index} of the +1 / +2 / +3 versions of an item that the book has."""
+    name = str(ent.get("name", ""))
+    found = {}
+    for n in BONUS_LEVELS:
+        base = split_bonus_name(name)[1]
+        for candidate in (f"+{n} {base}", f"{base} +{n}"):
+            i = book.find("item", candidate)
+            if i is not None and candidate.lower() != name.lower():
+                found.setdefault(n, i)
+    return found
+
+
+def is_bonus_root(book, ent):
+    """True if the +n versions come from this item: it is the plain one, or the lowest one in the book."""
+    cur, base = split_bonus_name(str(ent.get("name", "")))
+    return not cur or (book.find("item", base) is None and not any(n < cur for n in bonus_versions(book, ent)))
+
 
 class Book:
     """One custom book file: homebrew/<ID>.json."""
@@ -2929,6 +3070,9 @@ OFFICIAL_PROPS = ["spell", "item", "monster", "feat", "background", "race", "sub
 FEATURE_PROPS = ("classFeature", "subclassFeature")
 # These can be hidden, but not copied into a book: each is spread over many linked entries
 NO_COPY_PROPS = {"class"}
+# Types listed under another type's heading. The data keeps mundane weapons, armor and gear (Dagger, Shield, ...) apart
+# as "baseitem"; on the site, and in the list here, they are simply items.
+LISTED_UNDER = {"baseitem": "item"}
 
 EXTRA_LABELS = {
     "subrace": ("Subrace", "Subraces"), "class": ("Class", "Classes"), "subclass": ("Subclass", "Subclasses"),
@@ -2939,6 +3083,9 @@ EXTRA_LABELS = {
     "table": ("Table", "Tables"), "recipe": ("Recipe", "Recipes"), "deck": ("Deck", "Decks"), "crochetPattern": ("Crochet pattern", "Crochet patterns"),
 }
 PROP_ORDER = list(TYPES) + [p for p in OFFICIAL_PROPS if p not in TYPES]
+for _i, _p in enumerate(("itemGroup", "magicvariant"), PROP_ORDER.index("item") + 1):  # next to the other items
+    PROP_ORDER.remove(_p)
+    PROP_ORDER.insert(_i, _p)
 
 HIDE_HELP = ("Hidden content stays in the files, but disappears from every page of the site: lists, search, filters and links. "
              "Nothing changes on the live site until you commit and push.")
@@ -3309,6 +3456,17 @@ class EntityEditor(ttk.Frame):
         self.cb_shown.pack(side="left")
         self.l_shown = ttk.Label(row2, text="", style="Hint.TLabel")
         self.l_shown.pack(side="left", padx=10)
+        # "+1" / "+2" / "+3" versions, created when the entry is saved
+        self.v_versions, self.cb_versions = {}, {}
+        if prop == "item" and not official:
+            ttk.Label(row2, text="Also create:").pack(side="left", padx=(24, 4))
+            for n in BONUS_LEVELS:
+                self.v_versions[n] = tk.BooleanVar()
+                self.cb_versions[n] = ttk.Checkbutton(row2, text=f"+{n}", variable=self.v_versions[n])
+                self.cb_versions[n].pack(side="left", padx=(0, 6))
+            self.l_versions = ttk.Label(row2, text="", style="Hint.TLabel")
+            self.l_versions.pack(side="left")
+
         if official:
             note = (("Official classes can be hidden here, but not copied into your books: their subclasses, spell lists and tables all point to the "
                      "original. To change one, create your own class, or save your own version of one of its subclasses.")
@@ -3347,6 +3505,7 @@ class EntityEditor(ttk.Frame):
         self._load(ent)
         self.nb.bind("<<NotebookTabChanged>>", self._on_tab_changed)
         self.refresh_shown()
+        self.refresh_versions()
 
     def _is_json_tab(self, idx=None):
         idx = self.nb.index("current") if idx is None else idx
@@ -3447,7 +3606,23 @@ class EntityEditor(ttk.Frame):
             return self._parse_json()
         return self._from_form()
 
+    def wanted_versions(self):
+        """The +n versions ticked for creation."""
+        return [n for n, v in self.v_versions.items() if v.get() and self.cb_versions[n].instate(["!disabled"])]
+
+    def refresh_versions(self):
+        """Versions the book already has are ticked and locked; the item's own bonus and lower ones can't be created."""
+        if not self.v_versions:
+            return
+        have, cur = bonus_versions(self.pane.book, self.saved), item_bonus(self.saved)
+        for n, var in self.v_versions.items():
+            var.set(n in have)
+            self.cb_versions[n].state(["disabled"] if n in have or n <= cur or "_copy" in self.saved else ["!disabled"])
+        self.l_versions.configure(text="versions when you save" + (" (locked: already in this book)" if have else ""))
+
     def is_dirty(self):
+        if self.wanted_versions():
+            return True
         try:
             return self.value() != self.saved
         except FormError:
@@ -3458,9 +3633,11 @@ class EntityEditor(ttk.Frame):
         self.l_title.configure(text=display_name(self.prop, ent))
         self._load(ent)
         self.refresh_shown()
+        self.refresh_versions()
 
     def revert(self):
         self._load(self.saved)
+        self.refresh_versions()
         self.app.set_status("Reverted unsaved changes.")
 
     def refresh_shown(self):
@@ -3513,7 +3690,7 @@ class SelectionPanel(ttk.Frame):
         self.l_count.configure(text=f"{n} entr{'y' if n == 1 else 'ies'}   ·   {n_hidden} hidden on the site" if n else "No entries.")
         book_hidden = site.is_source_hidden(src)
         if self.section:
-            section_hidden = site.is_section_hidden(self.section, src)
+            section_hidden = all(site.is_section_hidden(p, src) for p in self.pane.section_props(self.section))
             can_hide = not book_hidden and not section_hidden and n_hidden < n
             can_show = not book_hidden and n_hidden > 0
         else:
@@ -3650,6 +3827,17 @@ class BookPane(ttk.Frame):
     def _book_label(self, sid, name):
         return f"{name}  ({sid})" + ("   - hidden" if self.app.site.is_source_hidden(sid) else "")
 
+    def sections(self):
+        """{heading's prop: [(prop, index, entity)]}: the open book's content as listed, types in LISTED_UNDER merged."""
+        out = {}
+        for prop, ents in self.groups().items():
+            out.setdefault(LISTED_UNDER.get(prop, prop), []).extend((prop, i, e) for i, e in enumerate(ents) if isinstance(e, dict))
+        return out
+
+    def section_props(self, section):
+        """The types listed under a heading in this book."""
+        return list(dict.fromkeys(p for p, _, _ in self.sections().get(section, []))) or [section]
+
     # --- filters ---
 
     def clear_filters(self):
@@ -3665,8 +3853,8 @@ class BookPane(ttk.Frame):
 
     def _sync_filters(self):
         """Keep the type list and the type-specific dropdowns in step with the open book."""
-        groups = self.groups()
-        props = sorted((p for p, ents in groups.items() if ents), key=prop_order)
+        groups = self.sections()
+        props = sorted((p for p, rows in groups.items() if rows), key=prop_order)
         self.c_type.set_options([(None, "All types")] + [(p, f"{type_label(p, plural=True)} ({len(groups[p])})") for p in props])
         prop = self.c_type.get_value()
         sig = (self.book_id(), prop)
@@ -3676,7 +3864,7 @@ class BookPane(ttk.Frame):
         for child in self.facet_row.winfo_children():
             child.destroy()
         self.facet_choices = []
-        ents = [e for e in groups.get(prop, []) if isinstance(e, dict)] if prop else []
+        ents = [e for _, _, e in groups.get(prop, [])] if prop else []
         for facet in FACETS.get(prop, []):
             counts = {}
             for e in ents:
@@ -3726,27 +3914,26 @@ class BookPane(ttk.Frame):
             query = self.v_search.get().strip().lower()
             only_prop, status, facets = self.c_type.get_value(), self.c_status.get_value(), self._active_facets()
             site, src = self.app.site, self.book_id()
-            for prop, ents in sorted(self.groups().items(), key=lambda pe: prop_order(pe[0])):
-                if only_prop and prop != only_prop:
+            for section, rows in sorted(self.sections().items(), key=lambda sr: prop_order(sr[0])):
+                if not rows or only_prop and section != only_prop:
                     continue
-                pairs = [(i, e) for i, e in enumerate(ents) if isinstance(e, dict)]
-                reasons = {i: site.hidden_reason(prop, e, src) for i, e in pairs}
-                shown = [(i, e) for i, e in pairs
-                         if (not query or query in display_name(prop, e).lower())
-                         and (not status or (reasons[i] is None) == (status == "shown"))
+                reasons = {(p, i): site.hidden_reason(p, e, src) for p, i, e in rows}
+                shown = [(p, i, e) for p, i, e in rows
+                         if (not query or query in display_name(p, e).lower())
+                         and (not status or (reasons[p, i] is None) == (status == "shown"))
                          and all(v in facet.values(self, e) for facet, v in facets)]
                 if not shown:
                     continue
                 n_hidden = sum(1 for r in reasons.values() if r)
-                count = f"{len(shown)} of {len(pairs)}" if len(shown) != len(pairs) else f"{len(pairs)}"
-                count += "   all hidden" if n_hidden == len(pairs) else f"   {n_hidden} hidden" if n_hidden else ""
-                group = self.tree.insert("", "end", iid=f"g|{prop}", text=type_label(prop, plural=True), values=(count,), open=True,
-                                         tags=("group_hidden" if n_hidden == len(pairs) else "group",))
-                info_fn = TYPES[prop].info if prop in TYPES else None
-                for i, e in sorted(shown, key=lambda ie: display_name(prop, ie[1]).lower()):
-                    hidden = reasons[i] is not None
-                    self.tree.insert(group, "end", iid=f"e|{prop}|{i}", text=display_name(prop, e),
-                                     values=("hidden" if hidden else info_fn(e) if info_fn else "",), tags=("hidden" if hidden else "info",))
+                count = f"{len(shown)} of {len(rows)}" if len(shown) != len(rows) else f"{len(rows)}"
+                count += "   all hidden" if n_hidden == len(rows) else f"   {n_hidden} hidden" if n_hidden else ""
+                group = self.tree.insert("", "end", iid=f"g|{section}", text=type_label(section, plural=True), values=(count,), open=True,
+                                         tags=("group_hidden" if n_hidden == len(rows) else "group",))
+                for p, i, e in sorted(shown, key=lambda r: display_name(r[0], r[2]).lower()):
+                    hidden = reasons[p, i] is not None
+                    info = "Mundane" if p == "baseitem" else TYPES[p].info(e) if p in TYPES and TYPES[p].info else ""
+                    self.tree.insert(group, "end", iid=f"e|{p}|{i}", text=display_name(p, e),
+                                     values=("hidden" if hidden else info,), tags=("hidden" if hidden else "info",))
             if self.editor:
                 keep = {f"e|{self.editor.prop}|{self.editor.index}"}
             keep = [iid for iid in keep if self.tree.exists(iid)]
@@ -3773,7 +3960,7 @@ class BookPane(ttk.Frame):
         sel = self.tree.selection() if sel is None else sel
         if len(sel) == 1 and sel[0].startswith("g|") and not self.is_filtered():
             prop = sel[0].split("|")[1]
-            return [(prop, e) for e in self.groups().get(prop, []) if isinstance(e, dict)], prop
+            return [(p, e) for p, _, e in self.sections().get(prop, [])], prop
         items = []
         for iid in sel:
             if iid.startswith("e|"):
@@ -3964,14 +4151,18 @@ class BookPane(ttk.Frame):
             self.app.set_status("Item properties can't be hidden on their own.")
             return
         src = self.book_id()
-        entry_rows = self._rows_for([(prop, e) for e in self.groups().get(prop, []) if isinstance(e, dict)])
-        sect = section_rows(prop, src)
-        if sect is None:
-            self.app.site.update(add_rows=entry_rows if hidden else (), remove_rows=() if hidden else entry_rows)
-        elif hidden:
-            self.app.site.update(add_rows=sect, remove_rows=entry_rows)  # the section row covers them all
-        else:
-            self.app.site.update(remove_rows=sect + entry_rows)
+        add, remove = [], []
+        for p in self.section_props(prop):
+            entry_rows = self._rows_for([(p, e) for e in self.groups().get(p, []) if isinstance(e, dict)])
+            sect = section_rows(p, src)
+            if not hidden:
+                remove += (sect or []) + entry_rows
+            elif sect is None:
+                add += entry_rows
+            else:  # the section row covers them all
+                add += sect
+                remove += entry_rows
+        self.app.site.update(add_rows=add, remove_rows=remove)
         self.app.on_site_changed(f"All {type_label(prop, plural=True).lower()} of {self.book_name()} {'hidden' if hidden else 'shown'} on the site.")
 
 
@@ -4108,11 +4299,16 @@ class CustomPane(BookPane):
             messagebox.showerror("Name already used", f"This book already has a {type_label(ed.prop).lower()} named \"{name}\". "
                                                       "Names must be unique per type.", parent=self)
             return False
+        versions = self._plan_versions(ed, ent) if ed.prop == "item" else []
+        if versions is None:
+            return False
         # A hidden entry stays hidden when renamed
         old_row, new_row = exclude_row(ed.prop, ed.saved, self.book.id), exclude_row(ed.prop, ent, self.book.id)
         if row_key(old_row) != row_key(new_row) and self.app.site.is_row_hidden(old_row):
             self.app.site.update(add_rows=[new_row], remove_rows=[old_row])
         put_entity(self.book, ed.prop, ed.index, ent, old=ed.saved)
+        for idx, version in versions:
+            put_entity(self.book, "item", idx, version)
         self.book.save()
         moved = (self._rename_subraces(ed.saved, ent) if ed.prop == "race" else
                  self._rename_subclasses(ed.saved, ent) if ed.prop == "class" else
@@ -4120,8 +4316,57 @@ class CustomPane(BookPane):
         ed.mark_saved(ent)
         self.refresh_tree()
         what = {"race": "subrace(s)", "class": "subclass(es)"}.get(ed.prop, "creature(s) based on it")
-        self.app.set_status(f"Saved \"{name}\" to homebrew/{self.book.path.name}." + (f" {moved} {what} now point to the new name." if moved else ""))
+        self.app.set_status(f"Saved \"{name}\" to homebrew/{self.book.path.name}." + (f" {moved} {what} now point to the new name." if moved else "")
+                            + (f" Also saved {', '.join(v['name'] for _, v in versions)}." if versions else ""))
         return True
+
+    def _plan_versions(self, ed, ent):
+        """
+        The +1 / +2 / +3 versions to store with an item: [(index or None for a new one, entity)], or None to cancel the save.
+        Ticked ones are created. Existing ones are rewritten from the item only if it changed in a way that affects them
+        and the user agrees.
+        """
+        wanted, have = ed.wanted_versions(), bonus_versions(self.book, ed.saved)
+        too_low = [n for n in wanted if n <= item_bonus(ent)]
+        if too_low:
+            messagebox.showerror("Can't save", f"This item is already +{item_bonus(ent)}, so it can't have a "
+                                               f"+{too_low[0]} version. Untick it first.", parent=self)
+            return None
+        out = []
+        for n in wanted:
+            version = make_bonus_version(ent, n)
+            if self.book.find("item", version["name"], exclude_index=ed.index) is not None:
+                messagebox.showerror("Name already used", f"This book already has an item named \"{version['name']}\".", parent=self)
+                return None
+            out.append((None, version))
+
+        if not is_bonus_root(self.book, ed.saved):
+            return out
+        updates = []
+        for n, idx in have.items():
+            if n <= item_bonus(ent) or n <= item_bonus(ed.saved):
+                continue
+            version = make_bonus_version(ent, n)
+            if version == make_bonus_version(ed.saved, n) or version == self.book.data["item"][idx]:
+                continue
+            if self.book.find("item", version["name"], exclude_index=idx) is None:
+                updates.append((idx, version))
+        if updates:
+            names = ", ".join(f"\"{self.book.data['item'][i]['name']}\"" for i, _ in updates)
+            answer = messagebox.askyesnocancel(
+                "Update its versions too?", f"You changed \"{ed.saved.get('name', '')}\". Update {names} to match?\n\n"
+                "Yes: they are rewritten from this item. Changes you made to them by hand are lost.\n"
+                "No: only this item is saved.", parent=self)
+            if answer is None:
+                return None
+            if answer:
+                for idx, version in updates:  # a hidden version stays hidden when renamed
+                    old_row = exclude_row("item", self.book.data["item"][idx], self.book.id)
+                    new_row = exclude_row("item", version, self.book.id)
+                    if row_key(old_row) != row_key(new_row) and self.app.site.is_row_hidden(old_row):
+                        self.app.site.update(add_rows=[new_row], remove_rows=[old_row])
+                out += updates
+        return out
 
     def _rename_subraces(self, old, new):
         """After a race is renamed, point its subraces (in every book) at the new name. Returns how many changed."""
