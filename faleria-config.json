@@ -436,6 +436,16 @@
 			"name": "Tiefling (Zariel)"
 		},
 		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Flail"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Lance"
+		},
+		{
 			"category": "class",
 			"source": "PHB",
 			"name": "Druid"
@@ -1486,6 +1496,16 @@
 			"className": "Barbarian",
 			"classSource": "XPHB",
 			"level": 3
+		},
+		{
+			"category": "baseitem",
+			"source": "XPHB",
+			"name": "Flail"
+		},
+		{
+			"category": "baseitem",
+			"source": "XPHB",
+			"name": "Lance"
 		},
 		{
 			"category": "class",

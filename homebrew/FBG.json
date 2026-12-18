@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1796993379,
+		"dateLastModified": 1797598714,
 		"edition": "classic"
 	},
 	"race": [
@@ -255,6 +255,234 @@
 			"property": [
 				"2H",
 				"R"
+			]
+		},
+		{
+			"name": "Bear Claw",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"A bear's hand that has been treated to be usable as a worn weapon. Its razor sharp claws are intact and as deadly as ever."
+			],
+			"type": "M",
+			"value": 500,
+			"weight": 6.5,
+			"dmg1": "1d8",
+			"weaponCategory": "martial",
+			"dmgType": "S",
+			"property": [
+				"DN|FBG"
+			]
+		},
+		{
+			"name": "Lance",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"A long lance made for war. Cavalry are known to use this on their initial charge to inflict as much damage as they can, though it seems unreliable when unmounted."
+			],
+			"type": "M",
+			"value": 1000,
+			"weight": 6,
+			"dmg1": "1d12",
+			"weaponCategory": "martial",
+			"dmgType": "P",
+			"property": [
+				"R",
+				"CD|FBG",
+				"HV|FBG"
+			]
+		},
+		{
+			"name": "Flail",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"A heavy steel ball is hanged by a chain. Sometimes the ball is spiked to scare potential threats."
+			],
+			"type": "M",
+			"value": 1000,
+			"weight": 2,
+			"dmg1": "1d8",
+			"weaponCategory": "martial",
+			"dmgType": "B",
+			"property": [
+				"R"
+			]
+		}
+	],
+	"itemProperty": [
+		{
+			"name": "Adorned",
+			"abbreviation": "AD",
+			"source": "FBG",
+			"entries": [
+				{
+					"type": "entries",
+					"name": "Adorned",
+					"entries": [
+						"An item with this property allows for unnarmed strikes, natural weapons or natural armor to be used as normal. It also allows for the usage of the hand it is equipped on to be used for the Somantic and Material parts of spellcasting."
+					]
+				}
+			]
+		},
+		{
+			"name": "Couched",
+			"abbreviation": "CD",
+			"source": "FBG",
+			"entries": [
+				{
+					"type": "entries",
+					"name": "Couched",
+					"entries": [
+						"This weapon requires two hands to wield when you aren't mounted."
+					]
+				}
+			]
+		},
+		{
+			"name": "Donned",
+			"abbreviation": "DN",
+			"source": "FBG",
+			"entries": [
+				{
+					"type": "entries",
+					"name": "Donned",
+					"entries": [
+						"A creature proficient with this weapon can not be disarmed of it, but both putting it on and taking it off takes a full item interaction.",
+						"Additionally, any non-damage modifiers that would affect the wielder's unnarmed strikes, also affects this weapon."
+					]
+				}
+			]
+		},
+		{
+			"name": "Double-Bladed",
+			"abbreviation": "DB",
+			"source": "FBG",
+			"entries": [
+				{
+					"type": "entries",
+					"name": "Double-Bladed",
+					"entries": [
+						"If you attack with a double-bladed weapon as part of the Attack action on your turn, you can use a bonus action immediately after to make a melee attack with it. This attack deals 1d4 damage on a hit instead."
+					]
+				}
+			]
+		},
+		{
+			"name": "Heavy",
+			"abbreviation": "HV",
+			"source": "FBG",
+			"entries": [
+				{
+					"type": "entries",
+					"name": "Heavy",
+					"entries": [
+						"Creatures that have less than 13 Strength have disadvantage on attack rolls with heavy weapons. A heavy weapon's size and bulk make it too difficult for a weak creature to use effectively."
+					]
+				}
+			]
+		},
+		{
+			"name": "Hooked",
+			"abbreviation": "HK",
+			"source": "FBG",
+			"entries": [
+				{
+					"type": "entries",
+					"name": "Hooked",
+					"entries": [
+						"On a hit with this weapon, the wielder can forgo dealing damage and attempt to trip the target, in which case the target must succeed on a Strength saving throw or fall prone. The DC is 8 + the wielder's Strength modifier + the wielder's proficiency bonus."
+					]
+				}
+			]
+		},
+		{
+			"name": "Oversized",
+			"abbreviation": "OS",
+			"source": "FBG",
+			"entries": [
+				{
+					"type": "entries",
+					"name": "Oversized",
+					"entries": [
+						"This unique weapon can be used only by a Medium or smaller creature that has a Strength of 18 or higher. If it is used by a Large creature the Strength requirement is reduced to 13. This weapon must use Strength for it's attack and damage. If this weapon has the ammunition property, that porperty's last line must be ignored."
+					]
+				}
+			]
+		},
+		{
+			"name": "Parry",
+			"abbreviation": "PR",
+			"source": "FBG",
+			"entries": [
+				{
+					"type": "entries",
+					"name": "Parry",
+					"entries": [
+						"An item with this property can be used to ward off incoming attacks.",
+						"As a reaction, you gain +2 AC until the start of your next turn, as long as this item is not unequipped.",
+						"An item with this property can only be held in your off-hand."
+					]
+				}
+			]
+		},
+		{
+			"name": "Protean",
+			"abbreviation": "PT",
+			"source": "FBG",
+			"entries": [
+				{
+					"type": "entries",
+					"name": "Protean",
+					"entries": [
+						"This weapon deals one of two damage types per attack, the player chooses which with each attack."
+					]
+				}
+			]
+		},
+		{
+			"name": "Restrictive",
+			"abbreviation": "RT",
+			"source": "FBG",
+			"entries": [
+				{
+					"type": "entries",
+					"name": "Restrictive",
+					"entries": [
+						"A Large or smaller creature hit by this weapon is restrained until it is freed. It has no effect on creatures that are formless, or creatures that are Huge or larger. A creature can use its action to make a DC 10 Strength check, freeing itself or another creature within its reach on a success. Dealing 5 slashing damage to this weapon (AC 10) also frees the creature without harming it, ending the effect and destroying the restrictive part of the weapon."
+					]
+				}
+			]
+		},
+		{
+			"name": "Sling Range",
+			"abbreviation": "SR",
+			"source": "FBG",
+			"entries": [
+				{
+					"type": "entries",
+					"name": "Sling Range",
+					"entries": [
+						"A weapon that can be used to make a ranged attack has a range shown in parentheses after the ammunition or thrown property. The range lists two numbers. The first is the weapon's maximum range in feet, and the second indicates the weapon's minimum range. When attacking a target beneath minimum range, you have disadvantage on the attack roll. You can't attack a target beyond the weapon's longest range."
+					]
+				}
+			]
+		},
+		{
+			"name": "Tower",
+			"abbreviation": "TW",
+			"source": "FBG",
+			"entries": [
+				{
+					"type": "entries",
+					"name": "Tower",
+					"entries": [
+						"A shield with this trait, due to its large nature, reduces your base movement speed by 5 feet. You can use your Reaction to move up to half your movement, go prone and use it as cover. You can leave it there as cover. If another creature is within 5 feet from you when you go prone, then that creature can also use its reaction to move up to half their movement speed and go prone behind you and benefit from the cover that the shield provides.",
+						"As a cover this shield provides half cover and advantage on Dexterity Saving throws against attacks or effects that originate in front of the shield. Only Medium or smaller creatures can benefit from this item acting as a cover. This cover ends if your prone condition is ended.",
+						"Additionally, when this shield is planted you can mount any crossbow on it, removing it's Heavy property."
+					]
+				}
 			]
 		}
 	]
