@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796326359,
-		"dateLastModified": 1796999276,
+		"dateLastModified": 1797600256,
 		"edition": "classic"
 	},
 	"monster": [
@@ -407,6 +407,74 @@
 						}
 					}
 				]
+			}
+		},
+		{
+			"name": "Kel'Itrix, Stormsbane",
+			"source": "FWL",
+			"size": [
+				"H"
+			],
+			"type": "dragon",
+			"alignment": [
+				"N"
+			],
+			"ac": [
+				{
+					"ac": 19,
+					"from": [
+						"natural armor"
+					]
+				}
+			],
+			"hp": {
+				"average": 300
+			},
+			"speed": {
+				"walk": 40,
+				"fly": 80,
+				"swim": 40,
+				"burrow": 30
+			},
+			"str": 25,
+			"dex": 10,
+			"con": 23,
+			"int": 20,
+			"wis": 15,
+			"cha": 19,
+			"passive": 10,
+			"languages": [
+				"Common"
+			],
+			"cr": {
+				"cr": "16",
+				"lair": "18"
+			},
+			"action": [
+				{
+					"name": "Club",
+					"entries": [
+						"{@atk mw} {@hit 2} to hit, reach 5 ft., one target. {@h}3 ({@damage 1d4}) bludgeoning damage."
+					]
+				}
+			],
+			"tokenHref": {
+				"type": "external",
+				"url": "homebrew/images/transferir__1_-removebg-preview-1-1.png"
+			},
+			"environment": [
+				"coastal",
+				"mountain"
+			],
+			"save": {
+				"dex": "+5",
+				"con": "+11",
+				"wis": "+7",
+				"cha": "+9"
+			},
+			"skill": {
+				"perception": "+12",
+				"stealth": "+5"
 			}
 		}
 	]
