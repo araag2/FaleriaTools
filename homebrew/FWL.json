@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796326359,
-		"dateLastModified": 1797600483,
+		"dateLastModified": 1797632758,
 		"edition": "classic"
 	},
 	"monster": [
@@ -451,14 +451,7 @@
 				"cr": "16",
 				"lair": "18"
 			},
-			"action": [
-				{
-					"name": "Club",
-					"entries": [
-						"{@atk mw} {@hit 2} to hit, reach 5 ft., one target. {@h}3 ({@damage 1d4}) bludgeoning damage."
-					]
-				}
-			],
+			"action": [],
 			"tokenHref": {
 				"type": "external",
 				"url": "homebrew/images/transferir__1_-removebg-preview-1-1.png"
@@ -484,6 +477,47 @@
 			"resist": [
 				"bludgeoning",
 				"piercing and slashing from non-magical weapons"
+			],
+			"immune": [
+				"lightning",
+				"thunder"
+			],
+			"conditionImmune": [
+				"dazed",
+				"paralyzed"
+			],
+			"trait": [
+				{
+					"name": "Legendary Resistance (3/Day)",
+					"entries": [
+						"If Kel'Itrix fails a saving throw, he can choose to succeed instead."
+					]
+				},
+				{
+					"name": "Flyby",
+					"entries": [
+						"Kel'Itrix doesn't provoke opportunity attacks when it flies out of an enemy's reach."
+					]
+				},
+				{
+					"name": "Rejuvenation",
+					"entries": [
+						"If it has an essence-preserving object, a slain dragon gains a new body in 1d10 days, regaining all its hit points and reawakening. The new body appears within 5 feet of the object."
+					]
+				},
+				{
+					"name": "Spellcasting",
+					"entries": [
+						"Kel'Itrix can innately cast four spells, each once per day, requiring no material components. Each spell's level can be no higher than 5th.",
+						"Kel'Itrix' has a spell save DC of 17, and it has +9 to hit with spell attacks.",
+						{
+							"type": "list",
+							"items": [
+								"Levitate (Level 2)"
+							]
+						}
+					]
+				}
 			]
 		}
 	]
