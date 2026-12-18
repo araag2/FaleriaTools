@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796326359,
-		"dateLastModified": 1797600256,
+		"dateLastModified": 1797600483,
 		"edition": "classic"
 	},
 	"monster": [
@@ -442,9 +442,10 @@
 			"int": 20,
 			"wis": 15,
 			"cha": 19,
-			"passive": 10,
+			"passive": 22,
 			"languages": [
-				"Common"
+				"Hudlinar",
+				"Primordial"
 			],
 			"cr": {
 				"cr": "16",
@@ -475,7 +476,15 @@
 			"skill": {
 				"perception": "+12",
 				"stealth": "+5"
-			}
+			},
+			"senses": [
+				"blindsight 60 ft.",
+				"darkvision 120 ft."
+			],
+			"resist": [
+				"bludgeoning",
+				"piercing and slashing from non-magical weapons"
+			]
 		}
 	]
 }
