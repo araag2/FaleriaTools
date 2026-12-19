@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796326359,
-		"dateLastModified": 1797632758,
+		"dateLastModified": 1797678797,
 		"edition": "classic"
 	},
 	"monster": [
@@ -451,7 +451,20 @@
 				"cr": "16",
 				"lair": "18"
 			},
-			"action": [],
+			"action": [
+				{
+					"name": "Multiattack",
+					"entries": [
+						"Kel'Itrix can use its Frightful Presence. It then makes three attacks: one with its bite and two with its claws."
+					]
+				},
+				{
+					"name": "Bite",
+					"entries": [
+						"{@atk mw} {@hit 12} to hit, reach 10 ft., one target. {@h}18 ({@damage 2d10 + 7}) piercing damage."
+					]
+				}
+			],
 			"tokenHref": {
 				"type": "external",
 				"url": "homebrew/images/transferir__1_-removebg-preview-1-1.png"
@@ -506,16 +519,16 @@
 					]
 				},
 				{
-					"name": "Spellcasting",
+					"name": "Huge Body",
 					"entries": [
-						"Kel'Itrix can innately cast four spells, each once per day, requiring no material components. Each spell's level can be no higher than 5th.",
-						"Kel'Itrix' has a spell save DC of 17, and it has +9 to hit with spell attacks.",
-						{
-							"type": "list",
-							"items": [
-								"Levitate (Level 2)"
-							]
-						}
+						"When a creature moves away from Kel'Itrix' mouth or tail, the dragon can perform an opportunity attack with it."
+					]
+				},
+				{
+					"name": "Innate Spellcasting",
+					"entries": [
+						"Kel'Itrix' spellcasting ability is Charisma (spell save DC 17, +9 to hit with spell attacks). Kel'Itrix can innately cast the following spells, requiring no material components:",
+						"1/day each: levitate, incite greed, thunder step, witch bolt (5th level)"
 					]
 				}
 			]
