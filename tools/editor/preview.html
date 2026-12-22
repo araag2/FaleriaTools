@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<!-- The site's own code and styles, in a frame of the editor: it shows an entry as the site will. -->
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="robots" content="noindex">
+	<meta name="referrer" content="no-referrer"><!-- Imgur refuses pictures to pages on 127.0.0.1 -->
+	<title>Preview</title>
+	<base href="../../" target="_blank">
+	<link rel="stylesheet" href="css/bootstrap.css">
+	<link rel="stylesheet" href="css/main.css">
+	<link rel="stylesheet" href="css/bestiary.css">
+	<style>
+		:root { color-scheme: light dark; scrollbar-width: thin; scrollbar-color: #8886 transparent; }
+		html, body { min-width: 0; height: auto; overflow: auto; background: transparent; }
+		body { padding: 0 14px 14px; }
+		#token { position: absolute; top: 4px; right: 18px; width: 64px; height: 64px; object-fit: contain; }
+		.rollbox, .rollbox-min { display: none !important; }
+	</style>
+	<script type="module" src="js/styleswitch.js"></script>
+	<script defer src="js/parser.js"></script>
+	<script defer src="js/utils.js"></script>
+	<script defer src="js/faleria.js"></script>
+	<script defer src="js/utils-ui.js"></script>
+	<script defer src="lib/localforage.js"></script>
+	<script type="module" src="js/utils-dataloader.js"></script>
+	<script type="module" src="js/utils-brew.js"></script>
+	<script type="module" src="js/utils-config.js"></script>
+	<script defer src="js/render.js"></script>
+	<script defer src="js/render-dice.js"></script>
+	<script type="module" src="js/shim-esmodules.js"></script>
+	<script type="module" src="tools/editor/preview.js"></script>
+</head>
+<body>
+	<table id="entry" class="ve-w-100 ve-stats"></table>
+	<img id="token" alt="" hidden>
+</body>
+</html>
