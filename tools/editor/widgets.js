@@ -175,7 +175,7 @@ const widgets = {
 			value = {...value, [it.id]: val};
 			set(value);
 		});
-		if (it.widget === "check") return input;
+		if (["check", "checks"].includes(it.widget)) return input; // these label themselves
 		return h("label", {class: `part${it.isGrow ? " is-grow" : ""}${it.isShort ? " is-short" : ""}`}, it.label && h("span", {class: "label"}, it.label), input);
 	})),
 
@@ -192,12 +192,12 @@ const widgets = {
 		const move = (i, d) => change(value.with(i, value[i + d]).with(i + d, value[i]), i + d);
 
 		const drawBlock = (block, i) => {
-			const name = h("strong", {}, blockName(block) || "(unnamed)");
+			const name = h("strong", {}, title(block));
 			const summary = h("span", {class: "block-text"}, firstLine(block));
 			const isOpen = i === open;
 			const edit = (setter, val) => {
 				setter(block, val);
-				name.textContent = blockName(block) || "(unnamed)";
+				name.textContent = title(block);
 				summary.textContent = firstLine(block);
 				set(value);
 			};
@@ -230,10 +230,19 @@ const widgets = {
 	},
 };
 
+/** Text without the site's {@tags}, for summaries. */
+const withoutTags = txt => txt
+	.replace(/\{@atk ([^{}]*)\}/g, (_, kinds) => `${kinds.includes("m") ? "Melee" : "Ranged"} attack:`)
+	.replace(/\{@hit (\d+)\}/g, "+$1")
+	.replace(/\{@h\}/g, "Hit: ")
+	.replace(/\{@recharge ?(\d?)\}/g, (_, from) => `(Recharge ${from && from !== "6" ? `${from}–6` : "6"})`)
+	.replace(/\{@\w+ ([^|{}]*)[^{}]*\}/g, "$1");
+
 const firstLine = block => {
 	const txt = blockText(block);
-	return txt === null ? "Uses formatting the form can't show" : txt.split("\n")[0].replace(/\{@h\}/g, "Hit: ").replace(/\{@\w+ ([^|{}]*)[^{}]*\}/g, "$1");
+	return txt === null ? "Uses formatting the form can't show" : withoutTags(txt.split("\n")[0]);
 };
+const title = block => withoutTags(blockName(block) || "(unnamed)");
 
 const note = () => h("p", {class: "kept"}, "This uses options the form can't show. It is kept as it is; edit it as JSON.");
 
