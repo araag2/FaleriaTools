@@ -74,3 +74,31 @@ export function textToEntries (text) {
 	}
 	return out;
 }
+
+/** Text without the site's {@tags}, for summaries. */
+export const withoutTags = txt => txt
+	.replace(/\{@atkr? ([^{}]*)\}/g, (_, kinds) => `${kinds.includes("m") ? "Melee" : "Ranged"} attack:`)
+	.replace(/\{@hit (\d+)\}/g, "+$1")
+	.replace(/\{@h\}/g, "Hit: ")
+	.replace(/\{@recharge ?(\d?)\}/g, (_, from) => `(Recharge ${from && from !== "6" ? `${from}–6` : "6"})`)
+	.replace(/\{@(\w+) ([^{}]*)\}/g, (_, tag, rest) => {
+		const parts = rest.split("|");
+		return (LINK_TAGS.has(tag) && parts[2]) || parts[0]; // {@spell name|source|shown text}
+	});
+const LINK_TAGS = new Set(["spell", "item", "creature", "condition", "disease", "status", "feat", "background", "race", "class", "optfeature", "reward", "variantrule", "trap", "hazard", "object", "action", "skill", "sense", "language", "vehicle", "psionic", "cult", "boon"]);
+
+/** The same JSON, with every text in it changed by `fn`. */
+export function mapTexts (val, fn) {
+	if (typeof val === "string") return fn(val);
+	if (Array.isArray(val)) return val.map(it => mapTexts(it, fn));
+	return isObject(val) ? Object.fromEntries(Object.entries(val).map(([k, v]) => [k, mapTexts(v, fn)])) : val;
+}
+
+/** The same JSON, with every mention of one of the names in `from` replaced, except in links: "the goblin" -> "Strahd". */
+export function renameIn (val, from, to) {
+	const regex = new RegExp(`(?<!\\{@\\w+ [^{}]*)(?<![\\w-])(?:${from.map(it => RegExp.escape(it)).join("|")})(?![\\w-])`, "gi");
+	return mapTexts(val, txt => txt.replace(regex, (it, at) => {
+		const isStart = /^the /i.test(it) ? it.startsWith("T") : /(^|[.!?:]\s+)$/.test(txt.slice(0, at));
+		return isStart ? to[0].toUpperCase() + to.slice(1) : to;
+	}));
+}

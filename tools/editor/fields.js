@@ -7,6 +7,7 @@ import {entriesToText, textToEntries} from "./text.js";
  *  - `read` gives the value to show, or CUSTOM if the form can't show what the entry holds. That is then kept as it is.
  *  - `write` puts a changed value into the entry, and throws a FormError if it isn't valid.
  * Values are text (also for numbers), booleans, lists, or an object for a group of inputs that belong together.
+ * `keys` are the keys of the entry it uses, if that isn't just its id.
  */
 
 export const CUSTOM = Symbol("custom");
@@ -53,7 +54,7 @@ export function parseNumber (text, label, {isRequired = false, isInteger = false
 	return Number(text);
 }
 
-export const parseCommaList = text => text.split(",").map(it => it.trim()).filter(Boolean);
+const isSameText = (a, b) => a.toLowerCase() === b.toLowerCase();
 
 export const text = {
 	widget: "text",
@@ -71,16 +72,29 @@ const makeNumber = opts => ({
 export const number = makeNumber();
 export const integer = makeNumber({isInteger: true});
 
-/** ["a", "b"] <-> "a, b" */
-export const commaList = {
-	widget: "text",
+/**
+ * Text with suggestions, where anything else can be typed too. `options` are [value, label] pairs; the form holds the label.
+ * `toText` and `fromText` convert values that aren't in the list.
+ */
+export const combo = (options, {toText = val => typeof val === "string" ? val : null, fromText = txt => txt} = {}) => ({
+	widget: "combo",
+	options,
 	blank: "",
-	read: val => {
-		if (val == null) return "";
-		return Array.isArray(val) && val.every(it => typeof it === "string" && it && !it.includes(",") && it === it.trim()) ? val.join(", ") : CUSTOM;
+	read: val => val == null ? "" : options.find(([v]) => isSame(v, val))?.[1] ?? toText(val) ?? CUSTOM,
+	write: txt => {
+		txt = txt.trim();
+		return txt ? clone(options.find(([, label]) => isSameText(label, txt))?.[0]) ?? fromText(txt) : undefined;
 	},
-	write: parseCommaList,
-};
+});
+
+/** A list of values, shown as chips. `options` are the suggestions: texts, or [value, label] pairs. Values that aren't text are shown and kept. */
+export const list = (options = []) => ({
+	widget: "list",
+	options: options.map(it => Array.isArray(it) ? it : [it, it]),
+	blank: [],
+	read: val => val == null ? [] : Array.isArray(val) ? clone(val) : CUSTOM,
+	write: val => clone(val),
+});
 
 /** A dropdown over [value, label] pairs. */
 export const choice = options => ({
@@ -156,6 +170,8 @@ export const setBlockText = (block, txt) => {
 
 // ----- Form -----
 
+export const keysOf = fields => [...new Set(fields.flatMap(it => it.keys ?? [it.id]))];
+
 /** An entry being edited: its values by field id. Only changed values are written back, so nothing else can change. */
 export class Form {
 	constructor (fields, ent) {
@@ -176,6 +192,13 @@ export class Form {
 		if (!out.name && this.values.name !== CUSTOM) throw new FormError("The name can't be empty.");
 		// A key that was stored as null stays so
 		for (const [k, v] of Object.entries(this.orig)) if (v === null && !(k in out)) out[k] = null;
+		return out;
+	}
+
+	/** The edited entry, with everything that some fields hold taken from another entry. */
+	dumpWith (fields, other) {
+		const out = this.dump();
+		for (const k of keysOf(fields)) setKey(out, k, clone(other[k]));
 		return out;
 	}
 }

@@ -1,7 +1,7 @@
 import {FormError, asList, clone, isObject, isSame} from "./fields.js";
 
 /**
- * Creatures based on another one: `_copy` names the base, and the entry stores only what differs.
+ * Entries based on another one: `_copy` names the base, and the entry stores only what differs.
  * The site's own code works out the full stat block; this file does the reverse, turning an edited one back into differences.
  */
 
@@ -12,61 +12,52 @@ const ADDED_BY_SITE = ["__prop", "_isCopy", "_copy_templates"];
 /** The entry without what never needs storing: the site's own marks, and nulls (the same as a missing key). */
 const cleaned = ent => Object.fromEntries(Object.entries(ent).filter(([k, v]) => v !== null && !ADDED_BY_SITE.includes(k)));
 
-const keyOf = (name, source) => `${name}|${source}`.toLowerCase();
-
 export const getBase = ent => isObject(ent._copy) && ent._copy.name && ent._copy.source ? {name: ent._copy.name, source: ent._copy.source} : null;
 
 export class Copies {
 	/**
 	 * @param site The site's code: the preview frame's window (or globalThis in tests).
-	 * @param findOwn (name, source) => a creature in the custom books as it is stored, or nothing.
+	 * @param pFind (prop, name, source) => any entry as it is stored, or nothing.
 	 */
-	constructor (site, findOwn) {
+	constructor (site, pFind) {
 		// The site's code doesn't recognise lists made in another window
 		this._toSite = ent => site.JSON.parse(JSON.stringify(ent));
 		this._DataUtil = site.DataUtil;
-		this._Parser = site.Parser;
-		this._findOwn = findOwn;
-		this._official = {};
+		this._pFind = pFind;
 	}
 
-	/** An official creature's full stat block. */
-	async _pGetOfficial (name, source) {
-		this._official[source.toLowerCase()] ??= this._DataUtil.monster.pLoadSingleSource(this._Parser.sourceJsonToJson(source))
-			.then(data => new Map((data?.monster ?? []).map(it => [keyOf(it.name, it.source), it])));
-		return (await this._official[source.toLowerCase()]).get(keyOf(name, source));
-	}
-
-	/** {full, templates} of the creature that `ent` is based on. */
-	async _pGetBase (ent, depth) {
+	/** What `ent` is based on, as its full self. */
+	async _pGetBase (prop, ent, depth) {
 		const base = getBase(ent);
 		if (!base) throw new FormError("\"_copy\" needs a name and a source.");
-		if (depth > 20) throw new FormError("Creatures are based on each other in a circle.");
-		const own = this._findOwn(base.name, base.source);
-		const full = own ? await this.pResolve(own, depth + 1) : await this._pGetOfficial(base.name, base.source);
-		if (!full) throw new FormError(`Can't find "${base.name}" (${base.source}), which this creature is based on.`);
-		const templates = ent._copy._templates ? (await this._DataUtil.loadJSON("data/bestiary/template.json")).monsterTemplate : [];
-		return {full, templates};
+		if (depth > 20) throw new FormError("Entries are based on each other in a circle.");
+		const stored = await this._pFind(prop, base.name, base.source);
+		if (!stored) throw new FormError(`Can't find "${base.name}" (${base.source}), which this is based on.`);
+		return {
+			site: this._DataUtil[prop],
+			full: await this.pResolve(prop, stored, depth + 1),
+			templates: ent._copy._templates ? (await this._DataUtil.loadJSON("data/bestiary/template.json")).monsterTemplate : [],
+		};
 	}
 
-	_apply ({full, templates}, ent) {
+	_apply ({site, full, templates}, ent) {
 		const out = this._toSite(ent);
 		try {
-			this._DataUtil.generic.copyApplier.getCopy(this._DataUtil.monster, this._toSite(full), out, templates);
+			this._DataUtil.generic.copyApplier.getCopy(site, this._toSite(full), out, templates);
 		} catch (e) {
 			throw new FormError(e.message);
 		}
 		return cleaned(clone(out));
 	}
 
-	/** The full stat block the site shows. */
-	async pResolve (ent, depth = 0) {
-		return ent._copy ? this._apply(await this._pGetBase(ent, depth), ent) : clone(ent);
+	/** The full entry, as the site shows it. */
+	async pResolve (prop, ent, depth = 0) {
+		return ent._copy ? this._apply(await this._pGetBase(prop, ent, depth), ent) : clone(ent);
 	}
 
-	/** The entry to store for the edited stat block `full`, where `stored` is the entry as it was. */
-	async pMakeCopy (full, stored) {
-		const base = await this._pGetBase(stored, 0);
+	/** The entry to store for the edited entry `full`, where `stored` is how it was stored before. */
+	async pMakeCopy (prop, full, stored) {
+		const base = await this._pGetBase(prop, stored, 0);
 		const wanted = cleaned(full);
 		const isRight = ent => isSame(this._apply(base, ent), wanted);
 		if (isRight(stored)) return stored;
@@ -86,7 +77,7 @@ export class Copies {
 				if (!(e instanceof FormError)) throw e;
 			}
 		}
-		throw new FormError("These changes can't be stored as differences from the creature it's based on.");
+		throw new FormError("These changes can't be stored as differences from what it's based on.");
 	}
 
 	/** An entry that turns the base into `wanted`. `isWhole` stores every key that differs as a whole. */

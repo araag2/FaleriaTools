@@ -20,9 +20,10 @@ window.show = (prop, json) => {
 	document.documentElement.scrollTop = scrollTop;
 };
 
-// The names and colors of the custom books
+// The names and colors of the custom books, and what items refer to
 window.pReady = (async () => {
 	await BrewUtil2.pInit();
 	await BrewUtil2.pGetBrewProcessed();
+	await Renderer.item.pPopulatePropertyAndTypeReference();
 })();
 window.dispatchEvent(new Event("siteloaded"));

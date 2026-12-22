@@ -1,66 +1,120 @@
 import {
-	CUSTOM, FormError, asList, blocks, choice, clone, commaList, field, group, hasOnly, integer, isObject, isSame, parseCommaList, parseNumber, part, setKey, text,
+	CUSTOM, FormError, asList, blocks, choice, clone, combo, field, group, hasOnly, integer, isObject, isSame, list, parseNumber, part, setKey, text,
 } from "../fields.js";
-import {loreSection, makeType, nameField, section} from "./base.js";
+import {loreSection, makeType, nameField, section, toOwn} from "./base.js";
 
 const titled = list => list.map(it => [it, it[0].toUpperCase() + it.slice(1)]);
 
 const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"];
-const SIZES = [["T", "Tiny"], ["S", "Small"], ["M", "Medium"], ["L", "Large"], ["H", "Huge"], ["G", "Gargantuan"]];
+const SIZES = [
+	[["T"], "Tiny"], [["S"], "Small"], [["M"], "Medium"], [["L"], "Large"], [["H"], "Huge"], [["G"], "Gargantuan"],
+	[["S", "M"], "Small or Medium"], [["H", "G"], "Huge or Gargantuan"],
+];
 const CREATURE_TYPES = titled(["aberration", "beast", "celestial", "construct", "dragon", "elemental", "fey", "fiend", "giant", "humanoid", "monstrosity", "ooze", "plant", "undead"]);
+const TYPE_TAGS = [
+	"any race", "human", "elf", "dwarf", "halfling", "gnome", "half-elf", "half-orc", "orc", "tiefling", "dragonborn", "goblinoid", "gnoll", "kobold", "lizardfolk", "yuan-ti", "gith",
+	"shapechanger", "lycanthrope", "demon", "devil", "yugoloth", "angel", "titan", "chromatic", "metallic", "gem", "dinosaur", "genie", "ogre", "vampire",
+	"bard", "cleric", "druid", "monk", "paladin", "ranger", "sorcerer", "warlock", "wizard",
+];
 const ALIGNMENTS = [
 	[["L", "G"], "Lawful good"], [["N", "G"], "Neutral good"], [["C", "G"], "Chaotic good"],
 	[["L", "N"], "Lawful neutral"], [["N"], "Neutral"], [["C", "N"], "Chaotic neutral"],
 	[["L", "E"], "Lawful evil"], [["N", "E"], "Neutral evil"], [["C", "E"], "Chaotic evil"],
 	[["U"], "Unaligned"], [["A"], "Any alignment"],
+	[["L", "NX", "C", "E"], "Any evil alignment"], [["L", "NX", "C", "NY", "E"], "Any non-good alignment"],
+	[["NX", "C", "G", "NY", "E"], "Any non-lawful alignment"], [["C", "G", "NY", "E"], "Any chaotic alignment"],
 ];
 const CRS = ["0", "1/8", "1/4", "1/2", ...Array.from({length: 30}, (_, i) => String(i + 1))].map(it => [it, it]);
+const DAMAGE_TYPES = titled(["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"]);
+const CONDITIONS = titled(["blinded", "charmed", "deafened", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious", "disease"]);
+const SKILLS = {
+	"acrobatics": "dex",
+	"animal handling": "wis",
+	"arcana": "int",
+	"athletics": "str",
+	"deception": "cha",
+	"history": "int",
+	"insight": "wis",
+	"intimidation": "cha",
+	"investigation": "int",
+	"medicine": "wis",
+	"nature": "int",
+	"perception": "wis",
+	"performance": "cha",
+	"persuasion": "cha",
+	"religion": "int",
+	"sleight of hand": "dex",
+	"stealth": "dex",
+	"survival": "wis",
+};
+const SENSES = ["darkvision 60 ft.", "darkvision 120 ft.", "blindsight 10 ft.", "blindsight 30 ft.", "blindsight 60 ft.", "blindsight 60 ft. (blind beyond this radius)", "tremorsense 60 ft.", "truesight 60 ft.", "truesight 120 ft."];
+const LANGUAGES = [
+	"Common", "Abyssal", "Celestial", "Deep Speech", "Draconic", "Druidic", "Dwarvish", "Elvish", "Giant", "Gnomish", "Goblin", "Halfling", "Infernal", "Orc", "Primordial", "Sylvan",
+	"Thieves' cant", "Undercommon", "all", "telepathy 60 ft.", "telepathy 120 ft.", "any one language (usually Common)", "the languages it knew in life",
+	"understands Common but can't speak", "understands the languages of its creator but can't speak",
+];
+const ARMORS = [
+	"natural armor",
+	...["padded armor", "leather armor", "studded leather armor", "hide armor", "chain shirt", "scale mail", "breastplate", "half plate armor", "ring mail", "chain mail", "splint armor", "plate armor", "shield"]
+		.map(it => [`{@item ${it}|phb}`, it]),
+	["{@spell mage armor}", "mage armor"], "Unarmored Defense",
+];
 const TERRAINS = titled(["arctic", "coastal", "desert", "forest", "grassland", "hill", "mountain", "swamp", "underdark", "underwater", "urban", "any"]);
 const PLANAR = "planar, "; // other environments are planes: "planar, feywild"
+const PLANES = titled(["feywild", "shadowfell", "astral", "ethereal", "air", "earth", "fire", "water", "elemental chaos", "abyss", "acheron", "beastlands", "gehenna", "limbo", "mechanus", "nine hells", "upper", "lower"]);
 const SPEEDS = ["walk", "fly", "swim", "climb", "burrow"];
 
 const isInt = val => Number.isInteger(val);
 const isBonus = val => typeof val === "string" && /^[+-]\d+$/.test(val);
+const toBonus = num => num < 0 ? String(num) : `+${num}`;
+
+/** An ability check with proficiency, worked out from what is in the form. */
+function checkBonus (ability, values) {
+	const cr = Number(values.cr?.cr) || 0; // a fraction, or none, has the lowest proficiency bonus
+	return Math.floor(((parseInt(values[ability]) || 10) - 10) / 2) + (cr < 5 ? 2 : Math.ceil(cr / 4) + 1);
+}
 
 // ----- Basics -----
 
-const size = {
-	...field("size", "Size", choice(SIZES)),
-	read: ent => ent.size?.length === 1 && SIZES.some(([v]) => v === ent.size[0]) ? ent.size[0] : CUSTOM,
-	write: (out, val) => { out.size = [val]; },
-	blank: "M",
-};
-
 const type = group("type", "Type", [
-	part("type", "Type", choice(CREATURE_TYPES)),
-	part("tags", "Tags", commaList, {hint: "goblinoid"}),
+	part("type", "Type", combo(CREATURE_TYPES), {symbols: "creature"}),
+	part("tags", "Tags", list(TYPE_TAGS), {isGrow: true, used: ent => ent.type?.tags}),
 ], {
+	isWide: true,
 	read: ({type: val}) => {
-		const {type: kind, tags} = isObject(val) ? val : {type: val};
-		if (isObject(val) && !hasOnly(val, ["type", "tags"])) return CUSTOM;
-		const tagText = commaList.read(tags);
-		return tagText !== CUSTOM && CREATURE_TYPES.some(([v]) => v === kind) ? {type: kind, tags: tagText} : CUSTOM;
+		const {type: kind, tags = [], ...rest} = isObject(val) ? val : {type: val};
+		return kind && typeof kind !== "string" ? CUSTOM : {type: combo(CREATURE_TYPES).read(kind), tags: clone(tags), rest};
 	},
-	write: (out, {type: kind, tags}, {type: orig}) => {
-		const list = parseCommaList(tags);
-		if (list.length) out.type = {...(isObject(orig) ? orig : {}), type: kind, tags: list};
-		else out.type = isObject(orig) && isSame(Object.keys(orig), ["type"]) ? {type: kind} : kind;
+	write: (out, {type: kind, tags, rest}, {type: orig}) => {
+		const name = combo(CREATURE_TYPES).write(kind);
+		if (!name && orig == null && !tags.length) return;
+		if (!name) throw new FormError("A creature needs a type.");
+		const isPlain = !tags.length && isSame(rest ?? {}, {}) && !(isObject(orig) && isSame(Object.keys(orig), ["type"]));
+		out.type = isPlain ? name : {type: name, ...(tags.length ? {tags} : {}), ...rest};
 	},
 });
 
+const alignment = field("alignment", "Alignment", combo(ALIGNMENTS, {
+	toText: val => isSame(Object.keys(val[0] ?? {}), ["special"]) && val.length === 1 ? val[0].special : null,
+	fromText: txt => [{special: txt}],
+}));
+
 const cr = group("cr", "Challenge rating", [
-	part("cr", "Challenge rating", choice([[null, "None (scales with you)"], ...CRS])),
-	part("lair", "CR in its lair", choice([[null, "Same"], ...CRS])),
+	part("cr", "Challenge rating", combo(CRS), {placeholder: "None"}),
+	part("lair", "In its lair", combo(CRS), {placeholder: "The same"}),
+	part("xp", "XP", integer, {placeholder: "By its rating"}),
 ], {
+	isWide: true,
 	read: ({cr: val}) => {
-		const hasLair = isObject(val) && isSame(Object.keys(val).sort(), ["cr", "lair"]);
-		const out = hasLair ? val : {cr: val ?? null, lair: null};
-		const isKnown = it => CRS.some(([v]) => v === it);
-		return (hasLair ? isKnown(out.cr) && isKnown(out.lair) : out.cr === null || isKnown(out.cr)) ? {cr: out.cr, lair: out.lair} : CUSTOM;
+		const {cr: main = null, lair = null, xp = null, ...rest} = isObject(val) ? val : {cr: val};
+		return {cr: main ?? "", lair: lair ?? "", xp: xp === null ? "" : String(xp), rest};
 	},
 	write: (out, val) => {
-		if (val.lair !== null && val.cr === null) throw new FormError("A creature with a lair CR needs a normal CR too.");
-		setKey(out, "cr", val.lair === null ? val.cr : {cr: val.cr, lair: val.lair});
+		const [main, lair] = [val.cr.trim(), val.lair.trim()];
+		const more = {...(lair ? {lair} : {}), ...(val.xp.trim() ? {xp: parseNumber(val.xp, "XP", {isInteger: true})} : {}), ...val.rest};
+		const hasMore = Object.keys(more).length > 0;
+		if (hasMore && !main) throw new FormError("A creature with a lair rating or its own XP needs a challenge rating too.");
+		setKey(out, "cr", hasMore ? {cr: main, ...more} : main);
 	},
 });
 
@@ -69,6 +123,7 @@ const token = {
 	label: "Token",
 	widget: "picture",
 	hint: "The round picture next to the stat block.",
+	keys: ["tokenHref", "token", "tokenUrl", "hasToken"],
 	blank: {url: ""},
 	/** {url} of an own picture, or {url: "", from} if the entry shows another creature's token. */
 	read: ent => {
@@ -79,7 +134,7 @@ const token = {
 	},
 	write: (out, {url, from}) => {
 		if (from) return;
-		for (const k of ["tokenHref", "token", "tokenUrl", "hasToken"]) delete out[k];
+		for (const k of token.keys) delete out[k];
 		if (url) out.tokenHref = {type: "external", url};
 	},
 };
@@ -88,20 +143,17 @@ const token = {
 
 const ac = group("ac", "Armor Class", [
 	part("ac", "Armor Class", integer, {isShort: true}),
-	part("from", "Armor from", commaList, {hint: "natural armor", isGrow: true}),
+	part("from", "Armor from", list(ARMORS), {isGrow: true}),
 ], {
 	isWide: true,
 	read: ({ac: val}) => {
 		const only = Array.isArray(val) && val.length === 1 ? val[0] : null;
-		if (isInt(only)) return {ac: String(only), from: ""};
-		if (!isObject(only) || !hasOnly(only, ["ac", "from"]) || !isInt(only.ac)) return CUSTOM;
-		const from = commaList.read(only.from);
-		return from === CUSTOM ? CUSTOM : {ac: String(only.ac), from};
+		if (isInt(only)) return {ac: String(only), from: []};
+		return isObject(only) && hasOnly(only, ["ac", "from"]) && isInt(only.ac) ? {ac: String(only.ac), from: clone(only.from ?? [])} : CUSTOM;
 	},
 	write: (out, val) => {
 		const num = parseNumber(val.ac, "Armor Class", {isRequired: true, isInteger: true});
-		const from = parseCommaList(val.from);
-		out.ac = [from.length ? {ac: num, from} : num];
+		out.ac = [val.from.length ? {ac: num, from: clone(val.from)} : num];
 	},
 });
 
@@ -185,19 +237,21 @@ const save = group("save", "Saving throws", ABILITIES.map(ab => part(ab, ab.toUp
 	},
 });
 
+/** [{name, bonus}]; picking a skill fills in the bonus of a proficient creature. */
 const skill = {
-	...field("skill", "Skills", text, {hint: "perception +5, stealth +6"}),
+	...field("skill", "Skills", list(titled(Object.keys(SKILLS)))),
+	symbols: "skill",
+	makeItem: (name, values) => ({name, bonus: toBonus(checkBonus(SKILLS[name] ?? "int", values))}),
 	read: ({skill: val}) => {
-		if (val == null) return "";
-		const isKnown = isObject(val) && Object.entries(val).every(([k, v]) => !k.includes(",") && k === k.toLowerCase().trim() && isBonus(v));
-		return isKnown ? Object.entries(val).map(([k, v]) => `${k} ${v}`).join(", ") : CUSTOM;
+		if (val == null) return [];
+		return isObject(val) && Object.values(val).every(isBonus) ? Object.entries(val).map(([name, bonus]) => ({name, bonus})) : CUSTOM;
 	},
 	write: (out, val) => {
 		const skills = {};
-		for (const it of parseCommaList(val)) {
-			const [, name, bonus] = /^(.+?)\s+([+-]\d+)$/.exec(it) ?? [];
-			if (!name) throw new FormError(`Skills: "${it}" should look like "perception +5".`);
-			skills[name.trim().toLowerCase()] = bonus;
+		for (const {name, bonus} of val) {
+			const num = /^\d+$/.test(bonus.trim()) ? `+${bonus.trim()}` : bonus.trim();
+			if (!isBonus(num)) throw new FormError(`${name} needs a bonus like +5 or -1 (got "${bonus}").`);
+			skills[name.toLowerCase()] = num;
 		}
 		setKey(out, "skill", skills);
 	},
@@ -206,23 +260,31 @@ const skill = {
 // Resistance to all physical damage from non-magical attacks, in any of the official wordings, and the one stored here
 const isNonmagical = it => isObject(it) && isSame(Object.keys(it).sort(), ["cond", "note", "resist"]) && it.cond === true && Array.isArray(it.resist)
 	&& isSame([...it.resist].sort(), ["bludgeoning", "piercing", "slashing"]) && /^from non-?magical (attacks|weapons)$/.test(it.note);
-const NONMAGICAL = {resist: ["bludgeoning", "piercing", "slashing"], note: "from non-magical weapons", cond: true};
-const NONMAGICAL_TYPED = /(^|,)\s*bludgeoning\s*,\s*piercing,?\s*and slashing from non-?magical (attacks|weapons)\s*(?=,|$)/gi;
+const nonmagical = key => ({[key]: ["bludgeoning", "piercing", "slashing"], note: "from non-magical weapons", cond: true});
+const NONMAGICAL_LABEL = "Bludgeoning, piercing and slashing from non-magical weapons";
+
+/** The list without "bludgeoning", "piercing and slashing from non-magical weapons", which is how it looks when typed by hand. */
+function withoutTypedNonmagical (items) {
+	const end = items.findIndex(it => typeof it === "string" && /\bslashing from non-?magical (attacks|weapons)$/i.test(it));
+	let start = end;
+	while (start > 0 && ["bludgeoning", "piercing"].includes(String(items[start - 1]).toLowerCase())) start--;
+	return end < 0 ? items : items.toSpliced(start, end - start + 1);
+}
 
 const resist = group("resist", "Resistances", [
-	part("text", "Resistances", commaList, {hint: "fire, poison", isGrow: true}),
-	{id: "nonmagical", label: "Bludgeoning, piercing and slashing from non-magical weapons", widget: "check", blank: false},
+	part("items", "Resistances", list(DAMAGE_TYPES), {symbols: "damage", isWide: true}),
+	{id: "nonmagical", label: NONMAGICAL_LABEL, widget: "check", blank: false},
 ], {
 	isWide: true,
 	read: ({resist: val}) => {
-		const txt = commaList.read(Array.isArray(val) ? val.filter(it => !isNonmagical(it)) : val);
-		return txt === CUSTOM ? CUSTOM : {text: txt, nonmagical: asList(val).some(isNonmagical)};
+		if (val != null && !Array.isArray(val)) return CUSTOM;
+		return {items: clone(asList(val).filter(it => !isNonmagical(it))), nonmagical: asList(val).some(isNonmagical)};
 	},
-	write: (out, val, orig) => {
-		const ticked = asList(orig.resist).filter(isNonmagical);
-		const typed = parseCommaList(val.nonmagical ? val.text.replace(NONMAGICAL_TYPED, "") : val.text);
-		if (val.nonmagical === !!ticked.length && isSame(typed, asList(orig.resist).filter(it => !isNonmagical(it)))) return; // keep the order
-		setKey(out, "resist", [...typed, ...(val.nonmagical ? ticked.length ? ticked : [clone(NONMAGICAL)] : [])]);
+	write: (out, val, {resist: orig}) => {
+		const ticked = asList(orig).filter(isNonmagical);
+		const items = val.nonmagical ? withoutTypedNonmagical(val.items) : val.items;
+		if (val.nonmagical === !!ticked.length && isSame(items, asList(orig).filter(it => !isNonmagical(it)))) return; // keep the order
+		setKey(out, "resist", [...items, ...(val.nonmagical ? ticked.length ? ticked : [nonmagical("resist")] : [])]);
 	},
 });
 
@@ -230,27 +292,47 @@ const resist = group("resist", "Resistances", [
 
 const environment = group("environment", "Environment", [
 	{id: "terrains", label: "", widget: "checks", options: TERRAINS, blank: []},
-	part("planes", "Planes", text, {hint: "feywild, abyss", isGrow: true}),
+	part("planes", "Planes", list(PLANES), {isGrow: true}),
 ], {
 	isWide: true,
 	read: ({environment: val}) => {
-		if (val == null) return {terrains: [], planes: ""};
+		if (val == null) return {terrains: [], planes: []};
 		if (!Array.isArray(val) || !val.every(it => typeof it === "string") || new Set(val).size !== val.length) return CUSTOM;
 		const isPlane = it => it.startsWith(PLANAR);
-		const planes = commaList.read(val.filter(isPlane).map(it => it.slice(PLANAR.length)));
-		if (planes === CUSTOM || !val.every(it => isPlane(it) || TERRAINS.some(([v]) => v === it))) return CUSTOM;
-		return {terrains: TERRAINS.map(([v]) => v).filter(it => val.includes(it)), planes};
+		if (!val.every(it => isPlane(it) || TERRAINS.some(([v]) => v === it))) return CUSTOM;
+		return {terrains: TERRAINS.map(([v]) => v).filter(it => val.includes(it)), planes: val.filter(isPlane).map(it => it.slice(PLANAR.length))};
 	},
 	write: (out, val, {environment: orig}) => {
-		const list = [...TERRAINS.map(([v]) => v).filter(it => val.terrains.includes(it)), ...parseCommaList(val.planes).map(it => `${PLANAR}${it.toLowerCase()}`)];
+		const list = [...TERRAINS.map(([v]) => v).filter(it => val.terrains.includes(it)), ...val.planes.map(it => `${PLANAR}${it.toLowerCase()}`)];
 		const isReordered = Array.isArray(orig) && isSame([...orig].sort(), [...list].sort());
 		setKey(out, "environment", isReordered ? clone(orig) : list);
 	},
 });
 
-// ----- The type -----
+// ----- Traits and actions -----
 
 const BLOCKS = [["trait", "Traits"], ["action", "Actions"], ["bonus", "Bonus actions"], ["reaction", "Reactions"], ["legendary", "Legendary actions"]];
+
+const spellLists = blocks("spellcasting", "Spells", {
+	widget: "spellLists",
+	places: BLOCKS,
+	/** The numbers of a new list. */
+	suggest: (ability, values) => ({dc: 8 + checkBonus(ability, values), hit: checkBonus(ability, values)}),
+	bestAbility: values => ["cha", "wis", "int"].reduce((a, b) => (parseInt(values[b]) || 0) > (parseInt(values[a]) || 0) ? b : a),
+});
+
+/** How a creature's text can refer to it, the usual way first: "the goblin", or "Strahd" for one with a name of its own. */
+function getCallNames (ent) {
+	const base = ent.name.split(/[,(]/)[0].trim();
+	const first = base.split(" ")[0];
+	// Custom creatures aren't marked as having a name of their own, but their text shows it
+	const txt = JSON.stringify([ent.trait, ent.action]);
+	const isNamed = ent.isNamedCreature || (new RegExp(`\\b${RegExp.escape(first)}\\b`).test(txt) && !new RegExp(`\\bthe ${RegExp.escape(first)}\\b`, "i").test(txt));
+	const names = [typeof ent.shortName === "string" && ent.shortName, isNamed && first, base, !isNamed && base.split(" ").at(-1)].filter(Boolean);
+	return [...new Set(names.map(it => isNamed ? it : `the ${it.toLowerCase()}`))];
+}
+
+// ----- The type -----
 
 const crOf = ent => isObject(ent.cr) ? ent.cr.cr : ent.cr;
 
@@ -258,24 +340,25 @@ export const creature = makeType({
 	prop: "monster",
 	label: "Creature",
 	plural: "Creatures",
+	index: "data/bestiary/index.json",
 	canCopy: true,
 	sections: [
-		section("Basics", [nameField, size, type, field("alignment", "Alignment", choice(ALIGNMENTS)), cr, token]),
+		section("Basics", [nameField, type, field("size", "Size", choice(SIZES)), alignment, cr, token]),
 		section("Combat", [ac, hp, speed]),
 		section("Abilities", [...scores, save], {layout: "abilities", hint: "Fill in a save only if the creature is proficient in it."}),
 		section("Skills and senses", [
-			skill,
-			field("senses", "Senses", commaList, {hint: "darkvision 60 ft."}),
-			field("languages", "Languages", commaList, {hint: "Common, Elvish"}),
+			{...skill, isWide: true},
+			field("senses", "Senses", list(SENSES), {used: ent => ent.senses, isWide: true}),
+			field("languages", "Languages", list(LANGUAGES), {used: ent => ent.languages, isWide: true}),
 			field("passive", "Passive Perception", integer, {isShort: true}),
 		]),
 		section("Defenses", [
 			resist,
-			field("immune", "Immunities", commaList, {hint: "fire, poison"}),
-			field("vulnerable", "Vulnerabilities", commaList, {hint: "cold"}),
-			field("conditionImmune", "Condition immunities", commaList, {hint: "charmed, frightened"}),
+			field("immune", "Immunities", list([...DAMAGE_TYPES, [nonmagical("immune"), NONMAGICAL_LABEL]]), {symbols: "damage", isWide: true}),
+			field("vulnerable", "Vulnerabilities", list(DAMAGE_TYPES), {symbols: "damage", isWide: true}),
+			field("conditionImmune", "Condition immunities", list(CONDITIONS), {symbols: "condition", isWide: true}),
 		]),
-		section("Traits and actions", BLOCKS.map(([id, label]) => blocks(id, label)), {layout: "tabs"}),
+		section("Traits and actions", [...BLOCKS.map(([id, label]) => blocks(id, label)), spellLists], {layout: "tabs"}),
 		section("Environment", [environment], {isFolded: true}),
 		loreSection,
 	],
@@ -298,4 +381,7 @@ export const creature = makeType({
 		action: [{name: "Club", entries: ["{@atk mw} {@hit 2} to hit, reach 5 ft., one target. {@h}3 ({@damage 1d4}) bludgeoning damage."]}],
 	},
 	info: ent => ent._copy ? `based on ${ent._copy.name}` : crOf(ent) ? `CR ${crOf(ent)}` : "",
+	getCallNames,
+	/** An official token goes by the creature's name, so a copy has to say whose it shows. */
+	toOwn: (ent, source) => ({...toOwn(ent, source), ...(ent.hasToken && !ent.token && !ent.tokenUrl ? {token: {name: ent.name, source: ent.source}} : {})}),
 });

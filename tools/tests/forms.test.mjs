@@ -3,7 +3,7 @@ import fs from "node:fs";
 import {test} from "node:test";
 import {CUSTOM, Form, FormError, isSame, newBlock, setBlockName, setBlockText} from "../editor/fields.js";
 import {allTypes, getType} from "../editor/types/index.js";
-import {entriesToText, textToEntries} from "../editor/text.js";
+import {entriesToText, renameIn, textToEntries, withoutTags} from "../editor/text.js";
 import {readJson} from "./site.mjs";
 
 const {fields, create} = getType("monster");
@@ -47,32 +47,56 @@ test("text and entries", () => {
 	assert.equal(entriesToText([{type: "entries", name: "A", entries: ["x"]}, "Text after a section"]), null);
 });
 
+test("text without tags", () => {
+	assert.equal(withoutTags("{@atk mw} {@hit 5} to hit. {@h}7 ({@damage 2d6}) damage, see {@spell fire bolt|phb|fiery bolt}. {@recharge 5}"), "Melee attack: +5 to hit. Hit: 7 (2d6) damage, see fiery bolt. (Recharge 5–6)");
+});
+
 test("creature: values", () => {
 	const base = newCreature();
-	assert.deepEqual(edit(base, {size: "L"}).size, ["L"]);
-	assert.deepEqual(edit(base, {type: {type: "fey", tags: "elf, shapechanger"}}).type, {type: "fey", tags: ["elf", "shapechanger"]});
+	assert.deepEqual(edit(base, {size: ["L"]}).size, ["L"]);
+	assert.deepEqual(edit(base, {type: {type: "Fey", tags: ["elf", "shapechanger"]}}).type, {type: "fey", tags: ["elf", "shapechanger"]});
 	assert.deepEqual(edit(base, {cr: {cr: "16", lair: "18"}}).cr, {cr: "16", lair: "18"});
-	assert.ok(!("cr" in edit(base, {cr: {cr: null}})));
-	assert.deepEqual(edit(base, {ac: {ac: "15", from: "natural armor, {@item shield|phb}"}}).ac, [{ac: 15, from: ["natural armor", "{@item shield|phb}"]}]);
+	assert.ok(!("cr" in edit(base, {cr: {cr: ""}})));
+	assert.deepEqual(edit(base, {ac: {ac: "15", from: ["natural armor", "{@item shield|phb}"]}}).ac, [{ac: 15, from: ["natural armor", "{@item shield|phb}"]}]);
 	assert.deepEqual(edit(base, {hp: {average: "", formula: "", special: "5 per level"}}).hp, {special: "5 per level"});
 	assert.deepEqual(edit(base, {speed: {fly: "60 ft. (hover)", hover: true}}).speed, {walk: 30, fly: {number: 60, condition: "(hover)"}, canHover: true});
 	assert.deepEqual(edit(base, {save: {dex: "+4"}}).save, {dex: "+4"});
-	assert.deepEqual(edit(base, {skill: "perception +5, Sleight of Hand +6"}).skill, {perception: "+5", "sleight of hand": "+6"});
-	assert.deepEqual(edit(base, {environment: {terrains: ["forest"], planes: "Feywild"}}).environment, ["forest", "planar, feywild"]);
-	assert.ok(!("languages" in edit(base, {languages: ""})));
+	assert.deepEqual(edit(base, {skill: [{name: "perception", bonus: "+5"}, {name: "Sleight of Hand", bonus: "6"}]}).skill, {perception: "+5", "sleight of hand": "+6"});
+	assert.deepEqual(edit(base, {environment: {terrains: ["forest"], planes: ["Feywild"]}}).environment, ["forest", "planar, feywild"]);
+	assert.ok(!("languages" in edit(base, {languages: []})));
+});
+
+test("creature: values that aren't in the dropdowns", () => {
+	const custom = {type: "Titanspawn", cr: "35", alignment: [{special: "as its master"}]};
+	assert.deepEqual(edit(newCreature(), {type: {type: "Titanspawn"}, cr: {cr: "35"}, alignment: "as its master"}), {...newCreature(), ...custom});
+	const {values} = new Form(fields, newCreature(custom));
+	assert.deepEqual([values.type.type, values.cr.cr, values.alignment], ["Titanspawn", "35", "as its master"]);
+	// Typing a label by hand is the same as picking it
+	assert.deepEqual(edit(newCreature(), {alignment: "chaotic EVIL"}).alignment, ["C", "E"]);
+	// Values that aren't text, such as conditional immunities, are kept next to new ones
+	const conditional = {immune: ["fire"], note: "while raging", cond: true};
+	assert.deepEqual(edit(newCreature({immune: [conditional]}), {immune: [conditional, "cold", "gravity"]}).immune, [conditional, "cold", "gravity"]);
+});
+
+test("creature: a picked skill gets the bonus of a proficient creature", () => {
+	const {makeItem} = fields.find(it => it.id === "skill");
+	const {values} = new Form(fields, newCreature({dex: 18, cr: "9"}));
+	assert.deepEqual(makeItem("stealth", values), {name: "stealth", bonus: "+8"});
+	assert.equal(makeItem("arcana", {...values, int: "6", cr: {cr: "1/4"}}).bonus, "+0");
 });
 
 test("creature: non-magical resistance", () => {
 	const nonmagical = {resist: ["bludgeoning", "piercing", "slashing"], note: "from non-magical weapons", cond: true};
-	assert.deepEqual(edit(newCreature(), {resist: {text: "fire", nonmagical: true}}).resist, ["fire", nonmagical]);
+	assert.deepEqual(edit(newCreature(), {resist: {items: ["fire"], nonmagical: true}}).resist, ["fire", nonmagical]);
 	// Not listed twice if it was also typed by hand
-	assert.deepEqual(edit(newCreature(), {resist: {text: "acid, bludgeoning, piercing and slashing from non-magical weapons", nonmagical: true}}).resist, ["acid", nonmagical]);
+	assert.deepEqual(edit(newCreature(), {resist: {items: ["acid", "bludgeoning", "piercing and slashing from non-magical weapons", "cold"], nonmagical: true}}).resist, ["acid", "cold", nonmagical]);
+	assert.deepEqual(edit(newCreature(), {resist: {items: ["bludgeoning", "fire"], nonmagical: true}}).resist, ["bludgeoning", "fire", nonmagical]);
 	// An official wording is recognised, and kept
 	const official = {...nonmagical, note: "from nonmagical attacks"};
 	const ent = newCreature({resist: [official, "cold"]});
-	assert.deepEqual(new Form(fields, ent).values.resist, {text: "cold", nonmagical: true});
-	assert.deepEqual(edit(ent, {resist: {text: "cold, fire"}}).resist, ["cold", "fire", official]);
-	assert.ok(!("resist" in edit(ent, {resist: {text: "", nonmagical: false}})));
+	assert.deepEqual(new Form(fields, ent).values.resist, {items: ["cold"], nonmagical: true});
+	assert.deepEqual(edit(ent, {resist: {items: ["cold", "fire"]}}).resist, ["cold", "fire", official]);
+	assert.ok(!("resist" in edit(ent, {resist: {items: [], nonmagical: false}})));
 });
 
 test("creature: tokens", () => {
@@ -115,8 +139,36 @@ test("creature: mistakes are explained", () => {
 		[{hp: {special: "x"}}, /not both/],
 		[{speed: {walk: "fast"}}, /Walk speed must be a number/],
 		[{save: {dex: "4"}}, /DEX save must look like/],
-		[{skill: "perception"}, /should look like/],
-		[{cr: {cr: null, lair: "3"}}, /needs a normal CR/],
+		[{skill: [{name: "perception", bonus: "x"}]}, /needs a bonus like/],
+		[{cr: {cr: "", lair: "3"}}, /needs a challenge rating too/],
+		[{type: {type: " "}}, /needs a type/],
 	];
 	for (const [values, message] of mistakes) assert.throws(() => edit(newCreature(), values), err => err instanceof FormError && message.test(err.message));
+});
+
+test("a section can be taken from another entry", () => {
+	const {sections} = getType("monster");
+	const {fields: abilities} = sections.find(it => it.title === "Abilities");
+	const form = new Form(fields, newCreature({str: 8, save: {str: "+1"}}));
+	form.values.name = "Renamed";
+	const {name, str, dex, save, int} = form.dumpWith(abilities, {...newCreature(), name: "Other", str: 25, int: 3, save: null});
+	assert.deepEqual([name, str, dex, int, save], ["Renamed", 25, 12, 3, undefined]);
+});
+
+test("a copy of an official creature is one of the book's own", () => {
+	const {toOwn} = getType("monster");
+	const ent = newCreature({name: "Ogre", source: "MM", page: 237, srd: true, hasToken: true, hasFluff: true});
+	assert.deepEqual(toOwn(ent, "Own"), {...newCreature({name: "Ogre", source: "Own"}), token: {name: "Ogre", source: "MM"}});
+	const own = newCreature({source: "Own", token: {name: "Troll", source: "MM"}});
+	assert.deepEqual(toOwn(own, "Other"), {...own, source: "Other"});
+});
+
+test("copied text can use the new creature's name", () => {
+	const {getCallNames} = getType("monster");
+	const goblin = {name: "Goblin Boss", trait: [{name: "Cunning", entries: ["The goblin boss hides. If the goblin is seen, {@creature goblin|mm} allies flee from the Goblin."]}]};
+	assert.deepEqual(getCallNames(goblin), ["the goblin boss", "the boss"]);
+	const named = {name: "Strahd von Zarovich", isNamedCreature: true};
+	assert.equal(getCallNames(named)[0], "Strahd");
+	assert.equal(getCallNames({name: "Kel'Itrix, the Lost", trait: [{name: "x", entries: ["Kel'Itrix rises."]}]})[0], "Kel'Itrix");
+	assert.deepEqual(renameIn(["The mage casts it. See {@creature the mage|mm}, or ask the mage: the mage's staff, the mages."], ["the mage"], "the ogre"), ["The ogre casts it. See {@creature the mage|mm}, or ask the ogre: the ogre's staff, the mages."]);
 });
