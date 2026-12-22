@@ -1,4 +1,4 @@
-import {CUSTOM, blockName, blockText, clone, isObject, isSame, newBlock, setBlockName, setBlockText} from "./fields.js";
+import {CUSTOM, blockName, blockText, clone, isObject, isSame, newBlock, setBlockName, setBlockText, setKey} from "./fields.js";
 import {allTypes, getType} from "./types/index.js";
 import {describeGroup, getGroups, newSpellList} from "./spells.js";
 import {drawSpellList} from "./spell-lists.js";
@@ -16,6 +16,7 @@ import {colored, symbol} from "./symbols.js";
  *  preview(row)         show another entry in the preview for a moment; null goes back
  *  copySection(section), resetSection(section)
  *  addSpellList(place)  only in a form that has spell lists
+ *  versions             the "+1" versions of an item in a custom book, see drawVersions
  */
 
 const SNIPPETS = [
@@ -65,6 +66,8 @@ const thumbnail = url => url ? h("img", {class: "thumbnail", src: siteUrl(url), 
 
 // ----- Lists of values -----
 
+const isSameText = (a, b) => a.toLowerCase() === b.toLowerCase();
+
 /** Text for a value that isn't plain text, such as {resist: ["fire"], note: "while in dim light"}. */
 function describe (val) {
 	if (!isObject(val)) return withoutTags(String(val));
@@ -96,7 +99,11 @@ const widgets = {
 	number: (spec, value, set) => textInput(spec, value, set, {inputMode: "decimal", class: "number"}),
 
 	choice: (spec, value, set) => {
-		const select = h("select", {ariaLabel: spec.label, onchange: () => set(clone(spec.options[select.selectedIndex][0]))}, spec.options.map(([, label]) => h("option", {}, label)));
+		const groups = Map.groupBy(spec.options, ([,, heading]) => heading);
+		const select = h("select", {ariaLabel: spec.label, onchange: () => set(clone(spec.options[select.selectedIndex][0]))}, [...groups].map(([heading, options]) => {
+			const items = options.map(([, label]) => h("option", {}, label));
+			return heading ? h("optgroup", {label: heading}, items) : items;
+		}));
 		select.selectedIndex = spec.options.findIndex(([v]) => isSame(v, value));
 		return select;
 	},
@@ -120,9 +127,10 @@ const widgets = {
 	/** Any number of values as chips, picked from a list or typed. With `makeItem` they are {name, bonus} instead of plain values. */
 	list: (spec, value, set, ctx) => {
 		const used = spec.used ? ctx.database.getUsed(ctx.type.prop, spec.used) : [];
-		const options = [...spec.options, ...used.filter(it => !spec.options.some(([v]) => isSame(v, it))).map(it => [it, withoutTags(it)])];
+		const own = spec.moreOptions?.(ctx.database) ?? [];
+		const options = [...own, ...spec.options, ...used.filter(it => !spec.options.some(([v]) => isSame(v, it))).map(it => [it, withoutTags(it)])];
 		const valueOf = item => spec.makeItem ? item.name : item;
-		const labelOf = val => options.find(([v]) => isSame(v, val))?.[1] ?? describe(val);
+		const labelOf = val => options.find(([v]) => isSame(v, val))?.[1] ?? spec.describe?.(val) ?? describe(val);
 		const has = val => value.some(it => isSame(valueOf(it), val));
 		const box = h("div", {class: "picked", onclick: evt => { if (evt.target === box) input.focus(); }});
 		let editing = -1; // the chip whose text is in the input
@@ -138,18 +146,19 @@ const widgets = {
 			const items = vals.filter((it, i) => !has(it) && vals.indexOf(it) === i).map(it => spec.makeItem ? spec.makeItem(it, ctx.form.values) : clone(it));
 			change(editing < 0 ? [...value, ...items] : value.toSpliced(editing, 1, ...items));
 		};
+		/** Options go by their label. Those of the custom books have their book in it, which can be left out. */
+		const findOption = txt => options.find(([, label]) => isSameText(label, txt)) ?? own.find(([, label]) => isSameText(label.replace(/ \([^)]*\)$/, ""), txt));
 		/** Use what was typed: an option if it is one, else the text itself. */
 		const commit = () => {
 			const txt = input.value.trim();
 			if (!txt && editing < 0) return;
 			const was = editing;
 			if (was >= 0 && txt === value[was]) { change(value); return; }
-			put((was < 0 ? splitTyped(txt) : [txt]).filter(Boolean).map(it => options.find(([, label]) => label.toLowerCase() === it.toLowerCase())?.[0] ?? it));
+			put((was < 0 ? splitTyped(txt) : [txt]).filter(Boolean).map(it => findOption(it)?.[0] ?? it));
 		};
 		const input = h("input", {
 			type: "text",
 			class: "has-options",
-			placeholder: value.length ? "Add more" : "Pick or type",
 			ariaLabel: `Add to ${spec.label.toLowerCase()}`,
 			spellcheck: false,
 			autocomplete: "off",
@@ -164,7 +173,7 @@ const widgets = {
 		input.addEventListener("commit", commit);
 
 		const drawChips = () => {
-			input.placeholder = value.length ? "Add more" : "Pick or type";
+			input.placeholder = value.length ? "Add more" : spec.placeholder ?? "Pick or type";
 			box.querySelectorAll(".pick").forEach(it => it.remove());
 			input.before(...value.map((item, i) => {
 				const val = valueOf(item);
@@ -182,7 +191,34 @@ const widgets = {
 		};
 		box.append(input);
 		drawChips();
-		return box;
+		if (!spec.browse) return box;
+		const {label, title, types, toValue} = spec.browse;
+		const pBrowse = async () => {
+			const picked = await pPickEntries(ctx, {title, types: types.map(getType), isMulti: true, yes: "Add"});
+			if (picked) put(picked.map(({row}) => toValue(row)));
+		};
+		return h("div", {}, box, h("button", {type: "button", class: "text-button", onclick: pBrowse}, icon("search"), label));
+	},
+
+	/** Another entry, picked from all books. */
+	reference: (spec, value, set, ctx) => {
+		const button = h("button", {type: "button", class: "reference", ariaLabel: spec.label});
+		const draw = () => {
+			const {short, color} = value.name ? ctx.database.getSource(value.source) : {};
+			const tag = h("span", {class: "row-source"}, short);
+			tag.style.color = color ?? "";
+			button.replaceChildren(h("span", {class: "row-name"}, value.name || `Pick a ${spec.label.toLowerCase()}`), value.name ? tag : "", icon("down"));
+		};
+		button.onclick = async () => {
+			const picked = await pPickEntries(ctx, {title: `${spec.label} of this ${ctx.type.label.toLowerCase()}`, types: [getType(spec.prop)], yes: "Choose"});
+			if (!picked) return;
+			const [{row}] = picked;
+			value = {name: row.ent.name, source: row.source};
+			set(value);
+			draw();
+		};
+		draw();
+		return button;
 	},
 
 	check: (spec, value, set) => h("label", {class: "check"}, h("input", {type: "checkbox", checked: value, onchange: evt => set(evt.target.checked)}), h("span", {}, spec.label)),
@@ -292,34 +328,49 @@ const widgets = {
 	},
 
 	/** Several inputs side by side. */
-	group: (spec, value, set, ctx) => h("div", {class: "group"}, spec.parts.map(it => {
-		const input = draw(it, value[it.id], val => {
-			value = {...value, [it.id]: val};
-			set(value);
-		}, ctx);
-		if (["check", "checks"].includes(it.widget)) return input; // these label themselves
-		return h(it.widget === "list" ? "div" : "label", {class: `part${it.isWide ? " is-full" : ""}${it.isGrow ? " is-grow" : ""}${it.isShort ? " is-short" : ""}`}, it.label && h("span", {class: "label"}, it.label), input);
-	})),
+	group: (spec, value, set, ctx) => {
+		const shown = watchShown();
+		const el = h("div", {class: "group"}, spec.parts.map(it => {
+			const input = draw(it, value[it.id], val => {
+				value = {...value, [it.id]: val};
+				set(value);
+				shown.update(value);
+			}, ctx);
+			const part = it.widget === "check" ? input
+				: h(["list", "checks"].includes(it.widget) ? "div" : "label", {class: `part${it.isWide || it.widget === "checks" ? " is-full" : ""}${it.isGrow ? " is-grow" : ""}${it.isShort ? " is-short" : ""}`}, it.label && h("span", {class: "label"}, it.label), input);
+			return shown.add(part, it);
+		}));
+		shown.update(value);
+		return el;
+	},
 
-	/** A list of named blocks of text. */
+	/** A list of named blocks of text. With `hasLevel`, each is gained at a level. */
 	blocks: (spec, value, set, ctx) => cards({
 		value,
 		set,
+		...(spec.hasLevel ? {sort: list => list.toSorted((a, b) => (a.level || 0) - (b.level || 0)), canSwap: (a, b) => a.level === b.level} : {}),
+		badge: block => spec.hasLevel ? `Level ${block.level ?? "?"}` : "",
+		isMarked: block => !!block._gainSubclassFeature,
 		title: block => withoutTags(blockName(block) || "(unnamed)"),
 		summary: block => {
 			const txt = blockText(block);
 			return txt === null ? "Uses formatting the form can't show" : withoutTags(txt.split("\n")[0]);
 		},
-		drawBody: (block, onEdit, buttons) => [
+		drawBody: (block, onEdit, buttons, resort) => [
 			h("div", {class: "block-bar"},
+				spec.hasLevel && h("label", {class: "block-level"}, h("span", {}, "Level"), textInput({label: "Level"}, String(block.level ?? ""), val => {
+					block.level = /^\d+$/.test(val.trim()) ? Number(val) : val.trim();
+					onEdit();
+				}, {inputMode: "numeric", onchange: resort})),
 				blockName(block) === null ? note() : textInput({label: "Name"}, blockName(block), val => { setBlockName(block, val); onEdit(); }, {class: "block-name", placeholder: "Name"}),
 				buttons,
 			),
 			blockText(block) === null ? note() : widgets.entries({label: "Text"}, blockText(block), val => { setBlockText(block, val); onEdit(); }, ctx),
+			spec.gainLabel && widgets.check({label: spec.gainLabel}, !!block._gainSubclassFeature, val => { setKey(block, "_gainSubclassFeature", val || null); onEdit(); }),
 		],
 		drawAdd: add => [
-			h("button", {type: "button", class: "text-button", onclick: () => add([newBlock()])}, icon("add"), "Add"),
-			h("button", {type: "button", class: "text-button", onclick: async () => add(await pPickBlocks(ctx, spec.id) ?? [])}, icon("copy"), `From another ${ctx.type.label.toLowerCase()}...`),
+			h("button", {type: "button", class: "text-button", onclick: () => add([(spec.newBlock ?? newBlock)(ctx.form.values)])}, icon("add"), "Add"),
+			h("button", {type: "button", class: "text-button", onclick: async () => add(await pPickBlocks(ctx, spec) ?? [])}, icon("copy"), `From another ${ctx.type.label.toLowerCase()}...`),
 			ctx.addSpellList && h("button", {type: "button", class: "text-button", onclick: () => ctx.addSpellList(spec.id)}, icon("sparkle"), "Spell list..."),
 		],
 	}),
@@ -339,10 +390,12 @@ const widgets = {
 /**
  * A list of things with a name. Each opens to edit it; one is open at a time.
  *  title(item), summary(item)
- *  drawBody(item, onEdit, buttons)  what an open one shows. It changes the item itself, and then calls `onEdit`.
- *  drawAdd(add)                     the buttons below the list; `add` takes a list of new items
+ *  badge(item), isMarked(item)              a small text before the title, and whether it stands out
+ *  drawBody(item, onEdit, buttons, resort)  what an open one shows. It changes the item itself, and then calls `onEdit`.
+ *  drawAdd(add)                             the buttons below the list; `add` takes a list of new items
+ *  sort(list), canSwap(a, b)                for a list with an order of its own
  */
-function cards ({value, set, open = -1, title, summary, drawBody, drawAdd}) {
+function cards ({value, set, open = -1, title, summary, badge = () => "", isMarked = () => false, drawBody, drawAdd, sort = list => list, canSwap = () => true}) {
 	const el = h("div", {class: "blocks"});
 	const change = (list, nowOpen) => {
 		value = list;
@@ -353,21 +406,33 @@ function cards ({value, set, open = -1, title, summary, drawBody, drawAdd}) {
 	const move = (i, d) => change(value.with(i, value[i + d]).with(i + d, value[i]), i + d);
 	const add = items => {
 		if (!items.length) return;
-		change([...value, ...items], value.length);
+		const list = sort([...value, ...items]);
+		change(list, list.indexOf(items[0]));
 		el.querySelector(".block-name")?.select();
 	};
 	const drawCard = (item, i) => {
 		const isOpen = i === open;
-		const [name, text] = [h("strong"), h("span", {class: "block-text"})];
-		const update = () => { name.textContent = title(item); text.textContent = summary(item); };
+		const [name, text, front] = [h("strong"), h("span", {class: "block-text"}), h("span", {class: "block-badge"})];
+		const update = () => {
+			name.textContent = title(item);
+			text.textContent = summary(item);
+			front.textContent = badge(item);
+			front.hidden = !front.textContent;
+			front.classList.toggle("is-marked", isMarked(item));
+		};
+		const resort = () => {
+			const list = sort(value);
+			if (list.some((it, j) => it !== value[j])) change(list, list.indexOf(item));
+		};
+		const canMove = d => i + d >= 0 && i + d < value.length && canSwap(item, value[i + d]);
 		update();
 		return h("div", {class: `block${isOpen ? " is-open" : ""}`},
-			h("button", {type: "button", class: "block-head", ariaExpanded: String(isOpen), onclick: () => { open = isOpen ? -1 : i; drawList(); }}, icon("open"), name, text),
+			h("button", {type: "button", class: "block-head", ariaExpanded: String(isOpen), onclick: () => { open = isOpen ? -1 : i; drawList(); }}, icon("open"), front, name, text),
 			isOpen && h("div", {class: "block-body"}, drawBody(item, () => { update(); set(value); }, [
-				iconButton("up", "Move up", () => move(i, -1), {disabled: i === 0}),
-				iconButton("down", "Move down", () => move(i, 1), {disabled: i === value.length - 1}),
+				iconButton("up", "Move up", () => move(i, -1), {disabled: !canMove(-1)}),
+				iconButton("down", "Move down", () => move(i, 1), {disabled: !canMove(1)}),
 				iconButton("remove", "Remove", () => change(value.toSpliced(i, 1), -1)),
-			])),
+			], resort)),
 		);
 	};
 	const drawList = () => el.replaceChildren(...value.map(drawCard), h("div", {class: "add-bar"}, [drawAdd(add)].flat().filter(Boolean)));
@@ -377,6 +442,18 @@ function cards ({value, set, open = -1, title, summary, drawBody, drawAdd}) {
 
 const note = () => h("p", {class: "kept"}, "This uses options the form can't show. It is kept as it is; edit it as JSON.");
 
+/** Hides what isn't of use (`isShown` in fields.js) whenever the values change. */
+function watchShown () {
+	const all = [];
+	return {
+		add: (el, {isShown}) => {
+			if (isShown) all.push([el, isShown]);
+			return el;
+		},
+		update: values => all.forEach(([el, isShown]) => { el.hidden = !isShown(values); }),
+	};
+}
+
 const draw = (spec, value, set, ctx) => widgets[spec.widget](spec, value, set, ctx);
 
 // ----- Forms -----
@@ -384,9 +461,26 @@ const draw = (spec, value, set, ctx) => widgets[spec.widget](spec, value, set, c
 /** The whole form. `onChange` runs after every change. */
 export function drawForm (ctx, onChange) {
 	const {type, form} = ctx;
+	const shown = watchShown();
+	const notes = [];
+	const update = () => {
+		shown.update(form.values);
+		notes.forEach(it => it());
+	};
 	const set = id => val => {
 		form.values[id] = val;
 		onChange(id);
+		update();
+	};
+	/** The line below a field that says what its value means, such as when a class gives subclass features. */
+	const drawNote = ({pNote}) => {
+		const el = h("span", {class: "hint"});
+		notes.push(async () => {
+			const run = el.run = {};
+			const txt = await pNote(form.values, ctx.database);
+			if (el.run === run) el.textContent = txt;
+		});
+		return el;
 	};
 	/** A field's input, or a note if the form can't show its value. */
 	const drawInput = it => {
@@ -404,14 +498,22 @@ export function drawForm (ctx, onChange) {
 		);
 		return el;
 	};
-	const isSelfLabelled = it => ["group", "checks", "list", "entries", "picture", "pictures", "blocks", "spellLists"].includes(it.widget) || form.values[it.id] === CUSTOM;
-	const drawField = it => h(isSelfLabelled(it) ? "div" : "label", {class: `field${it.isWide || it.widget === "entries" ? " is-wide" : ""}`},
-		(it.widget !== "group" || it.isLabelled || form.values[it.id] === CUSTOM) && h("span", {class: "label"}, it.label),
-		drawInput(it),
-		it.hint && ["group", "picture"].includes(it.widget) && h("span", {class: "hint"}, it.hint),
-	);
+	const drawField = it => {
+		const isKept = form.values[it.id] === CUSTOM;
+		// The inputs that aren't a single one can't be in a label, and some say themselves what they are
+		const tag = isKept || !["text", "number", "choice", "combo"].includes(it.widget) ? "div" : "label";
+		const hasLabel = it.label && (isKept || (it.isLabelled ?? !["group", "check"].includes(it.widget)));
+		return shown.add(h(tag, {class: `field${it.isWide || it.widget === "entries" ? " is-wide" : ""}`},
+			hasLabel && h("span", {class: "label"}, it.label),
+			drawInput(it),
+			it.hint && ["group", "picture", "entries"].includes(it.widget) && h("span", {class: "hint"}, it.hint),
+			it.pNote && drawNote(it),
+		), it);
+	};
 
 	const layouts = {
+		versions: () => drawVersions(ctx.versions),
+
 		grid: ({fields}) => h("div", {class: "fields"}, fields.map(drawField)),
 
 		/** A card per ability, with its score, modifier and save. */
@@ -464,15 +566,31 @@ export function drawForm (ctx, onChange) {
 		},
 	};
 
-	return h("div", {class: "form"}, type.sections.map(it => {
+	const sections = type.sections.filter(it => it.layout !== "versions" || ctx.versions).map(it => {
 		const isFilled = it.fields.some(fld => !isSame(form.values[fld.id], fld.blank));
 		const body = [it.hint && h("p", {class: "hint"}, it.hint), layouts[it.layout ?? "grid"](it)];
-		const more = menuButton(icon("more"), () => [
+		const more = it.fields.length > 0 && menuButton(icon("more"), () => [
 			[`Copy from another ${type.label.toLowerCase()}...`, () => ctx.copySection(it)],
 			["Undo changes in this section", () => ctx.resetSection(it)],
 		], {class: "icon-button", title: `${it.title}: more`, ariaLabel: `${it.title}: more`});
-		return it.isFolded
+		return shown.add(it.isFolded
 			? h("details", {class: "section", open: isFilled}, h("summary", {class: "section-head"}, icon("open"), h("h2", {}, it.title), more), body)
-			: h("section", {class: "section"}, h("div", {class: "section-head"}, h("h2", {}, it.title), more), body);
-	}));
+			: h("section", {class: "section"}, h("div", {class: "section-head"}, h("h2", {}, it.title), more), body), it);
+	});
+	update();
+	return h("div", {class: "form"}, sections);
+}
+
+/**
+ * The "+1", "+2" and "+3" versions of an item, to open or to add. `versions` is
+ *  list()                     [{num, name, index}], see item-versions.js
+ *  pAdd(num), pOpen(index)
+ */
+function drawVersions ({list, pAdd, pOpen}) {
+	const el = h("div", {class: "versions"});
+	const draw = () => el.replaceChildren(...list().map(({num, name, index}) => index < 0
+		? h("button", {type: "button", class: "button", onclick: async () => { await pAdd(num); draw(); }}, icon("add"), name)
+		: h("button", {type: "button", class: "button is-there", title: "Open it", onclick: () => pOpen(index)}, icon("check"), name)));
+	draw();
+	return el;
 }

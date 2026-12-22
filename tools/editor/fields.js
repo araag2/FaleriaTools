@@ -8,6 +8,7 @@ import {entriesToText, textToEntries} from "./text.js";
  *  - `write` puts a changed value into the entry, and throws a FormError if it isn't valid.
  * Values are text (also for numbers), booleans, lists, or an object for a group of inputs that belong together.
  * `keys` are the keys of the entry it uses, if that isn't just its id.
+ * `isShown(values)` says when a field, or a part of a group, is of use: others are hidden, but keep what they hold.
  */
 
 export const CUSTOM = Symbol("custom");
@@ -74,29 +75,43 @@ export const integer = makeNumber({isInteger: true});
 
 /**
  * Text with suggestions, where anything else can be typed too. `options` are [value, label] pairs; the form holds the label.
- * `toText` and `fromText` convert values that aren't in the list.
+ * `toText` and `fromText` convert values that aren't in the list. With `isStrict` only what is in the list can be entered.
  */
-export const combo = (options, {toText = val => typeof val === "string" ? val : null, fromText = txt => txt} = {}) => ({
+export const combo = (options, {toText = val => typeof val === "string" ? val : null, fromText = txt => txt, isStrict = false} = {}) => ({
 	widget: "combo",
 	options,
 	blank: "",
-	read: val => val == null ? "" : options.find(([v]) => isSame(v, val))?.[1] ?? toText(val) ?? CUSTOM,
-	write: txt => {
+	read: val => val == null ? "" : options.find(([v]) => isSame(v, val))?.[1] ?? (isStrict ? null : toText(val)) ?? CUSTOM,
+	write: (txt, label) => {
 		txt = txt.trim();
-		return txt ? clone(options.find(([, label]) => isSameText(label, txt))?.[0]) ?? fromText(txt) : undefined;
+		if (!txt) return undefined;
+		const found = options.find(([, it]) => isSameText(it, txt));
+		if (!found && isStrict) throw new FormError(`"${label}": pick one from the list (got "${txt}").`);
+		return found ? clone(found[0]) : fromText(txt);
 	},
 });
 
-/** A list of values, shown as chips. `options` are the suggestions: texts, or [value, label] pairs. Values that aren't text are shown and kept. */
-export const list = (options = []) => ({
+/** Texts as options for a dropdown. */
+export const same = list => list.map(it => [it, it]);
+
+/**
+ * A list of values, shown as chips. `options` are the suggestions: texts, or [value, label] pairs. Values that aren't text are shown and kept.
+ * Its field can also have `describe(value)`, the text for one that isn't an option.
+ * Where the site can't do anything with text of your own, `mustPick` says how to add something: only options and references ("name|book") can be entered.
+ */
+export const list = (options = [], {mustPick = null} = {}) => ({
 	widget: "list",
 	options: options.map(it => Array.isArray(it) ? it : [it, it]),
 	blank: [],
 	read: val => val == null ? [] : Array.isArray(val) ? clone(val) : CUSTOM,
-	write: val => clone(val),
+	write: (val, label, old) => {
+		const wrong = mustPick && val.find(it => typeof it === "string" && !it.includes("|") && !options.some(([v]) => v === it) && !old?.includes(it));
+		if (wrong) throw new FormError(`${label}: there is no "${wrong}". ${mustPick}`);
+		return clone(val);
+	},
 });
 
-/** A dropdown over [value, label] pairs. */
+/** A dropdown over [value, label] pairs, or [value, label, heading]. */
 export const choice = options => ({
 	widget: "choice",
 	options,
@@ -122,20 +137,20 @@ export const field = (id, label, codec, opts = {}) => ({
 	options: codec.options,
 	blank: codec.blank,
 	read: ent => codec.read(ent[id]),
-	write: (out, val) => setKey(out, id, codec.write(val, label)),
+	write: (out, val, orig) => setKey(out, id, codec.write(val, label, orig?.[id])),
 	...opts,
 });
 
 /**
  * Several inputs that are stored together. `parts` are {id, label, widget, options...}; the field's value is {partId: value}.
- * `read` and `write` are the field's own. The group's label is only drawn with `isLabelled`: usually its parts say enough.
+ * `read` and `write` are the field's own. A group's label is only drawn with `isLabelled`: usually its parts say enough.
  */
 export const group = (id, label, parts, {read, write, ...opts}) => ({
 	id,
 	label,
 	widget: "group",
 	parts,
-	blank: Object.fromEntries(parts.map(part => [part.id, part.blank ?? ""])),
+	blank: Object.fromEntries(parts.map(it => [it.id, it.blank === undefined ? "" : it.blank])),
 	read,
 	write,
 	...opts,
@@ -143,6 +158,40 @@ export const group = (id, label, parts, {read, write, ...opts}) => ({
 
 /** An input inside a group. */
 export const part = (id, label, codec, opts = {}) => ({id, label, widget: codec.widget, options: codec.options, blank: codec.blank, ...opts});
+
+/** A switch for a key that is true, or missing. */
+export const flag = (id, label, opts = {}) => ({
+	id,
+	label,
+	widget: "check",
+	blank: false,
+	read: ent => !!ent[id],
+	write: (out, val, orig) => {
+		if (val) out[id] = orig[id] || true;
+		else if (orig[id] !== false) delete out[id];
+	},
+	...opts,
+});
+
+/**
+ * Another entry that this one belongs to, such as a subclass's class. Its value is {name, source}, stored under two keys.
+ * `prop` is the type to pick from.
+ */
+export const reference = (id, label, prop, [nameKey, sourceKey], opts = {}) => ({
+	id,
+	label,
+	widget: "reference",
+	prop,
+	keys: [nameKey, sourceKey],
+	blank: {name: "", source: ""},
+	read: ent => ({name: ent[nameKey] ?? "", source: ent[sourceKey] ?? ""}),
+	write: (out, {name, source}, orig) => {
+		if (!name && !orig[nameKey]) return;
+		if (!name) throw new FormError(`Pick the ${label.toLowerCase()} this belongs to.`);
+		Object.assign(out, {[nameKey]: name, [sourceKey]: source});
+	},
+	...opts,
+});
 
 /** A list of named blocks of text, such as a creature's actions. Its value is the list itself. */
 export const blocks = (id, label, opts = {}) => ({
@@ -189,10 +238,15 @@ export class Form {
 			if (val === CUSTOM || (!isWriteAll && isSame(val, this.loaded[it.id]))) continue;
 			it.write(out, val, this.orig);
 		}
-		if (!out.name && this.values.name !== CUSTOM) throw new FormError("The name can't be empty.");
 		// A key that was stored as null stays so
 		for (const [k, v] of Object.entries(this.orig)) if (v === null && !(k in out)) out[k] = null;
 		return out;
+	}
+
+	/** Go on from the entry as it was stored, which is what `values` stand for from now on. */
+	rebase (ent, values) {
+		this.orig = clone(ent);
+		this.loaded = clone(values);
 	}
 
 	/** The edited entry, with everything that some fields hold taken from another entry. */

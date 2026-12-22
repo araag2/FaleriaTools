@@ -8,6 +8,7 @@ const load = path => import(new URL(path, pathToFileURL(`${process.cwd()}/`)).hr
 await load("js/parser.js");
 await load("js/utils.js");
 await load("js/render.js");
+await load("js/hist.js");
 await load("js/utils-dataloader.js");
 const {patchLoadJson} = await load("node/util.js");
 patchLoadJson();

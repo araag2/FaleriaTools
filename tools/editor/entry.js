@@ -1,4 +1,4 @@
-import {Form, FormError, isSame, keysOf} from "./fields.js";
+import {Form, FormError, clone, isSame, keysOf} from "./fields.js";
 
 /** The entry being edited, as a form or as JSON. An official one can be edited too, but only saved as a copy in a custom book. */
 export class Entry {
@@ -51,6 +51,22 @@ export class Entry {
 	/** The entry as the site shows it. */
 	async pGetFull () {
 		return this.isJson ? this.database.pResolve(this.type.prop, this._parseJson()) : this.form.dump();
+	}
+
+	/**
+	 * Save it with `pStore(ent)`, which gives the entry as it is stored now: with the references of a class, for example. Or null, if the user cancels.
+	 * What is typed in the meantime still counts as a change.
+	 */
+	async pSave (pStore) {
+		const {json, form} = this;
+		const values = clone(form?.values);
+		const saved = await pStore(await this.pGetStored());
+		if (!saved) return null;
+		this.saved = saved;
+		this.stored = saved;
+		if (this.json === json) this.json = JSON.stringify(saved, null, "\t");
+		if (!this.isJson) form.rebase(await this.database.pResolve(this.type.prop, saved), values);
+		return saved;
 	}
 
 	async pIsChanged () {

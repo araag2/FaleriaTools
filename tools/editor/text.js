@@ -1,5 +1,6 @@
 // Entries (the site's nested text format) <-> the plain text shown in the editor:
-// paragraphs separated by a blank line, "- item" lines for a bullet list, "## Name" for a named section, "![caption](url)" for a picture.
+// paragraphs separated by a blank line, "- item" lines for a bullet list, "- **Name:** text" lines for a list of facts,
+// "## Name" for a named section, "![caption](url)" for a picture.
 
 const IMAGE_LINE = /^!\[([^\]\n]*)\]\(([^()\s]+)\)$/;
 
@@ -22,11 +23,18 @@ function pictureToLine (ent) {
 	return IMAGE_LINE.test(line) ? line : null;
 }
 
+// A list of facts, as the backgrounds start with: "Languages: Two of your choice"
+const FACTS_STYLE = "list-hang-notitle";
+const FACT_LINE = /^\*\*([^*]+:)\*\* (.+)$/;
+const isFacts = ent => ent.style === FACTS_STYLE && hasOnly(ent, ["type", "style", "items"]) && ent.items?.length
+	&& ent.items.every(it => isObject(it) && hasOnly(it, ["type", "name", "entry"]) && it.type === "item" && isPlainText(it.entry) && FACT_LINE.test(`**${it.name}** ${it.entry}`));
+
 /** One paragraph, simple list or picture as text, else null. */
 function blockToText (ent) {
 	if (isPlainText(ent)) return ent;
 	if (!isObject(ent)) return null;
 	if (ent.type === "list" && hasOnly(ent, ["type", "items"]) && ent.items?.length && ent.items.every(isPlainText)) return ent.items.map(it => `- ${it}`).join("\n");
+	if (ent.type === "list" && isFacts(ent)) return ent.items.map(it => `- **${it.name}** ${it.entry}`).join("\n");
 	return pictureToLine(ent);
 }
 
@@ -69,7 +77,8 @@ export function textToEntries (text) {
 				if (line.startsWith("- ")) items.push(line.slice(2).trim());
 				else items[items.length - 1] += ` ${line}`; // a wrapped item
 			}
-			target.push({type: "list", items});
+			const facts = items.map(it => FACT_LINE.exec(it));
+			target.push(facts.every(Boolean) ? {type: "list", style: FACTS_STYLE, items: facts.map(([, name, entry]) => ({type: "item", name, entry}))} : {type: "list", items});
 		} else target.push(lines.join(" "));
 	}
 	return out;

@@ -6,8 +6,10 @@ import {allTypes, getType} from "../editor/types/index.js";
 import {entriesToText, renameIn, textToEntries, withoutTags} from "../editor/text.js";
 import {readJson} from "./site.mjs";
 
-const {fields, create} = getType("monster");
-const newCreature = extra => ({...create("Test"), ...extra});
+const creature = getType("monster");
+const {fields} = creature;
+const base = await creature.pCreate({id: "Test"});
+const newCreature = extra => ({...structuredClone(base), ...extra});
 
 /** The entry after changing some values in the form. Groups can be given in part. */
 function edit (ent, values) {
@@ -16,16 +18,16 @@ function edit (ent, values) {
 	return form.dump();
 }
 
-/** Every entry of a type, official and custom. */
-function* entriesOf (prop) {
-	const files = fs.globSync(["data/**/*.json", "homebrew/*.json"], {exclude: ["data/generated/**", "data/adventure/**", "data/book/**"]});
-	for (const file of files) for (const ent of readJson(file)[prop] ?? []) yield ent;
-}
+const FILES = fs.globSync(["data/**/*.json", "homebrew/*.json"], {exclude: ["data/generated/**", "data/adventure/**", "data/book/**"]}).map(readJson);
 
-for (const {prop, plural, fields: typeFields} of allTypes().filter(it => it.fields.length)) {
+/** Every entry of a type, official and custom, as the editor shows it. */
+const entriesOf = ({prop, parts}) => FILES.flatMap(data => parts ? parts.join(data[prop] ?? [], data[parts.prop] ?? []) : data[prop] ?? []);
+
+for (const type of allTypes().filter(it => it.fields.length)) {
+	const {plural, fields: typeFields} = type;
 	test(`${plural}: every entry goes through the form unchanged`, () => {
 		let count = 0;
-		for (const ent of entriesOf(prop)) {
+		for (const ent of entriesOf(type)) {
 			const form = new Form(typeFields, ent);
 			assert.equal(JSON.stringify(form.dump()), JSON.stringify(ent));
 			// Writing every value back, as if each had been edited, must make no difference either

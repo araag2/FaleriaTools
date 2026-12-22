@@ -1,5 +1,6 @@
-import {findRows} from "./database.js";
 import {blockText} from "./fields.js";
+import {findRows} from "./database.js";
+import {getType} from "./types/index.js";
 import {h, icon, labelled, pAsk} from "./dom.js";
 import {renameIn, withoutTags} from "./text.js";
 
@@ -90,24 +91,28 @@ function renameOption (ctx) {
 	};
 }
 
-/** Pick named blocks (such as actions) of any entry of this type. Gives copies of them, or null. */
-export async function pPickBlocks (ctx, blocksId) {
+/** Pick named blocks (such as actions) for the field `spec` from any entry like this one. Gives copies of them, or null. */
+export async function pPickBlocks (ctx, spec) {
 	const {type, database} = ctx;
 	const rename = renameOption(ctx);
-	const pRows = database.pGetBlocks(type).then(found => found.map(({id, block, row, others}) => {
+	const types = (type.blockTypes ?? [type.prop]).map(getType);
+	const pRows = database.pGetBlocks(types).then(found => found.map(({id, block, row, others}) => {
 		const [name, info] = [withoutTags(block.name), `${row.name}${others ? ` and ${others} more` : ""}`];
-		return {name, info, block, row, kind: id, source: row.source, book: row.book, note: withoutTags(blockText(block) ?? "").split("\n")[0], text: `${name} ${row.name} ${row.source}`.toLowerCase()};
+		return {name, info, block, row, kind: types.length > 1 ? row.type.prop : id, source: row.source, book: row.book, note: withoutTags(blockText(block) ?? "").split("\n")[0], text: `${name} ${row.name} ${row.source}`.toLowerCase()};
 	}));
 	const picked = await pPick(ctx, {
 		title: `Insert from another ${type.label.toLowerCase()}`,
 		pRows,
-		kinds: type.fields.filter(it => it.widget === "blocks").map(it => [it.id, it.label]),
-		kind: blocksId,
+		kinds: types.length > 1 ? types.map(it => [it.prop, it.plural]) : type.fields.filter(it => it.widget === "blocks").map(it => [it.id, it.label]),
+		kind: types.length > 1 ? type.prop : spec.id,
 		isMulti: true,
 		yes: "Insert",
 		extra: rename,
 	});
-	return picked?.map(({block, row}) => rename ? rename.apply(structuredClone(block), row.ent) : structuredClone(block)) ?? null;
+	return picked?.map(({block, row}) => {
+		const own = structuredClone(spec.toInsert?.(block, ctx.form.orig.source) ?? block);
+		return rename ? rename.apply(own, row.ent) : own;
+	}) ?? null;
 }
 
 /** Pick an entry to take a section from. Gives that entry in full, or null. */
@@ -117,7 +122,7 @@ export async function pPickSource (ctx, section) {
 	const picked = await pPickEntries(ctx, {types: [type], title: `${section.title}: copy from another ${type.label.toLowerCase()}`, yes: "Copy", extra: rename});
 	if (!picked) return null;
 	const {row} = picked[0];
-	const full = type.toOwn(await database.pGetFull(row), row.source);
+	const full = type.toOwn(await database.pGetFull(row), ctx.form.orig.source);
 	return {row, full: rename ? rename.apply(full, row.ent) : full};
 }
 

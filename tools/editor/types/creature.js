@@ -1,52 +1,15 @@
 import {
 	CUSTOM, FormError, asList, blocks, choice, clone, combo, field, group, hasOnly, integer, isObject, isSame, list, parseNumber, part, setKey, text,
 } from "../fields.js";
+import {ABILITIES, ALIGNMENTS, CONDITIONS, CREATURE_TYPES, DAMAGE_TYPES, SIZES, SKILLS, SKILL_OPTIONS, titled} from "./options.js";
 import {loreSection, makeType, nameField, section, toOwn} from "./base.js";
 
-const titled = list => list.map(it => [it, it[0].toUpperCase() + it.slice(1)]);
-
-const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"];
-const SIZES = [
-	[["T"], "Tiny"], [["S"], "Small"], [["M"], "Medium"], [["L"], "Large"], [["H"], "Huge"], [["G"], "Gargantuan"],
-	[["S", "M"], "Small or Medium"], [["H", "G"], "Huge or Gargantuan"],
-];
-const CREATURE_TYPES = titled(["aberration", "beast", "celestial", "construct", "dragon", "elemental", "fey", "fiend", "giant", "humanoid", "monstrosity", "ooze", "plant", "undead"]);
 const TYPE_TAGS = [
 	"any race", "human", "elf", "dwarf", "halfling", "gnome", "half-elf", "half-orc", "orc", "tiefling", "dragonborn", "goblinoid", "gnoll", "kobold", "lizardfolk", "yuan-ti", "gith",
 	"shapechanger", "lycanthrope", "demon", "devil", "yugoloth", "angel", "titan", "chromatic", "metallic", "gem", "dinosaur", "genie", "ogre", "vampire",
 	"bard", "cleric", "druid", "monk", "paladin", "ranger", "sorcerer", "warlock", "wizard",
 ];
-const ALIGNMENTS = [
-	[["L", "G"], "Lawful good"], [["N", "G"], "Neutral good"], [["C", "G"], "Chaotic good"],
-	[["L", "N"], "Lawful neutral"], [["N"], "Neutral"], [["C", "N"], "Chaotic neutral"],
-	[["L", "E"], "Lawful evil"], [["N", "E"], "Neutral evil"], [["C", "E"], "Chaotic evil"],
-	[["U"], "Unaligned"], [["A"], "Any alignment"],
-	[["L", "NX", "C", "E"], "Any evil alignment"], [["L", "NX", "C", "NY", "E"], "Any non-good alignment"],
-	[["NX", "C", "G", "NY", "E"], "Any non-lawful alignment"], [["C", "G", "NY", "E"], "Any chaotic alignment"],
-];
 const CRS = ["0", "1/8", "1/4", "1/2", ...Array.from({length: 30}, (_, i) => String(i + 1))].map(it => [it, it]);
-const DAMAGE_TYPES = titled(["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"]);
-const CONDITIONS = titled(["blinded", "charmed", "deafened", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious", "disease"]);
-const SKILLS = {
-	"acrobatics": "dex",
-	"animal handling": "wis",
-	"arcana": "int",
-	"athletics": "str",
-	"deception": "cha",
-	"history": "int",
-	"insight": "wis",
-	"intimidation": "cha",
-	"investigation": "int",
-	"medicine": "wis",
-	"nature": "int",
-	"perception": "wis",
-	"performance": "cha",
-	"persuasion": "cha",
-	"religion": "int",
-	"sleight of hand": "dex",
-	"stealth": "dex",
-	"survival": "wis",
-};
 const SENSES = ["darkvision 60 ft.", "darkvision 120 ft.", "blindsight 10 ft.", "blindsight 30 ft.", "blindsight 60 ft.", "blindsight 60 ft. (blind beyond this radius)", "tremorsense 60 ft.", "truesight 60 ft.", "truesight 120 ft."];
 const LANGUAGES = [
 	"Common", "Abyssal", "Celestial", "Deep Speech", "Draconic", "Druidic", "Dwarvish", "Elvish", "Giant", "Gnomish", "Goblin", "Halfling", "Infernal", "Orc", "Primordial", "Sylvan",
@@ -239,7 +202,7 @@ const save = group("save", "Saving throws", ABILITIES.map(ab => part(ab, ab.toUp
 
 /** [{name, bonus}]; picking a skill fills in the bonus of a proficient creature. */
 const skill = {
-	...field("skill", "Skills", list(titled(Object.keys(SKILLS)))),
+	...field("skill", "Skills", list(SKILL_OPTIONS)),
 	symbols: "skill",
 	makeItem: (name, values) => ({name, bonus: toBonus(checkBonus(SKILLS[name] ?? "int", values))}),
 	read: ({skill: val}) => {

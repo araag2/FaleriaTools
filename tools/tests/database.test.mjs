@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {Database, findRows} from "../editor/database.js";
+import {Form} from "../editor/fields.js";
 import {Library} from "../editor/books.js";
 import {allTypes, getType} from "../editor/types/index.js";
 import {readJson, site} from "./site.mjs";
@@ -42,7 +43,7 @@ test("finding one entry, custom or official", async () => {
 });
 
 test("blocks to insert: each one once, with those of copies", async () => {
-	const all = await database.pGetBlocks(getType("monster"));
+	const all = await database.pGetBlocks([getType("monster")]);
 	assert.ok(all.length > 5000);
 	assert.equal(new Set(all.map(it => `${it.id} ${JSON.stringify(it.block)}`)).size, all.length);
 	assert.equal(all.find(it => it.block.name === "Order").row.name, "Goblin King");
@@ -61,6 +62,22 @@ test("official entries come with what is kept in other files", async () => {
 	assert.ok(classes.fromClassList.some(it => it.name === "Wizard" && it.source === "PHB"));
 	assert.ok(classes.fromSubclass.some(it => it.subclass.shortName === "Light"));
 	assert.ok((await pGetFull("monster", "Goblin", "MM")).fluff.entries.length);
+});
+
+test("an official entry of any type can be opened, copied and shown", async () => {
+	for (const type of allTypes().filter(it => it.files || it.index)) {
+		const rows = (await database.pGetRows([type.prop])).filter(it => !it.book);
+		// Those with the most in them, and those based on another one
+		const some = [...rows.toSorted((a, b) => Object.keys(b.ent).length - Object.keys(a.ent).length).slice(0, 5), ...rows.filter(it => it.ent._copy).slice(0, 5)];
+		for (const row of some) {
+			const full = await database.pGetFull(row);
+			assert.ok(!full._copy, `${row.name} (${row.source})`);
+			const own = library.books[0].withUniqueName(type.prop, type.toOwn(full, "Own"));
+			assert.equal(own.source, "Own");
+			if (type.fields.length) new Form(type.fields, own).dump({isWriteAll: true});
+			await type.pGetPreview?.(own, database);
+		}
+	}
 });
 
 test("links to entries", async () => {

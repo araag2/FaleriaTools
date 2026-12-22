@@ -9,6 +9,7 @@ It stops by itself shortly after the last editor window closes.
     python tools/server.py [--tab sources] [--no-window] [--port N] [--books FOLDER]
 """
 import argparse
+import ctypes
 import hashlib
 import json
 import os
@@ -52,6 +53,7 @@ def version_of(data):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     request_queue_size = 128  # a page asks for dozens of files at once
+    allow_reuse_address = os.name != "nt"  # on Windows it would let two programs use one port
 
     def __init__(self, port, books):
         super().__init__(("127.0.0.1", port), Handler)
@@ -251,13 +253,13 @@ def main():
     def url(port):
         return f"http://127.0.0.1:{port}/tools/editor/" + (f"#{args.tab}" if args.tab else "")
 
-    if args.port and is_running(args.port, books):
-        if not args.no_window:
-            open_window(url(args.port))
-        return
     try:
         server = Server(args.port, books)
-    except OSError:  # another program uses the port
+    except OSError:  # the port is in use: by this editor, or by another program
+        if is_running(args.port, books):
+            if not args.no_window:
+                open_window(url(args.port))
+            return
         server = Server(0, books)
     port = server.server_address[1]
     if sys.stdout:  # None when started without a console (pyw)
@@ -269,4 +271,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as e:
+        if sys.stderr or os.name != "nt":
+            raise
+        # Started with a double click, so there is no other place to say it
+        ctypes.windll.user32.MessageBoxW(None, f"The editor can't start: {e}", "Faleria Editor", 0x10)

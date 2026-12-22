@@ -17,7 +17,7 @@ export const getBase = ent => isObject(ent._copy) && ent._copy.name && ent._copy
 export class Copies {
 	/**
 	 * @param site The site's code: the preview frame's window (or globalThis in tests).
-	 * @param pFind (prop, name, source) => any entry as it is stored, or nothing.
+	 * @param pFind (prop, name, source, like) => any entry as it is stored, or nothing (see database.js).
 	 */
 	constructor (site, pFind) {
 		// The site's code doesn't recognise lists made in another window
@@ -31,7 +31,7 @@ export class Copies {
 		const base = getBase(ent);
 		if (!base) throw new FormError("\"_copy\" needs a name and a source.");
 		if (depth > 20) throw new FormError("Entries are based on each other in a circle.");
-		const stored = await this._pFind(prop, base.name, base.source);
+		const stored = await this._pFind(prop, base.name, base.source, ent._copy);
 		if (!stored) throw new FormError(`Can't find "${base.name}" (${base.source}), which this is based on.`);
 		return {
 			site: this._DataUtil[prop],

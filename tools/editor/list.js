@@ -1,10 +1,11 @@
-import {allTypes, compareTypes} from "./types/index.js";
+import {allTypes, compareTypes, getType} from "./types/index.js";
 import {findRows} from "./database.js";
 import {h, icon, iconButton, menuButton} from "./dom.js";
 import {pPickOfficialBook, rowContent} from "./pickers.js";
 
 /** The left side: which books to look in, the search, and the entries by type. */
 
+const MAIN_TYPES = ["spell", "item", "monster", "class", "subclass", "race", "subrace", "feat", "background"];
 const FIRST_ROWS = 60;
 const MORE_ROWS = 300;
 
@@ -25,7 +26,10 @@ export class List {
 		this._top = h("div", {class: "list-top"});
 		this.el.append(this._top, h("div", {class: "list-bar"},
 			h("label", {class: "search"}, icon("search"), this._search),
-			menuButton([icon("add"), "New"], () => allTypes().filter(it => it.fields.length).map(it => [it.label, () => actions.pNew(it)]), {class: "button main"}),
+			menuButton([icon("add"), "New"], () => {
+				const [main, others] = [true, false].map(isMain => allTypes().filter(it => it.fields.length && MAIN_TYPES.includes(it.prop) === isMain).map(it => [it.label, () => actions.pNew(it)]));
+				return [...main, null, ...others];
+			}, {class: "button main"}),
 		), this._rows);
 		this._drawTop();
 	}
@@ -75,7 +79,7 @@ export class List {
 		}
 
 		const search = this._search.value.trim();
-		const groups = Map.groupBy(findRows(rows, search), it => it.type);
+		const groups = Map.groupBy(findRows(rows, search), it => getType(it.type.listedUnder ?? it.type.prop));
 		const isOpenByDefault = !!search || !isAll;
 		this._rows.replaceChildren(...[...groups].sort(([a], [b]) => compareTypes(a.prop, b.prop)).flatMap(([type, found]) => {
 			const isOpen = isOpenByDefault !== this._toggled.has(type);

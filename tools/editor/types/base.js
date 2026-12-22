@@ -1,10 +1,56 @@
-import {CUSTOM, entries, field, hasOnly, isObject, setKey, text} from "../fields.js";
-import {textToEntries} from "../text.js";
+import {CUSTOM, FormError, blocks, clone, entries, field, hasOnly, isObject, setKey, text} from "../fields.js";
+import {entriesToText, textToEntries} from "../text.js";
 
-/** Headings of a form. `isFolded` ones start closed, unless they hold something. */
+/**
+ * Headings of a form. `isFolded` ones start closed, unless they hold something. `isShown(values)` hides one that isn't of use,
+ * `layout` names another way to draw it (see drawForm in widgets.js).
+ */
 export const section = (title, fields, opts = {}) => ({title, fields, ...opts});
 
-export const nameField = field("name", "Name", text, {isWide: true});
+export const nameField = field("name", "Name", text, {
+	isWide: true,
+	write: (out, val, orig) => {
+		if (!val.trim() && orig.name) throw new FormError("The name can't be empty.");
+		setKey(out, "name", val.trim());
+	},
+});
+
+export const description = (label = "Description", opts = {}) => field("entries", label, entries, opts);
+
+// Entries that start with some text, followed by blocks with a name. Each of the two is a field.
+const isNamed = it => isObject(it) && typeof it.name === "string" && Array.isArray(it.entries);
+const splitEntries = (list = []) => {
+	const at = Array.isArray(list) ? list.findIndex(isNamed) : -1;
+	return at < 0 ? [list, []] : [list.slice(0, at), list.slice(at)];
+};
+const joinEntries = (out, text, named, orig) => {
+	const all = [...text, ...named];
+	if (all.length || orig.entries?.length === 0) out.entries = all;
+	else delete out.entries;
+};
+
+/** An introduction, and named blocks such as a race's traits. `one` is what a block is called. */
+export const introField = (label, opts = {}) => ({
+	...description(label, opts),
+	id: "intro",
+	keys: ["entries"],
+	read: ent => entriesToText(splitEntries(ent.entries ?? [])[0]) ?? CUSTOM,
+	write: (out, val, orig) => joinEntries(out, textToEntries(val), splitEntries(out.entries)[1], orig),
+});
+export const namedBlocks = (label, one, opts = {}) => ({
+	...blocks("traits", label, opts),
+	keys: ["entries"],
+	newBlock: () => ({type: "entries", name: `New ${one}`, entries: [`Describe the ${one}.`]}),
+	read: ent => {
+		const [, named] = splitEntries(ent.entries);
+		return named.every(isNamed) ? clone(named) : CUSTOM;
+	},
+	write: (out, val, orig) => {
+		// Everything before the old blocks is the introduction, which can have got headings of its own
+		const all = out.entries ?? [];
+		joinEntries(out, all.slice(0, all.length - splitEntries(orig.entries)[1].length), clone(val), orig);
+	},
+});
 
 // The site shows an entry's own "fluff" in its Info and Images tabs. Both fields share that key.
 const fluffPart = (id, label, widget, key, {blank, read, write}) => ({
@@ -54,13 +100,20 @@ export const toOwn = (ent, source) => ({...Object.fromEntries(Object.entries(ent
  *  label, plural
  *  files | index   where the official ones are: files in data/, or the index of a folder with a file per book
  *  sections        its form; without one, entries are edited as JSON
- *  template        a new entry (without name and source)
+ *  template        a new entry (without name and source), or a function (book, database) that gives a promise of one
  *  info(ent)       the small text next to its name in the list
  *  displayName(ent)
  *  canCopy         entries can be based on another one ("_copy")
  *  canLink         the site's text can link to it
- *  hasParts        other entries belong to it, such as a class's features
- *  fluffProp       the type whose lore files it shares
+ *  listedUnder     the type whose heading it is listed under
+ *  parts           the entries that belong to it, such as a class's features (see features.js)
+ *  uniqueKeys      {key: label} of the keys that no other entry of the book may share, if the `scope` keys are the same too
+ *  pointers(ent)   [{prop, name, source, move(name, source)}] of the entries it refers to, so that it can follow when those get another name.
+ *                  Entries go by their name, or by `idKey`. What it is based on ("_copy") is always one of them.
+ *  blockTypes      the types whose named blocks (traits, features...) can be inserted here, if there are others than its own
+ *  versions        {getVersions, makeVersion, getOutdated}, see item-versions.js
+ *  fluffProp       the type whose lore files it shares, and getFluffName(ent) if it goes by another name there
+ *  pGetPreview(ent, database)  the entry to show in the preview, if it isn't itself
  *  getCallNames(ent)  how its text can refer to it, the usual way first
  *  toOwn(ent, source)     see above
  *  pComplete(ent, pRead)  adds what the site keeps in other files to an official entry
@@ -70,8 +123,19 @@ export const makeType = type => ({
 	displayName: ent => String(ent.name || "(unnamed)"),
 	canCopy: false,
 	canLink: true,
+	uniqueKeys: {name: "name"},
+	scope: [],
+	idKey: "name",
 	toOwn,
 	...type,
+	pointers: ent => [
+		...(isObject(ent._copy) ? [{prop: type.prop, name: ent._copy.name, source: ent._copy.source, move: (name, source) => Object.assign(ent._copy, {name, source})}] : []),
+		...(type.pointers?.(ent) ?? []),
+	],
 	fields: (type.sections ?? []).flatMap(it => it.fields),
-	create: source => ({name: `New ${type.label}`, source, ...structuredClone(type.template)}),
+	pCreate: async (book, database) => ({
+		name: `New ${type.label.toLowerCase()}`,
+		source: book.id,
+		...structuredClone(typeof type.template === "function" ? await type.template(book, database) : type.template),
+	}),
 });

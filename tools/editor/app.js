@@ -50,9 +50,12 @@ function updatePreview (delay = PREVIEW_DELAY) {
 		const {open, peek, database} = state;
 		if (!open && !peek) return;
 		try {
-			const full = peek ? await database.pResolve(peek.type.prop, peek.ent) : await open.pGetFull();
-			if (state.peek !== peek) return;
-			win.show((peek ?? open).type.prop, JSON.stringify(full));
+			const {type} = peek ?? open;
+			const full = peek ? await database.pResolve(type.prop, peek.ent) : await open.pGetFull();
+			const shown = await type.pGetPreview?.(full, database) ?? full;
+			if (state.peek !== peek || state.open !== open) return;
+			const properties = state.library.books.flatMap(it => it.data.itemProperty ?? []);
+			win.show(type.prop, JSON.stringify(shown), JSON.stringify(properties));
 			ui.previewNote.textContent = peek ? peek.name : "";
 		} catch (e) { // half-typed values are normal here; the last good preview stays
 			ui.previewNote.textContent = e instanceof FormError ? e.message : "Can't be shown yet";
@@ -89,9 +92,9 @@ async function pOfferReload (e) {
 	await Promise.all(state.library.books.map(book => state.library.pReload(book)));
 	const {open} = state;
 	if (open?.book) {
-		const index = open.book.find(open.type.prop, open.saved.name);
+		const index = open.book.find(open.type.prop, open.saved);
 		if (index < 0) closeEntry();
-		else Object.assign(open, {index, saved: open.book.data[open.type.prop][index]});
+		else Object.assign(open, {index, saved: open.book.getEntry(open.type, index)});
 	}
 	state.list.draw();
 	updateDirty();
@@ -101,7 +104,7 @@ async function pOfferReload (e) {
 async function pLeave () {
 	if (!state.open || !await state.open.pIsChanged()) return true;
 	const answer = await pAsk({
-		title: `Save changes to "${state.open.saved.name}"?`,
+		title: `Save changes to "${state.open.type.displayName(state.open.saved)}"?`,
 		buttons: [["", "Cancel"], ["discard", "Don't save"], ["save", "Save", "main"]],
 	});
 	return answer === "discard" || (answer === "save" && !!await pSave());
@@ -116,7 +119,7 @@ const pOpenRow = row => pTry("Can't open this", async () => {
 });
 
 /** Open an entry of a custom book. */
-const pOpenEntry = (book, type, index) => pOpenRow({type, book, index, ent: book.data[type.prop][index]});
+const pOpenEntry = (book, type, index) => pOpenRow({type, book, index, ent: book.getEntry(type, index)});
 
 function closeEntry () {
 	state.open = null;
@@ -128,28 +131,46 @@ const pSave = () => pTry("Can't save", async () => {
 	if (!open) return false;
 	document.activeElement?.dispatchEvent(new Event("commit")); // half-typed values of a list
 	if (!open.book) return pCopy({...open, ent: open.saved, source: open.saved.source}, await open.pGetFull());
-	const saved = await state.library.pSaveEntry(open.book, open.type.prop, open.index, await open.pGetStored(), pConfirm);
+	const before = open.saved;
+	let moved = 0;
+	const saved = await open.pSave(async ent => {
+		const result = await state.library.pSaveEntry(open.book, open.type.prop, open.index, ent, pConfirm);
+		moved = result?.moved;
+		return result?.ent;
+	});
 	if (!saved) return false;
-	open.saved = saved.ent;
-	open.stored = saved.ent;
+	const updated = await pUpdateVersions(open, before);
 	state.list.draw();
 	drawHead();
 	updateDirty();
-	toast(`Saved "${saved.ent.name}".${saved.moved ? ` ${saved.moved} creature(s) based on it now use the new name.` : ""}`);
+	const more = [updated && ` Its versions are up to date too.`, moved && ` ${moved === 1 ? "1 other entry uses" : `${moved} other entries use`} the new name.`];
+	toast(`Saved "${open.type.displayName(saved)}".${more.filter(Boolean).join("")}`);
 	return true;
 });
+
+/** After an item changed: offer to change its "+1" versions as well. Gives how many were. */
+async function pUpdateVersions ({type, book, saved}, before) {
+	const outdated = type.versions?.getOutdated(book, before, saved) ?? [];
+	if (!outdated.length || !await pConfirm({
+		title: "Update its versions too?",
+		text: `${outdated.map(({index}) => `"${book.data[type.prop][index].name}"`).join(", ")} ${outdated.length > 1 ? "were" : "was"} made from this item. Updating makes them like it again, with their own bonus and rarity. Anything you changed only there is lost.`,
+		yes: "Update them",
+	})) return 0;
+	for (const {index, ent} of outdated) await state.library.pSaveEntry(book, type.prop, index, ent, pConfirm);
+	return outdated.length;
+}
 
 /** Add an entry to a book and open it. */
 const pAdd = (book, type, ent) => pTry("Can't create this", async () => {
 	if (!await pLeave()) return;
 	closeEntry();
-	await pOpenEntry(book, type, await state.library.pAdd(book, type.prop, {...ent, name: book.uniqueName(type.prop, ent.name)}));
+	await pOpenEntry(book, type, await state.library.pAdd(book, type.prop, book.withUniqueName(type.prop, ent)));
 	ui.entry.querySelector(".form input")?.select();
 });
 
 const pNew = async type => {
 	const book = state.list.scope === state.book ? state.book : await pAskBook({library: state.library, book: state.book, title: `New ${type.label.toLowerCase()}`});
-	if (book) await pAdd(book, type, type.create(book.id));
+	if (book) await pAdd(book, type, await type.pCreate(book, state.database));
 };
 
 /** Put a copy of a row's entry in a book the user picks, and open it. `full` is the entry as the copy should be. */
@@ -157,7 +178,7 @@ async function pCopy ({type, book: from, ent: original, source}, full) {
 	const answer = await pAskCopy({library: state.library, book: state.book, name: full.name, canBase: type.canCopy});
 	if (!answer) return false;
 	const {book, isBased} = answer;
-	let ent = {...type.toOwn(full, book.id), name: book.uniqueName(type.prop, full.name)};
+	let ent = book.withUniqueName(type.prop, type.toOwn(full, book.id));
 	if (isBased) {
 		if (!from && isSame(ent.fluff, original.fluff)) delete ent.fluff; // the site keeps official lore elsewhere
 		ent = await state.database.pMakeCopy(type.prop, ent, {name: ent.name, source: book.id, _copy: {name: original.name, source}});
@@ -165,12 +186,11 @@ async function pCopy ({type, book: from, ent: original, source}, full) {
 	const index = await state.library.pAdd(book, type.prop, ent);
 	closeEntry();
 	await pOpenEntry(book, type, index);
-	toast(`Copied "${ent.name}" to ${book.name}.`);
+	toast(`Copied "${type.displayName(ent)}" to ${book.name}.${type.prop === "class" ? " Its subclasses stay with the original: copy the ones you want too." : ""}`);
 	return true;
 }
 
 const pCopyRow = row => pTry("Can't copy this", async () => {
-	if (row.type.hasParts) throw new FormError(`A ${row.type.label.toLowerCase()} can't be copied yet: its features have to come along, which needs the ${row.type.label.toLowerCase()} editor.`);
 	if (!await pLeave()) return;
 	const full = await state.database.pGetFull(row);
 	await pCopy({...row, ent: full}, full);
@@ -185,13 +205,14 @@ const pDuplicate = () => pTry("Can't duplicate this", async () => {
 
 const pRemove = () => pTry("Can't delete this", async () => {
 	const {book, type, index, saved} = state.open;
-	const copies = type.canCopy ? state.library.findCopies(type.prop, saved.name, saved.source ?? book.id) : [];
-	const warning = copies.length ? ` ${copies.map(it => it.ent.name).slice(0, 5).join(", ")}${copies.length > 5 ? "..." : ""} will stop working on the site, because ${copies.length === 1 ? "it is" : "they are"} based on it.` : "";
-	if (!await pConfirm({title: `Delete "${saved.name}"?`, text: `It is removed from ${book.name}.${warning}`, yes: "Delete", isDanger: true})) return;
+	const users = state.library.findUsers(type, {...saved, source: saved.source ?? book.id}).filter(it => it.ent.name !== saved.name);
+	const names = users.slice(0, 5).map(it => it.type.displayName(it.ent)).join(", ");
+	const warning = users.length ? ` ${names}${users.length > 5 ? ` and ${users.length - 5} more` : ""} still ${users.length === 1 ? "refers" : "refer"} to it, and won't work right without it.` : "";
+	if (!await pConfirm({title: `Delete "${type.displayName(saved)}"?`, text: `It is removed from ${book.name}${type.parts ? " with all its features" : ""}.${warning}`, yes: "Delete", isDanger: true})) return;
 	await state.library.pRemove(book, type.prop, index);
 	closeEntry();
 	state.list.draw();
-	toast(`Deleted "${saved.name}".`);
+	toast(`Deleted "${type.displayName(saved)}".`);
 });
 
 const pSwitchJson = () => pTry("Can't switch", async () => {
@@ -286,7 +307,27 @@ const onChange = () => {
 	updatePreview();
 };
 /** What the form knows about its surroundings, see widgets.js. */
-const getContext = () => ({type: state.open.type, form: state.open.form, database: state.database, preview, copySection, resetSection});
+const getContext = () => ({type: state.open.type, form: state.open.form, database: state.database, preview, copySection, resetSection, versions: getVersions()});
+
+/** The "+1" versions of the open item, for drawVersions in widgets.js. */
+function getVersions () {
+	const {type, book} = state.open;
+	if (!type.versions || !book) return null;
+	const list = () => type.versions.getVersions(book, state.open.saved);
+	return {
+		list,
+		pAdd: num => pTry("Can't add this version", async () => {
+			const {open} = state;
+			if (await open.pIsChanged() && !await pSave()) return;
+			const lower = list().filter(it => it.num < num).map(it => it.index);
+			const ent = type.versions.makeVersion(open.saved, num);
+			await state.library.pAdd(book, type.prop, ent, Math.max(open.index, ...lower) + 1);
+			state.list.draw();
+			toast(`Added "${ent.name}" to ${book.name}.`, ["Open it", () => pOpenEntry(book, type, book.find(type.prop, ent))]);
+		}),
+		pOpen: index => pOpenEntry(book, type, index),
+	};
+}
 
 function drawEntry () {
 	const {open} = state;
@@ -332,7 +373,7 @@ addEventListener("beforeunload", evt => { if (document.body.classList.contains("
 
 async function pMain () {
 	if (!await pStart()) {
-		document.body.replaceChildren(h("div", {class: "empty"}, h("h1", {}, "Faleria Editor"), h("p", {}, "The editor runs on your own computer. In your copy of FaleriaTools, open tools/faleria-content.bat.")));
+		document.body.replaceChildren(h("div", {class: "empty"}, h("h1", {}, "Faleria Editor"), h("p", {}, "The editor runs on your own computer. In your copy of FaleriaTools, open the folder \"tools\" and double-click \"faleria-editor.bat\".")));
 		return;
 	}
 	const {library, errors} = await Library.pLoad();

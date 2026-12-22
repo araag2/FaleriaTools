@@ -37,7 +37,7 @@ export class Database {
 		Object.assign(this, {library, _pSite: pSite, _store: store, _cache: new Map(), _sources: {}});
 		this._pCopies = pSite.then(site => {
 			this._site = site;
-			return new Copies(site, (prop, name, source) => this.pFind(prop, name, source));
+			return new Copies(site, (...args) => this.pFind(...args));
 		});
 	}
 
@@ -53,26 +53,33 @@ export class Database {
 
 	// ----- Finding entries -----
 
-	/** The official entries of a type as they are stored. With a source, only the file of that book is read, if there is one. */
-	async _pGetOfficial ({prop, files = [], index}, source = null) {
+	/** The official entries of a type as they are stored, classes with their features. With a source, only the file of that book is read, if there is one. */
+	async _pGetOfficial ({prop, parts, files = [], index}, source = null) {
 		if (index) {
 			const byBook = await this.pRead(index);
 			const only = source && Object.keys(byBook).find(it => isSameText(it, source));
 			files = (only ? [byBook[only]] : Object.values(byBook)).map(file => index.replace(/[^/]*$/, file));
 		}
-		return (await Promise.all(files.map(async file => (await this.pRead(file))[prop] ?? []))).flat();
+		return (await Promise.all(files.map(async file => {
+			const data = await this.pRead(file);
+			const ents = data[prop] ?? [];
+			return parts ? parts.join(ents, data[parts.prop] ?? []) : ents;
+		}))).flat();
 	}
 
-	/** Any entry as it is stored, or undefined. */
-	async pFind (prop, name, source) {
+	/** Any entry as it is stored, or undefined. `like` tells apart those with the same name, such as {className: "Fighter", classSource: "XPHB"}. */
+	async pFind (prop, name, source, like = {}) {
+		if (!name || !source) return undefined;
 		const own = this.library.findEntry(prop, name, source);
 		if (own) return own;
-		const byKey = await this._pOnce(`find ${keyOf(prop, source)}`, async () => new Map((await this._pGetOfficial(getType(prop), source)).map(ent => [keyOf(ent.name, ent.source), ent])));
-		return byKey.get(keyOf(name, source));
+		const type = getType(prop);
+		const byKey = await this._pOnce(`find ${keyOf(prop, source)}`, async () => Map.groupBy(await this._pGetOfficial(type, source), ent => keyOf(ent.name, ent.source)));
+		const found = byKey.get(keyOf(name, source)) ?? [];
+		return found.find(ent => type.scope.every(k => !(k in like) || ent[k] === like[k])) ?? found[0];
 	}
 
 	getOwnRows (books = this.library.books) {
-		return books.flatMap(book => book.props.flatMap(prop => book.data[prop].map((ent, index) => toRow(getType(prop), ent, ent.source ?? book.id, book, index))));
+		return books.flatMap(book => book.props.map(getType).flatMap(type => book.getEntries(type).map(({ent, index}) => toRow(type, ent, ent.source ?? book.id, book, index))));
 	}
 
 	/** Rows of the given types (or all), from every book. */
@@ -80,20 +87,20 @@ export class Database {
 		await this._pCopies; // the site's code also names the books
 		const official = await Promise.all(props.map(prop => this._pOnce(`rows ${prop}`, async () => {
 			const type = getType(prop);
-			return (await this._pGetOfficial(type)).filter(ent => ent.name).map(ent => toRow(type, ent, ent.source));
+			return (await this._pGetOfficial(type)).map(ent => toRow(type, ent, ent.source));
 		})));
 		return [...this.getOwnRows().filter(it => props.includes(it.type.prop)), ...official.flat()];
 	}
 
-	/** Every named block of text (such as a creature's actions) in the entries of a type. A block that several have is listed once. */
-	async pGetBlocks (type) {
-		const ids = type.fields.filter(it => it.widget === "blocks").map(it => it.id);
+	/** Every named block of text (such as a creature's actions) in the entries of some types. A block that several have is listed once. */
+	async pGetBlocks (types) {
 		const out = new Map();
-		for (const row of findRows(await this.pGetRows([type.prop]), "")) {
-			const full = await this.pResolve(type.prop, row.ent).catch(() => row.ent);
-			for (const id of ids) {
-				for (const block of Array.isArray(full[id]) ? full[id] : []) {
-					if (!block?.name) continue;
+		for (const row of findRows(await this.pGetRows(types.map(it => it.prop)), "")) {
+			const full = await this.pResolve(row.type.prop, row.ent).catch(() => row.ent);
+			for (const {id, read} of row.type.fields.filter(it => it.widget === "blocks")) {
+				const blocks = read(full);
+				for (const block of Array.isArray(blocks) ? blocks : []) {
+					if (!block.name) continue;
 					const key = `${id} ${JSON.stringify(block)}`;
 					const known = out.get(key);
 					if (known) known.others++;
@@ -125,7 +132,8 @@ export class Database {
 		if (book) return full;
 		await type.pComplete?.(full, path => this.pRead(path));
 		const site = await this._pSite;
-		const fluff = await site.Renderer.utils.pGetFluff({entity: site.JSON.parse(JSON.stringify(ent)), fluffProp: `${type.fluffProp ?? type.prop}Fluff`});
+		const entity = {...ent, name: type.getFluffName?.(ent) ?? ent.name};
+		const fluff = await site.Renderer.utils.pGetFluff({entity: site.JSON.parse(JSON.stringify(entity)), fluffProp: `${type.fluffProp ?? type.prop}Fluff`});
 		const {entries, images} = JSON.parse(JSON.stringify(fluff ?? {}));
 		if (entries?.length || images?.length) full.fluff = {...(entries?.length ? {entries} : {}), ...(images?.length ? {images} : {})};
 		return full;

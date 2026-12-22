@@ -1,12 +1,40 @@
 import * as defaultStore from "./store.js";
 import {FormError, clone} from "./fields.js";
+import {allTypes, getOwnerType, getType} from "./types/index.js";
 import {getBase} from "./copies.js";
-import {getType} from "./types/index.js";
 
 /** The custom books in homebrew/ and every change to their entries. Nothing here touches the page. */
 
 const FOLDER = "homebrew/";
 const isSameText = (a, b) => String(a ?? "").toLowerCase() === String(b ?? "").toLowerCase();
+
+/**
+ * The entries of a type as the editor shows them: [{ent, index}], where `index` is the position in the file.
+ * A class has its features with it. Features are only listed by themselves if their class isn't in the book.
+ */
+function getEntries (data, id, {prop, parts}) {
+	const ents = data[prop] ?? [];
+	const owner = getOwnerType(prop);
+	if (parts) return parts.join(ents, data[parts.prop] ?? [], id).map((ent, index) => ({ent, index}));
+	const all = ents.map((ent, index) => ({ent, index}));
+	if (!owner) return all;
+	const owners = data[owner.prop] ?? [];
+	return all.filter(({ent}) => !owners.some(it => owner.parts.isOwner(it, ent, id)));
+}
+
+/** Put an entry in a book's data, with its features where the site wants them. It replaces the one at `index`, or goes before it if it `isNew`. */
+function putEntry (data, id, {prop, parts}, index, ent, isNew = false) {
+	const list = data[prop] ??= [];
+	if (parts) {
+		const {main, features} = parts.split(ent, id, isNew ? ent : list[index]);
+		if (features) {
+			const owners = isNew ? [main] : [list[index], main];
+			data[parts.prop] = [...(data[parts.prop] ?? []).filter(it => !owners.some(owner => parts.isOwner(owner, it, id))), ...features];
+		}
+		ent = main;
+	}
+	list.splice(index, isNew ? 0 : 1, ent);
+}
 
 export class Book {
 	constructor (path, {data, version}) {
@@ -23,18 +51,39 @@ export class Book {
 	/** The types of entry in this book. */
 	get props () { return Object.keys(this.data).filter(k => !k.startsWith("_") && Array.isArray(this.data[k]) && this.data[k].length); }
 
-	/** The position of an entry by name, or -1. `except` is the position of an entry to leave out. */
-	find (prop, name, except = -1) {
-		return (this.data[prop] ?? []).findIndex((ent, i) => i !== except && isSameText(ent.name, name) && isSameText(ent.source ?? this.id, this.id));
+	/** [{ent, index}] of a type, see above. */
+	getEntries (type) { return getEntries(this.data, this.id, type); }
+
+	getEntry (type, index) { return this.getEntries(type).find(it => it.index === index)?.ent; }
+
+	/**
+	 * The position of the entry with the same name as `ent` (or the same `key`), or -1. Subraces also need the same race, and so on (`scope`).
+	 * `except` is the position of an entry to leave out.
+	 */
+	find (prop, ent, except = -1, key = "name") {
+		const keys = [key, ...getType(prop).scope];
+		return (this.data[prop] ?? []).findIndex((it, i) => i !== except && isSameText(it.source ?? this.id, this.id) && keys.every(k => isSameText(it[k], ent[k])));
 	}
 
-	/** `name`, or "name 2", "name 3"... if that is taken. */
-	uniqueName (prop, name) {
-		for (let i = 1; ; i++) {
-			const out = i > 1 ? `${name} ${i}` : name;
-			if (this.find(prop, out) < 0) return out;
+	/** The entry with a name that isn't taken: "name", or "name 2", "name 3"... */
+	withUniqueName (prop, ent) {
+		const out = {...ent};
+		for (const key of Object.keys(getType(prop).uniqueKeys)) {
+			for (let i = 2; out[key] && this.find(prop, out, -1, key) >= 0; i++) out[key] = `${ent[key]}${key === "abbreviation" ? "" : " "}${i}`;
 		}
+		return out;
 	}
+}
+
+/** [{type, index, ent, pointers}] of the entries that refer to one, and where they do. */
+function findUsers (data, id, {prop, idKey}, {[idKey]: name, source}) {
+	return allTypes().flatMap(type => getEntries(data, id, type).map(({ent, index}) => ({
+		id,
+		type,
+		index,
+		ent,
+		pointers: type.pointers(ent).filter(it => it.prop === prop && isSameText(it.name, name) && isSameText(it.source, source)),
+	}))).filter(it => it.pointers.length);
 }
 
 /**
@@ -42,7 +91,7 @@ export class Book {
  * `_meta.internalCopies` for this one. Adds what is missing.
  */
 function updateCopyMeta (id, data) {
-	for (const prop of Object.keys(data).filter(k => getType(k).canCopy)) {
+	for (const prop of Object.keys(data).filter(k => !k.startsWith("_") && Array.isArray(data[k]))) {
 		const sources = [...new Set(data[prop].map(ent => getBase(ent)?.source).filter(Boolean))].sort();
 		if (sources.some(it => isSameText(it, id))) {
 			const list = data._meta.internalCopies ??= [];
@@ -79,16 +128,14 @@ export class Library {
 	/** An entry in any book by name and source, or undefined. */
 	findEntry (prop, name, source) {
 		for (const book of this.books) {
-			const ent = (book.data[prop] ?? []).find(it => isSameText(it.name, name) && isSameText(it.source ?? book.id, source));
-			if (ent) return ent;
+			const index = (book.data[prop] ?? []).findIndex(it => isSameText(it.name, name) && isSameText(it.source ?? book.id, source));
+			if (index >= 0) return book.getEntry(getType(prop), index);
 		}
 	}
 
-	/** [{book, index, ent}] of the entries in any book that are based on this one. */
-	findCopies (prop, name, source) {
-		return this.books.flatMap(book => (book.data[prop] ?? [])
-			.map((ent, index) => ({book, index, ent}))
-			.filter(({ent}) => isSameText(getBase(ent)?.name, name) && isSameText(getBase(ent)?.source, source)));
+	/** The entries of any book that refer to this one: creatures based on it, the subclasses of a class, and so on. */
+	findUsers (type, ent) {
+		return this.books.flatMap(book => findUsers(book.data, book.id, type, ent));
 	}
 
 	/** Change a book: `change` edits a copy of its data, which only counts once it is saved. */
@@ -111,50 +158,59 @@ export class Library {
 
 	/** Add an entry, at the end or at `index`, and return its position. */
 	async pAdd (book, prop, ent, index = book.data[prop]?.length ?? 0) {
-		await this.pUpdate(book, data => (data[prop] ??= []).splice(index, 0, ent));
+		await this.pUpdate(book, data => putEntry(data, book.id, getType(prop), index, ent, true));
 		return index;
 	}
 
 	/**
-	 * Save an edited entry. Returns {ent, moved}: the entry as stored, and how many entries based on it now point to its new name.
+	 * Save an edited entry. Returns {ent, moved}: the entry as it is now, and how many others were changed to follow its new name.
 	 * `pConfirm({title, text, yes})` asks the user; null is returned if they cancel.
 	 */
 	async pSaveEntry (book, prop, index, ent, pConfirm) {
+		const type = getType(prop);
 		const old = book.data[prop][index];
-		ent = {...ent, name: String(ent.name ?? "").trim()};
-		if (!ent.name) throw new FormError("The entry needs a name.");
+		ent = {...ent};
+		if ("name" in ent) ent.name = String(ent.name ?? "").trim();
+		if (!ent.name && old.name) throw new FormError("The entry needs a name."); // some subraces have none
 		if (!("source" in ent)) ent.source = book.id;
 		if (ent.source !== book.id && !await pConfirm({
 			title: "Different source",
 			text: `This entry's source is "${ent.source}", not this book's ID ("${book.id}"). It won't be listed under this book on the site.`,
 			yes: "Save anyway",
 		})) return null;
-		if (book.find(prop, ent.name, index) >= 0) throw new FormError(`This book already has a ${getType(prop).label.toLowerCase()} named "${ent.name}".`);
+		for (const [key, label] of Object.entries(type.uniqueKeys)) {
+			if ((ent[key] || key === "name") && book.find(prop, ent, index, key) >= 0) throw new FormError(`This book already has ${/^[aeio]/i.test(type.label) ? "an" : "a"} ${type.label.toLowerCase()} with the ${label} "${ent[key] ?? ""}".`);
+		}
 
-		await this.pUpdate(book, data => data[prop][index] = ent);
-		const moved = getType(prop).canCopy ? await this._pRenameBase(prop, [old.name, old.source ?? book.id], [ent.name, ent.source]) : 0;
-		return {ent, moved};
-	}
-
-	/** Point the entries based on a renamed entry at its new name. */
-	async _pRenameBase (prop, [oldName, oldSource], [name, source]) {
-		if (oldName === name && oldSource === source) return 0;
-		const copies = this.findCopies(prop, oldName, oldSource);
-		for (const book of new Set(copies.map(it => it.book))) {
-			await this.pUpdate(book, data => {
-				for (const it of copies.filter(it => it.book === book)) Object.assign(data[prop][it.index]._copy, {name, source});
+		const {idKey} = type;
+		const isMoved = (old[idKey] ?? "") !== (ent[idKey] ?? "") || (old.source ?? book.id) !== ent.source;
+		const users = isMoved ? this.findUsers(type, {...old, source: old.source ?? book.id}) : [];
+		for (const it of new Set([book, ...this.books.filter(({id}) => users.some(user => user.id === id))])) {
+			await this.pUpdate(it, data => {
+				if (it === book) putEntry(data, book.id, type, index, ent);
+				if (!isMoved) return;
+				for (const user of findUsers(data, it.id, type, {...old, source: old.source ?? book.id})) {
+					user.pointers.forEach(pointer => pointer.move(ent[idKey], ent.source));
+					putEntry(data, it.id, user.type, user.index, user.ent);
+				}
 			});
 		}
-		return copies.length;
+		return {ent: book.getEntry(type, index), moved: users.length};
 	}
 
 	pDuplicate (book, prop, index) {
-		const ent = clone(book.data[prop][index]);
-		ent.name = book.uniqueName(prop, `${ent.name} (copy)`);
-		return this.pAdd(book, prop, ent, index + 1);
+		const type = getType(prop);
+		const ent = clone(book.getEntry(type, index));
+		// A second key that is the same as the name, such as a subclass's short name, stays so
+		for (const key of Object.keys(type.uniqueKeys).reverse()) if (key !== "abbreviation" && ent[key]) ent[key] = `${ent[key]} (copy)`;
+		return this.pAdd(book, prop, book.withUniqueName(prop, ent), index + 1);
 	}
 
 	pRemove (book, prop, index) {
-		return this.pUpdate(book, data => data[prop].splice(index, 1));
+		const {parts} = getType(prop);
+		return this.pUpdate(book, data => {
+			const [ent] = data[prop].splice(index, 1);
+			if (parts && data[parts.prop]) data[parts.prop] = data[parts.prop].filter(it => !parts.isOwner(ent, it, book.id));
+		});
 	}
 }

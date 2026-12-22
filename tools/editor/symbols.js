@@ -1,11 +1,11 @@
 import {h} from "./dom.js";
 
 /**
- * An icon and a color for each damage type, condition, skill and creature type.
+ * An icon and a color for each damage type, condition, skill, ability, creature type, school of magic and rarity.
  * Icons are from the icon font that the site already uses; a color is a hue (0-360) and how strong it is (0-0.2).
  */
 
-const [STR, DEX, INT, WIS, CHA] = [[28, 0.13], [150, 0.11], [262, 0.13], [205, 0.09], [335, 0.13]];
+const [STR, DEX, CON, INT, WIS, CHA] = [[28, 0.13], [150, 0.11], [60, 0.09], [262, 0.13], [205, 0.09], [335, 0.13]];
 
 const SYMBOLS = {
 	damage: {
@@ -61,6 +61,32 @@ const SYMBOLS = {
 		"performance": ["music", ...CHA],
 		"persuasion": ["comments", ...CHA],
 	},
+	ability: {
+		strength: ["dumbbell", ...STR],
+		dexterity: ["person-running", ...DEX],
+		constitution: ["heart-pulse", ...CON],
+		intelligence: ["brain", ...INT],
+		wisdom: ["eye", ...WIS],
+		charisma: ["comments", ...CHA],
+	},
+	school: {
+		abjuration: ["shield-halved", 230, 0.13],
+		conjuration: ["hat-wizard", 60, 0.13],
+		divination: ["eye", 205, 0.1],
+		enchantment: ["heart", 350, 0.15],
+		evocation: ["burst", 28, 0.16],
+		illusion: ["ghost", 300, 0.13],
+		necromancy: ["skull", 145, 0.12],
+		transmutation: ["arrows-rotate", 82, 0.12],
+	},
+	rarity: {
+		"common": ["gem", 250, 0.02],
+		"uncommon": ["gem", 145, 0.14],
+		"rare": ["gem", 255, 0.15],
+		"very rare": ["gem", 300, 0.16],
+		"legendary": ["gem", 60, 0.15],
+		"artifact": ["gem", 28, 0.17],
+	},
 	creature: {
 		aberration: ["eye", 300, 0.12],
 		beast: ["paw", 60, 0.08],
@@ -79,7 +105,7 @@ const SYMBOLS = {
 	},
 };
 
-/** The [icon, hue, strength] of something, or undefined. `kind` is "damage", "condition", "skill" or "creature". */
+/** The [icon, hue, strength] of something, or undefined. `kind` is one of the above. */
 const find = (kind, name) => typeof name === "string" ? SYMBOLS[kind]?.[name.toLowerCase()] : undefined;
 
 /** Its icon, or null if it has none. */
