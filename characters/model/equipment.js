@@ -24,6 +24,8 @@ export const isArmor = item => ["LA", "MA", "HA"].includes(typeOf(item));
 export const isShield = item => typeOf(item) === "S";
 export const isWeapon = item => ["M", "R"].includes(typeOf(item)) && !!(item.dmg1 || item.weaponCategory);
 export const hasProperty = (item, letter) => (item.property ?? []).some(it => (it.uid ?? it).split("|")[0] === letter);
+/** Whether two items can't be worn together: two armors, or two shields. */
+export const isSameSlot = (a, b) => (isArmor(a) && isArmor(b)) || (isShield(a) && isShield(b));
 /** Whether an item does what it does: it is worn or held, and attuned to if it has to be. */
 export const isActive = item => item.isWorn && (!item.reqAttune || item.isAttuned);
 
@@ -127,7 +129,7 @@ export function readStartingEquipment (reader) {
 				step: "equipment",
 				from: source.label,
 				label: "Start with",
-				kind: "option",
+				kind: "equipment",
 				options: () => [{value: "items", label: "Equipment"}, {value: "gold", label: `${average} gp to buy it`}],
 			})[0] === "gold";
 			if (isGold) copper += average * 100;

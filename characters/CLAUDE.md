@@ -1,0 +1,48 @@
+# Faleria Characters
+
+A character creator and sheet for players: `characters/index.html` on the site, for computers and phones. Plain ES modules: no framework, no build step, no packages. It uses the site's own code and data, so players choose from exactly what the website shows. What is planned next is at the end.
+
+```bash
+volta run --node 24 node --test characters/tests/*.test.mjs   # about 6 seconds
+```
+To try it, serve the repository (see the main `CLAUDE.md`) and open `/characters/`. The Faleria Editor's server also serves it, with the books as they are being edited: `http://127.0.0.1:5051/characters/`.
+
+## The main idea
+
+A character file stores **decisions, not results** (`model/character.js`): what was picked, what happened in play, the items, and the player's own changes. `build(character, books)` makes the sheet from that, again after every change, in a few milliseconds. So a correction in a book reaches every character, and leveling down and up again brings the picks back.
+
+Three small formats carry everything:
+- **Choice** (`model/choices.js`): `{id, step, label, kind, count, options, picked}`. One component, `creator/choice.js`, draws them all. The `id` is where the picks are stored: never change how an id is made without an upgrade in `character.js`.
+- **Bonus** (`model/bonuses.js`): `{to: "ac", value: "10 + dex + con", when: "no armor"}`.
+- **Uses**: `{max: "prof", per: "long"}`.
+
+The books only describe in words what most features do. For official ones, `model/feature-rules.js` has the bonuses and uses; for our own books they are on the entry, in `foundryFlags.faleria`, which the Faleria Editor writes ("In the character app").
+
+## What is where
+
+| File | What it does |
+|---|---|
+| `app.js` | Starts, and shows what the address says: the list, `#<id>` a sheet, `#<id>/create/<step>` the creator. |
+| `session.js` | The open character. Everything changes through `session.change(fn)`: it builds, saves, draws again, and can be undone. |
+| `store.js` | The only file that saves (in the browser, IndexedDB). Online saving would go here. |
+| `books.js`, `texts.js` | The only files that use the site's code: entries, and their texts, facts and pictures. |
+| `model/` | The rules. Nothing here touches the page, so the tests run it in Node. |
+| `creator/` | `steps.js` lists the steps; one file for each kind of step. |
+| `sheet/` | The header, and the cards (`CARDS` in `cards.js`). |
+| `details.js` | The panel that shows a text, or where a number comes from. |
+| `view.js`, `../tools/shared/` | Small parts of the page; the latter are shared with the editor. |
+| `tests/` | `build.test.mjs` has numbers checked by hand against the books. `classes.test.mjs` builds every class and subclass at every level. |
+
+## Good to know
+
+- **Faleria rules:** point buy (27) or the standard array, then +2/+1 or +1/+1/+1 on any stats. The ability bonuses of races and backgrounds and the origin feats of 2024 backgrounds are left out on purpose. A level 0 Aspiration gives its hit points, proficiencies and features only until level 1, and then a feat.
+- Rules warn, they never block: the table decides.
+- Refs are "Name|SOURCE", and subclasses go by their short name. An entry that is hidden or gone still opens the character, with a note in `sheet.missing`.
+- Everything is drawn again after a change (`redraw` in `view.js`). Give what can have the focus a `data-key`, and keep what the page must remember in `session.ui`.
+- **A character file can come from someone else.** Texts only reach the page through `toText`, which removes everything that could run. Never put text from a character in `innerHTML`.
+- The page has `<base href="../">`, as the site's code looks for its data from the root: `<a href="#...">` doesn't work, set `location.hash`.
+- A change should show within 0.1 seconds, also with all spells listed. Check at full, half and phone width, light and dark.
+
+## Planned
+
+Levels 2–20 with rules for all classes and subclasses; the other tabs, rests, spell slots, rolls; arranging and recoloring cards, own cards and items; offline use and installing. Later: an encounter tracker that uses `books.js` and `build`.

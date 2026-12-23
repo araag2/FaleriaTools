@@ -1,6 +1,6 @@
 /**
  * Everything a character can be made of: the official content and the custom books, as the website loads them.
- * The only file that uses the site's own code. A `ref` names an entry: "Fighter|PHB", in any case.
+ * Only this file and texts.js use the site's own code. A `ref` names an entry: "Fighter|PHB", in any case.
  */
 import {subclassRef} from "./model/character.js";
 
@@ -55,14 +55,16 @@ export class Books {
 
 	/** What players can choose from: everything the website shows, by name. */
 	list (kind) {
-		return this.#visible[kind] ??= (this.#lists[kind] ?? [])
+		if (!this.#lists[kind]) return []; // not loaded yet
+		return this.#visible[kind] ??= this.#lists[kind]
 			.filter(it => !this.#isHidden(kind, it))
 			.sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source));
 	}
 
 	#isHidden (kind, ent) {
-		const toHash = UrlUtil.URL_TO_HASH_BUILDER[kind];
-		return ExcludeUtil.isExcluded(toHash ? toHash(ent) : UrlUtil.autoEncodeHash(ent), ent.__prop ?? kind, ent.source);
+		const prop = ent.__prop ?? kind;
+		const toHash = UrlUtil.URL_TO_HASH_BUILDER[prop] ?? UrlUtil.URL_TO_HASH_GENERIC;
+		return ExcludeUtil.isExcluded(toHash(ent), prop, ent.source);
 	}
 
 	/** An entry, also if it is hidden now: a character may have it from before. Null if there is none. */
@@ -97,6 +99,3 @@ export class Books {
 		return this.#classesOf.get(spell);
 	}
 }
-
-/** The text of an entry as HTML. Links have data-vet-page, -source and -hash, so that the app can open them itself. */
-export const toHtml = entries => Renderer.get().setFirstSection(true).render({type: "entries", entries});

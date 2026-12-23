@@ -14,6 +14,7 @@ export function h (tag, props = {}, ...children) {
 
 const ICONS = {
 	add: "M12 5v14M5 12h14",
+	less: "M5 12h14",
 	search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4",
 	more: "M6 12h.01M12 12h.01M18 12h.01",
 	open: "M9 6l6 6-6 6",

@@ -2,7 +2,7 @@
  * The character file. It stores what was decided, not what follows from it: build.js works that out.
  *
  *   levels   one row per level, in the order they were taken: {class: "Fighter|PHB", hp: 7}, without `hp` for the average.
- *            None at all is level 0.
+ *            None at all is level 0. The class is null until one is picked.
  *   picks    what was picked for each choice, by the choice's id (see choices.js)
  *   items    null until play starts: until then, they follow from the equipment picks
  *   changes  the player's changes to features and numbers, by id: {name, color, icon, text, uses, isHidden, ...}

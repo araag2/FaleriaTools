@@ -2,7 +2,7 @@ import {Total, calculate} from "./bonuses.js";
 import {classesOf} from "./character.js";
 import {Reader} from "./choices.js";
 import {DAMAGE_TYPES, hasProperty, isActive, isArmor, isProficientWith, isShield, isWeapon, kindOf, matchesWeapon, readStartingEquipment, typeOf} from "./equipment.js";
-import {ABILITIES, ABILITY_NAMES, POINTS, SKILLS, averageOf, isBonusComplete, isStandardArray, modifier, pointsSpent, proficiencyBonus, sentence} from "./rules.js";
+import {ABILITIES, ABILITY_NAMES, POINTS, SKILLS, averageOf, isBonusComplete, isStandardArray, modifier, pointsSpent, proficiencyBonus, requirementsOf, sentence} from "./rules.js";
 import {readSpellcasting} from "./spellcasting.js";
 
 /**
@@ -252,7 +252,7 @@ function getUnarmedStrike (context) {
 
 function getTitle (character, reader) {
 	if (!reader.level) return reader.aspiration ? `Level 0 · ${reader.aspiration.ent.name}` : "Level 0";
-	return classesOf(character).map(({ref, level}) => `${nameOfClass(reader, ref)} ${level}`).join(" / ");
+	return classesOf(character).map(({ref, level}) => ref ? `${nameOfClass(reader, ref)} ${level}` : `Level ${level}`).join(" / ");
 }
 const nameOfClass = (reader, ref) => reader.classes.find(it => it.ref === ref)?.ent.name ?? ref.split("|")[0];
 
@@ -268,18 +268,10 @@ function getWarnings (character, reader, sheet) {
 	if (!isBonusComplete(bonus)) out.push({step: "stats", text: "The bonus is +2 and +1, or +1 three times.", isOpen: true});
 	if (reader.classes.length > 1) {
 		for (const {ent} of reader.classes) {
-			const groups = getRequirements(ent);
+			const groups = requirementsOf(ent);
 			if (groups.every(group => group.some(([id, score]) => sheet.abilities[id].score >= score))) continue;
 			out.push({step: "class", text: `Multiclassing with ${ent.name} needs ${groups.map(group => group.map(([id, score]) => `${ABILITY_NAMES[id]} ${score}`).join(" or ")).join(" and ")}.`});
 		}
 	}
 	return out;
-}
-
-/** The scores a class needs for multiclassing: one of each group. The 2024 classes need 13 in their primary abilities. */
-function getRequirements (ent) {
-	const toPairs = req => Object.entries(req).filter(([id]) => id in ABILITY_NAMES).map(([id, score]) => [id, score === true ? 13 : score]);
-	const primary = ent.primaryAbility ?? [];
-	const {or = primary.length > 1 ? primary : [], ...all} = ent.multiclassing?.requirements ?? (primary.length === 1 ? primary[0] : {});
-	return [...toPairs(all).map(pair => [pair]), ...(or.length ? [or.flatMap(toPairs)] : [])];
 }

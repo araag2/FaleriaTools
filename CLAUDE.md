@@ -77,6 +77,7 @@ volta run --node 24 node node_modules/5etools-utils/bin/lint-js.js <files...>
 | `js/faleria.js` | ours | `FaleriaUtil`: loads the config; `isFaleriaSource`, `isDisabledSource`, `getSiteExcludes`, `getSourcePillDot`. Injects `sourceColors` as CSS inside upstream's `vetools` layer, with a more specific selector (`html .ve-source__ID`): `!important` in a layer beats unlayered `!important`, so an unlayered override would lose. Loaded on every page right after `js/utils.js`. |
 | `node/faleria-patch.js` | ours | Branding rules + code hooks into upstream files (see below). |
 | `tools/` | ours | The **Faleria Editor**: a local web app (`tools/editor/`, plain ES modules) with a small Python server (`tools/server.py`, stdlib only) that edits the custom books and `faleria-config.json`. Start it with `tools/faleria-editor.bat`; `faleria-content.bat` and `faleria-manager.bat` open the same app. **How it is built, and how to add a type or a form, is in [`tools/CLAUDE.md`](tools/CLAUDE.md): read that before changing it.** User guide: `tools/README.md`. Tests: `tools/tests/`. The user commits and pushes what it changes. |
+| `characters/` | ours | **Faleria Characters**: the character creator and sheet for players, a page of the site. How it is built: [`characters/CLAUDE.md`](characters/CLAUDE.md). It shares `tools/shared/` with the editor. |
 
 **Terminology:** the site shows races as **"Mortal Types"**. The rules in `RULES` (region "Faleria terminology") change only labels: the nav menu, page title (template config), home page tile, `UrlUtil.PG_TO_NAME` and the search category name. URLs (`races.html`), data props (`race`, `subrace`), filters and the editor keep "race". Never hand-edit `races.html`; regenerate it.
 
@@ -96,11 +97,11 @@ The fork is **upstream + `node/faleria-patch.js` + our own files** (the "ours" r
 ```bash
 git fetch upstream --tags
 git checkout -b sync/upstream-vX.Y.Z upstream/main      # fresh upstream tree
-git checkout main -- CLAUDE.md node/faleria-patch.js js/faleria.js faleria-config.json homebrew tools   # bring our files across (homebrew/ overwrites upstream's empty index)
+git checkout main -- CLAUDE.md node/faleria-patch.js js/faleria.js faleria-config.json homebrew tools characters   # bring our files across (homebrew/ overwrites upstream's empty index)
 node node/faleria-patch.js                               # branding + hooks; rules marked (!) or a non-zero exit need fixing
 volta run --node 24 node node/generate-pages.js          # must produce NO further diff (templates == HTML)
 volta run --node 24 node test/test-all.js
-volta run --node 24 node --test tools/tests/*.test.mjs   # the editor uses the site's code and data
+volta run --node 24 node --test tools/tests/*.test.mjs characters/tests/*.test.mjs   # the editor uses the site's code and data
 git add -A && git commit -m "Sync with upstream vX.Y.Z + FaleriaTools patches"
 git merge -s ours main -m "Merge old main (superseded by upstream vX.Y.Z sync)"  # lets main fast-forward, no force-push
 git checkout main && git merge --ff-only sync/upstream-vX.Y.Z

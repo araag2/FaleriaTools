@@ -81,7 +81,7 @@ export class Reader {
 		const isLevelZero = this.level === 0;
 		for (const [i, feature] of (data[isLevelZero ? "features" : "keeps"] ?? []).entries()) this.#addFeature(feature, source, {kind: "aspiration", rules: isLevelZero && i === 0 ? rules : null});
 		if (isLevelZero) {
-			this.#readGrants(data, source);
+			this.#readGrants({...data, feats: null}, source); // its feats are for later
 			if (!data.features?.length) this.#addBonuses(rules, source);
 		} else if (data.feats?.length) this.#chooseFeat({id: "aspiration/feat", label: data.keeps?.[0]?.name ?? "Feat", options: data.feats}, source);
 	}

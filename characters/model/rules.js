@@ -76,3 +76,11 @@ export function atLevel (progression, level) {
 	const reached = Object.keys(progression ?? {}).map(Number).filter(it => it <= level);
 	return reached.length ? progression[Math.max(...reached)] : 0;
 }
+
+/** The scores a class needs for multiclassing: one of each group. The 2024 classes need 13 in their primary abilities. */
+export function requirementsOf (ent) {
+	const toPairs = req => Object.entries(req).filter(([id]) => id in ABILITY_NAMES).map(([id, score]) => [id, score === true ? 13 : score]);
+	const primary = ent.primaryAbility ?? [];
+	const {or = primary.length > 1 ? primary : [], ...all} = ent.multiclassing?.requirements ?? (primary.length === 1 ? primary[0] : {});
+	return [...toPairs(all).map(pair => [pair]), ...(or.length ? [or.flatMap(toPairs)] : [])];
+}

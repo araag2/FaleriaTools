@@ -141,6 +141,7 @@ test("Aspiration: playable at level 0, and what is left of it later", () => {
 	let sheet = sheetOf(character);
 	check(sheet, {hp: 6 + 1 + 1, ac: 12, attacks: ["Unarmed strike 3 1d4 + 2"]});
 	assert.deepEqual([sheet.title, sheet.prof, sheet.level], ["Level 0 · Young Adventurer", 1, 0]);
+	assert.deepEqual(sheet.missing, []);
 	assert.deepEqual(sheet.hp.parts, [["Young Adventurer (d6)", 6], ["Constitution", 1], ["Young Blood", 1]]);
 	assert.deepEqual(sheet.items.map(it => `${it.count} ${it.name}`), ["1 Common Clothes", "2 Rations (1 day)", "1 Waterskin", "1 Trinket"]);
 	assert.deepEqual(sheet.coins, {gp: 5});
