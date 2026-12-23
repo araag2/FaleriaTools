@@ -1,0 +1,116 @@
+import {keptOf, rollD20, rollDice, shortDice} from "../dice.js";
+import {DAMAGE_TYPES} from "../equipment.js";
+import {find} from "./encounter.js";
+import {saveOf} from "../creatures.js";
+
+/**
+ * All damage and healing goes the same way: a roll, those it is for, and what it does to each.
+ *
+ * A roll is {name, by, hit, damage, save, kind}. `by` is the id of who does it, or null.
+ *   `hit`     {bonus, dice, mode}, or null if it isn't an attack. Two dice are always rolled, so that advantage can still be chosen afterwards.
+ *   `damage`  [{type, dice, rolls, extra, plus}], where `extra` are the dice that a critical hit adds
+ *   `save`    {ability, dc, isHalf}, or null
+ *   `kind`    "damage", "heal" or "temp"
+ *   `isCritical` is only there if the DM decided that
+ * A target is {id, die, verdict, share}. `die` is its d20 for a save. The last two are only there if the DM decided them:
+ *   `verdict` is "hit", "critical", "miss", "saved" or "failed", and `share` how much of the damage it takes: 0, 0.5, 1 or 2.
+ */
+
+const rollPart = ({dice, type}, random) => {
+	const {rolls, plus} = rollDice(dice, {random});
+	return {type, dice, rolls, extra: rollDice(dice, {random}).rolls, plus};
+};
+
+/** Roll something that a creature can do (one of its `parts`), or dice that the DM typed. `mode` is "Advantage", "Disadvantage" or null. */
+export const rollFor = ({name, hit = null, damage = [], save = null}, {by = null, mode = null, kind = "damage", random = Math.random} = {}) => ({
+	name,
+	by,
+	hit: hit == null ? null : {bonus: hit, dice: [rollD20(random), rollD20(random)], mode},
+	damage: damage.map(it => rollPart(it, random)),
+	save,
+	kind,
+});
+
+/** What the DM types: "14", "3d6 + 2", or with a type, "14 fire" or only "14 fi". Gives {dice, type}, or null if it can't be read. */
+export function readTyped (txt) {
+	const [, amount, typed] = /^\s*([\dd][\s\dd+\-−]*?)\s*([a-z]{2,})?\s*$/i.exec(txt) ?? [];
+	const dice = shortDice(amount ?? "");
+	const types = typed ? Object.values(DAMAGE_TYPES).filter(it => it.startsWith(typed.toLowerCase())) : [null];
+	return dice !== "0" && types.length === 1 ? {dice, type: types[0]} : null;
+}
+
+export const newTarget = (id, random = Math.random) => ({id, die: rollD20(random).value});
+
+/** What the d20 says: {dice, kept, total, isCritical, isFumble}. The dice are those that were rolled for it. */
+export function readHit ({hit: {bonus, dice, mode}, isCritical = null}) {
+	const used = mode ? dice : dice.slice(0, 1);
+	const kept = keptOf(used, mode);
+	return {dice: used, kept, total: kept.value + bonus, isCritical: isCritical ?? kept.value === 20, isFumble: kept.value === 1};
+}
+
+const sum = list => list.reduce((all, it) => all + it.value, 0);
+/** The damage by type: [{type, amount, rolls}] */
+export const damageOf = ({damage}, isCritical = false) => damage.map(({type, rolls, extra, plus}) => {
+	const all = isCritical ? [...rolls, ...extra] : rolls;
+	return {type, rolls: all, plus, amount: Math.max(0, sum(all) + plus)};
+});
+
+/** What its defenses do with a type of damage: {factor, notes}. The notes are about those that only count sometimes. */
+export function defenseFor ({defenses}, type) {
+	const of = kind => defenses[kind].filter(it => it.types.includes(type));
+	const isSure = kind => of(kind).some(it => !it.note);
+	return {
+		factor: isSure("immune") ? 0 : (isSure("resist") ? 0.5 : 1) * (isSure("vulnerable") ? 2 : 1),
+		notes: Object.entries({immune: "Immune", resist: "Resistant", vulnerable: "Vulnerable"}).flatMap(([kind, label]) => of(kind).filter(it => it.note).map(it => `${label} to ${type} ${it.note}`)),
+	};
+}
+
+const verdictOf = (roll, fighter, {die, verdict}) => {
+	if (verdict) return verdict;
+	if (roll.hit) {
+		const {total, isCritical, isFumble} = readHit(roll);
+		return isCritical ? "critical" : !isFumble && total >= fighter.ac ? "hit" : "miss";
+	}
+	if (!roll.save) return "hit";
+	if (fighter.hero) return null; // the player rolls
+	return die + saveOf(fighter, roll.save.ability) >= roll.save.dc ? "saved" : "failed";
+};
+
+/**
+ * What a roll does to a target: {verdict, amount, factors, notes, save}. `amount` is null as long as it isn't known whether the save was made.
+ * `save` is the total of the target's own roll. Halves are rounded down, first for the save and then for what it resists.
+ */
+export function outcomeOf (roll, fighter, target) {
+	const verdict = verdictOf(roll, fighter, target);
+	const parts = damageOf(roll, verdict === "critical");
+	const save = roll.save && !fighter.hero ? target.die + saveOf(fighter, roll.save.ability) : null;
+	const defenses = roll.kind === "damage" ? parts.map(it => defenseFor(fighter, it.type)) : parts.map(() => ({factor: 1, notes: []}));
+	const out = {verdict, save, notes: [...new Set(defenses.flatMap(it => it.notes))], factors: defenses.map(it => it.factor)};
+	if (target.share != null) return {...out, amount: Math.floor(parts.reduce((all, it) => all + it.amount, 0) * target.share)};
+	if (!verdict) return {...out, amount: null};
+	const part = {miss: 0, saved: roll.save?.isHalf ? 0.5 : 0}[verdict] ?? 1;
+	return {...out, amount: parts.reduce((all, it, i) => all + Math.floor(Math.floor(it.amount * part) * defenses[i].factor), 0)};
+}
+
+/* ----- What happens to them ----- */
+
+/** Temporary hit points go first. `hp` is the maximum. */
+export function hurt (it, hp, amount) {
+	const absorbed = Math.min(it.temp, amount);
+	it.temp -= absorbed;
+	it.damage = Math.min(hp, it.damage + amount - absorbed);
+}
+export function heal (it, hp, amount) { it.damage = Math.max(0, Math.min(hp, it.damage) - amount); }
+/** They don't add up: the higher ones count. */
+export function gainTemporary (it, amount) { it.temp = Math.max(it.temp, amount); }
+
+const DO = {damage: hurt, heal, temp: (it, _, amount) => gainTemporary(it, amount)};
+
+/** Do a roll to all its targets. */
+export function applyRoll (encounter, {fighters}, roll, targets) {
+	for (const target of targets) {
+		const fighter = fighters.find(it => it.id === target.id);
+		const {amount} = outcomeOf(roll, fighter, target);
+		if (amount) DO[roll.kind](find(encounter, target.id), fighter.hp, amount);
+	}
+}

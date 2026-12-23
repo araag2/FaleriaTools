@@ -3,8 +3,10 @@ import {DAMAGE_TYPES} from "./equipment.js";
 import {shortDice} from "./dice.js";
 
 /**
- * Creatures of the books, as something to play with: {name, ref, type, ac, hp, abilities, saves, skills, prof, bulk, parts}.
- * `parts` are what they can do: {id, name, unit, entries, hit, damage: [{dice, type}], save: {ability, dc}}, with `unit` as in activation.js.
+ * Creatures of the books, as something to play with: {name, ref, type, ac, hp, dice, abilities, saves, skills, prof, initiative, defenses, bulk, parts}.
+ * `parts` are what they can do: {id, name, unit, entries, hit, damage: [{dice, type}], save: {ability, dc, isHalf}}, with `unit` as in activation.js.
+ * `defenses` are {resist, immune, vulnerable}, each a list of {types, note}. With a note, such as "from nonmagical attacks", it only counts sometimes.
+ * `dice` are its hit dice, and `initiative` is {bonus, mode}.
  */
 
 /* ----- Kinds ----- */
@@ -45,6 +47,8 @@ function fillIn (entries, {attack, dc, mod}) {
 	return JSON.parse(txt);
 }
 
+/** "or half as much damage on a successful one", "{@actSaveSuccess} Half damage" */
+const HALF = /\bhalf (?:as much|the|of the)? ?(?:\w+ )?damage\b/i;
 const typeNamed = name => Object.values(DAMAGE_TYPES).find(it => it === name?.toLowerCase()) ?? null;
 /** What can be rolled for something it does, and the save it calls for: "{@hit 5} to hit ... {@damage 1d6 + 3}) slashing damage plus 3 ({@damage 1d6}) fire damage" */
 function readRolls (entries) {
@@ -61,8 +65,13 @@ function readRolls (entries) {
 	const [, name, dcAfter] = /(\w+) saving throw against your spell save DC \((\d+)\)/.exec(txt) ?? [];
 	const [, dcBefore, nameAfter] = /\{@dc (\d+)\} (\w+) (?:saving throw|save)/.exec(txt) ?? [];
 	const ability = short ?? INDEX[(name ?? nameAfter)?.toLowerCase()];
-	return {...hit && {hit: Number(hit)}, ...damage.length && {damage}, ...ability in ABILITY_NAMES && {save: {ability, dc: Number(dc ?? dcAfter ?? dcBefore)}}};
+	return {...hit && {hit: Number(hit)}, ...damage.length && {damage}, ...ability in ABILITY_NAMES && {save: {ability, dc: Number(dc ?? dcAfter ?? dcBefore), ...HALF.test(txt) && {isHalf: true}}}};
 }
+
+/** "Fire Breath {@recharge 5}" as "Fire Breath (Recharge 5–6)" */
+const readName = name => `${name ?? ""}`
+	.replace(/\{@recharge(?: (\d))?[^{}]*\}/g, (_, from = "6") => `(Recharge ${from === "6" ? "" : `${from}–`}6)`)
+	.replace(/\{@\w+ ([^{}|]*)[^{}]*\}/g, "$1");
 
 const UNITS = [["action", "action"], ["bonus", "bonus"], ["reaction", "reaction"], ["legendary", "other"], ["trait", "passive"]];
 function readParts (ent, caster) {
@@ -70,7 +79,7 @@ function readParts (ent, caster) {
 	const spells = (ent.spellcasting ?? []).map(it => ({name: it.name, unit: UNITS.find(([prop]) => prop === it.displayAs)?.[1] ?? "passive", entries: [{...it, name: undefined, type: "spellcasting"}]}));
 	return [...all, ...spells].map(it => {
 		const entries = fillIn(it.entries ?? [], caster);
-		return {id: crypto.randomUUID(), name: `${it.name ?? ""}`.replace(/\{@\w+ ([^{}|]*)[^{}]*\}/g, "$1"), unit: it.unit, entries, ...it.unit === "passive" ? {} : readRolls(entries)};
+		return {id: crypto.randomUUID(), name: readName(it.name), unit: it.unit, entries, ...it.unit === "passive" ? {} : readRolls(entries)};
 	});
 }
 
@@ -80,6 +89,18 @@ const bulkOf = ({size, trait}) => {
 	const [, larger] = /considered to be a (large|huge)\b[^.]*carrying capacity/i.exec(JSON.stringify(trait ?? [])) ?? [];
 	return BULKS[larger?.[0].toUpperCase() ?? size?.[0]] ?? 1;
 };
+
+/** ["fire", {resist: ["cold"], note: "from nonmagical attacks"}] as [{types, note}] */
+const readDefense = (list, prop) => (list ?? []).flatMap(it => typeof it === "string" ? {types: [it], note: ""} : it[prop] ? {types: it[prop].filter(type => typeof type === "string"), note: [it.preNote, it.note].filter(Boolean).join(" ")} : []);
+const readDefenses = ent => Object.fromEntries(["resist", "immune", "vulnerable"].map(prop => [prop, readDefense(ent[prop], prop)]));
+
+const MODES = {adv: "Advantage", dis: "Disadvantage"};
+/** From its Dexterity. Newer books add its proficiency bonus, once or twice, or give the number. */
+function readInitiative ({dex, initiative: given}, prof) {
+	if (typeof given === "number") return {bonus: given, mode: null};
+	return {bonus: given?.initiative ?? modifier(typeof dex === "number" ? dex : 10) + (given?.proficiency ?? 0) * prof, mode: MODES[given?.advantageMode] ?? null};
+}
+const profOf = (ent, caster) => ratingOf(ent) >= 0 ? proficiencyBonus(Math.max(1, ratingOf(ent))) : caster.prof ?? 2;
 
 /** A creature of the books, as it comes for a caster: {attack, dc, mod, mods, prof}, with the ability modifiers in `mods`. */
 export const readCreature = (ent, caster = {}) => ({
@@ -91,7 +112,10 @@ export const readCreature = (ent, caster = {}) => ({
 	abilities: Object.fromEntries(ABILITIES.map(([id]) => [id, typeof ent[id] === "number" ? ent[id] : 10])),
 	saves: readBonuses(ent.save),
 	skills: readBonuses(ent.skill),
-	prof: ratingOf(ent) >= 0 ? proficiencyBonus(Math.max(1, ratingOf(ent))) : caster.prof ?? 2,
+	dice: ent.hp?.formula ?? null,
+	prof: profOf(ent, caster),
+	initiative: readInitiative(ent, profOf(ent, caster)),
+	defenses: readDefenses(ent),
 	bulk: bulkOf(ent),
 	parts: readParts(ent, caster),
 });
@@ -111,6 +135,9 @@ export function newCreature ({name = "New creature", entries = []} = {}) {
 		abilities: Object.fromEntries(ABILITIES.map(([id, ability]) => [id, find(new RegExp(`\\b${ability} (?:score )?of (\\d+)`, "i")) || 10])),
 		saves: {},
 		skills: {},
+		prof: 2,
+		initiative: {bonus: 0, mode: null},
+		defenses: {resist: [], immune: [], vulnerable: []},
 		parts: entries.length ? [{id: crypto.randomUUID(), name: "What it can do", unit: "passive", entries}] : [],
 		isOwn: !entries.length,
 	};

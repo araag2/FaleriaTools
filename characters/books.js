@@ -90,8 +90,9 @@ export class Books {
 	/* ----- Creatures: there are many, so each book is loaded when it is needed ----- */
 
 	#creatures = {};
+	#isBookUsual (source) { return Object.values(MANUALS).includes(source) || !this.#isBookHidden(source); }
 	/** The official books with creatures that the website shows, and the manuals. */
-	#usualBooks = files => files.filter(it => Object.values(MANUALS).includes(it) || !this.#isBookHidden(it));
+	#usualBooks = files => files.filter(it => this.#isBookUsual(it));
 	/** The files that are only loaded once they are needed, to have them on the device: creatures, the icons, and what texts often link to. */
 	async pListLaterFiles () {
 		const index = await DataUtil.monster.pLoadIndex();
@@ -102,11 +103,11 @@ export class Books {
 		];
 	}
 
-	/** Load the creatures of some books, or without any, of all that the website shows and of the manuals. */
-	async pLoadCreatures (sources = null) {
+	/** Load the creatures of some books, or without any, of all that the website shows and of the manuals. With `isAll`, of every book there is. */
+	async pLoadCreatures (sources = null, {isAll = false} = {}) {
 		const files = Object.keys(await DataUtil.monster.pLoadIndex());
 		const own = (await BrewUtil2.pGetBrewProcessed()).monster ?? [];
-		const wanted = sources?.map(lower) ?? [...this.#usualBooks(files), ...own.map(it => it.source)].map(lower);
+		const wanted = sources?.map(lower) ?? [...isAll ? files : this.#usualBooks(files), ...own.map(it => it.source)].map(lower);
 		await Promise.all([...new Set(wanted)].map(source => this.#loading[`monster/${source}`] ??= (async () => {
 			const file = files.find(it => lower(it) === source);
 			const all = file ? (await DataUtil.monster.pLoadSingleSource(file)).monster : own.filter(it => lower(it.source) === source);
@@ -117,7 +118,10 @@ export class Books {
 			});
 			this.#creatures = {...this.#creatures, [source]: list};
 			this.#allCreatures = null;
-		})()));
+		})().catch(e => {
+			delete this.#loading[`monster/${source}`]; // so that it can be tried again
+			throw e;
+		})));
 	}
 
 	#allCreatures = null;
@@ -125,6 +129,15 @@ export class Books {
 	creatures ({isWithHidden = false} = {}) {
 		const all = this.#allCreatures ??= Object.values(this.#creatures).flat().sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source));
 		return isWithHidden ? all : all.filter(it => !this.#isBookHidden(it.source));
+	}
+
+	/** Whether a creature is of a book that the site shows, or of a manual. */
+	isUsual ({source}) { return this.#isBookUsual(source); }
+
+	/** A creature of a book that is loaded: "Goblin|MM". Null if there is none. */
+	creature (ref) {
+		const [name, source] = lower(ref).split("|");
+		return this.#creatures[source]?.find(it => lower(it.name) === name) ?? null;
 	}
 
 	/** The forms of a creature, by the name that a text has for it: "bestial spirit|tce" */
