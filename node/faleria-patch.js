@@ -118,6 +118,16 @@ const HOOKS = [
 	},
 	// endregion
 
+	// region The character app (`characters/`), first in the Player menu
+	{
+		name: "Nav menu: Character Creator & Sheet",
+		files: ["js/navigation.js"],
+		anchor: `		this._addElement_dropdown({category: NavBar._CAT_PLAYER});\n`,
+		position: "after",
+		text: `		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "characters/", aText: "Character Creator & Sheet"}); // FaleriaTools\n		this._addElement_divider({keyPath: [NavBar._CAT_PLAYER]}); // FaleriaTools\n`,
+	},
+	// endregion
+
 	// region Official images: `img/` is not in the repo, so load them from upstream's image repo (as `.github/set-img-root.sh` does)
 	{
 		name: "Images: DEPLOYED_IMG_ROOT = 5etools-img",

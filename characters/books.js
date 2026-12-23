@@ -90,11 +90,23 @@ export class Books {
 	/* ----- Creatures: there are many, so each book is loaded when it is needed ----- */
 
 	#creatures = {};
+	/** The official books with creatures that the website shows, and the manuals. */
+	#usualBooks = files => files.filter(it => Object.values(MANUALS).includes(it) || !this.#isBookHidden(it));
+	/** The files that are only loaded once they are needed, to have them on the device: creatures, the icons, and what texts often link to. */
+	async pListLaterFiles () {
+		const index = await DataUtil.monster.pLoadIndex();
+		return [
+			...this.#usualBooks(Object.keys(index)).map(it => `data/bestiary/${index[it]}`),
+			...["bestiary/template", "conditionsdiseases", "skills", "senses"].map(it => `data/${it}.json`),
+			"fonts/fontawesome/fa-solid-900.woff2",
+		];
+	}
+
 	/** Load the creatures of some books, or without any, of all that the website shows and of the manuals. */
 	async pLoadCreatures (sources = null) {
 		const files = Object.keys(await DataUtil.monster.pLoadIndex());
 		const own = (await BrewUtil2.pGetBrewProcessed()).monster ?? [];
-		const wanted = sources?.map(lower) ?? [...files.filter(it => Object.values(MANUALS).includes(it) || !this.#isBookHidden(it)), ...own.map(it => it.source)].map(lower);
+		const wanted = sources?.map(lower) ?? [...this.#usualBooks(files), ...own.map(it => it.source)].map(lower);
 		await Promise.all([...new Set(wanted)].map(source => this.#loading[`monster/${source}`] ??= (async () => {
 			const file = files.find(it => lower(it) === source);
 			const all = file ? (await DataUtil.monster.pLoadSingleSource(file)).monster : own.filter(it => lower(it.source) === source);

@@ -32,10 +32,13 @@ The books only describe in words what most features do. For official ones, `mode
 | `details.js` | The panel that shows a text, or where a number comes from (`showNumber`, where it can also be set by hand). With `draw` instead of `content`, it is drawn again after a change. |
 | `marks.js` | Action, bonus action, reaction, free, concentration, ritual: the same shape, color and word everywhere. The shapes and colors are in `tools/shared/symbols.js`, kind `use`. |
 | `looks.js` | The colors and icons that players can pick, for cards, tabs, features, items and the whole sheet. |
+| `offline.js`, `install.js` | `offline.js` is a service worker that keeps the app and the books on the device. `install.js` is its side in the page: it says which files the app uses, and shows "Install as an app" and that there is a new version. |
+| `manifest.webmanifest`, `icons/` | The installed app: its name, colors and icon. The PNGs are made from `icon.svg`. |
+| `guide.js` | "How it works", the guide for players. Change it along with what it describes. |
 | `drag.js` | Dragging with the mouse, or with a finger after holding it. A place has `data-drop`. |
 | `rolls.js` | Rolling, and the box with the result. `checkButton` and `diceButton` are numbers that roll; dice in the books' texts roll too. |
 | `view.js`, `../tools/shared/` | Small parts of the page; the latter are shared with the editor. |
-| `tests/` | `build.test.mjs` has numbers checked by hand against the books. `summons.test.mjs` checks that every summoning spell finds its creatures, and that no creature is without its numbers. `features.test.mjs` has the features that change how a class plays, and checks that everything that costs points finds them. `subclasses.test.mjs` has subclasses, feats and maneuvers. `layout.test.mjs` moves cards and tabs. `levels.test.mjs` goes up and down in levels and classes. `rules.test.mjs` checks the rules themselves. `classes.test.mjs` builds every class and subclass at every level. |
+| `tests/` | `build.test.mjs` has numbers checked by hand against the books. `summons.test.mjs` checks that every summoning spell finds its creatures, and that no creature is without its numbers. `features.test.mjs` has the features that change how a class plays, and checks that everything that costs points finds them. `subclasses.test.mjs` has subclasses, feats and maneuvers. `layout.test.mjs` moves cards and tabs. `offline.test.mjs` checks that the files for offline use exist. `levels.test.mjs` goes up and down in levels and classes. `rules.test.mjs` checks the rules themselves. `classes.test.mjs` builds every class and subclass at every level. |
 
 ## Good to know
 
@@ -67,9 +70,11 @@ The books only describe in words what most features do. For official ones, `mode
 - **A character file can come from someone else.** Texts only reach the page through `toText`, which removes everything that could run. Never put text from a character in `innerHTML`.
 - What was hidden or changed by the player keeps the feature's id (`changes`), and stays findable at the end of the Features tab.
 - Items are found among what the site shows. The checkbox in `browse.js` also finds those of books that are switched off in `faleria-config.json`, such as the DMG'14.
+- **Offline use** only works on `https:`, so on the live site and not in the Faleria Editor or on a local server. There is no list of files to maintain: `install.js` sends what the page loaded, plus `pListLaterFiles()` in `books.js`. If the app gets a file that it only loads later, add it there. The worker follows imports to find new files, so write each import on one line.
+- **New versions:** the app always opens from the device, about 20 MB, and then looks at the `Last-Modified` of its page, which GitHub Pages sets to the time of publishing. If that changed, it gets everything into a second cache, which replaces the first once it is complete, and offers to reload. So nothing needs a version number, and a push reaches players the second time they open the app, or when they tap "Use it now". The site's own `sw.js` has nothing to do with this.
 - The page has `<base href="../">`, as the site's code looks for its data from the root: `<a href="#...">` doesn't work, set `location.hash`.
 - A change should show within 0.1 seconds, also with all spells listed. Check at full, half and phone width, light and dark.
 
 ## Planned
 
-Offline use and installing; a link in the site's Player menu. Later: an encounter tracker that uses `books.js`, `build` and the creatures of `model/summons.js`.
+An encounter tracker that uses `books.js`, `build` and the creatures of `model/summons.js`. Online saving, which would go in `store.js`.

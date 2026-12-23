@@ -3,6 +3,7 @@ import {Books} from "./books.js";
 import {showCreator} from "./creator/creator.js";
 import {showLevelUp} from "./creator/level-up.js";
 import {followLinks, refreshDetails} from "./details.js";
+import {keepOnDevice} from "./install.js";
 import {pShowList} from "./list.js";
 import {paint} from "./looks.js";
 import {newCharacter} from "./model/character.js";
@@ -56,6 +57,7 @@ async function pStart () {
 	await books.pLoad("spell", "item");
 	session?.refresh();
 	session?.onChange({isTyping: false});
+	keepOnDevice(books);
 }
 
 function onError (e) {

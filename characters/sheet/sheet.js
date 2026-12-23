@@ -6,6 +6,7 @@ import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js"
 import {addSpells} from "./spells.js";
 import {hitPointsOf} from "../model/play.js";
 import {levelDown} from "../model/levels.js";
+import {showGuide} from "../guide.js";
 import {tabGlyph} from "../looks.js";
 import {themeButton} from "../../tools/shared/theme.js";
 
@@ -52,6 +53,7 @@ export function showSheet (root, session, {go, id}) {
 			!session.sheet.spellcasting.sources.length && ["Add a spell", () => addSpells(session)],
 			[session.character.view.isRollOff ? "Roll dice by tapping numbers" : "Don't roll dice in the app", () => session.look(view => { view.isRollOff = !view.isRollOff; })],
 			["Export as a file", () => session.store.pExport(id)],
+			["How it works", showGuide],
 		], {class: "icon-button", title: "More", ariaLabel: "More"}),
 	);
 

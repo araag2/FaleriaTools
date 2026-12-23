@@ -85,6 +85,8 @@ class NavBar {
 		this._addElement_li({keyPath: [NavBar._CAT_RULES], page: "quickreference.html", aText: "Quick Reference (5e/2014)"});
 
 		this._addElement_dropdown({category: NavBar._CAT_PLAYER});
+		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "characters/", aText: "Character Creator & Sheet"}); // FaleriaTools
+		this._addElement_divider({keyPath: [NavBar._CAT_PLAYER]}); // FaleriaTools
 		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "classes.html", aText: "Classes"});
 		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "backgrounds.html", aText: "Backgrounds"});
 		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "feats.html", aText: "Feats"});

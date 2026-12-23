@@ -1,4 +1,6 @@
 import {h, icon, menuButton, pAsk, pTell, toast} from "../tools/shared/dom.js";
+import {deviceNote} from "./install.js";
+import {showGuide} from "./guide.js";
 import {newCharacter} from "./model/character.js";
 import {portrait} from "./view.js";
 import {themeButton} from "../tools/shared/theme.js";
@@ -60,7 +62,7 @@ export async function pShowList (root, {store, open}) {
 	const create = () => open(newCharacter().id, "create");
 	root.replaceChildren(h("main", {class: "home"},
 		h("header", {class: "home-head"},
-			h("div", {}, h("h1", {}, "Your characters"), h("p", {class: "hint"}, "They are saved on this device. Export one to keep a copy, or to move it to another device.")),
+			h("div", {}, h("h1", {}, "Your characters"), h("p", {class: "hint"}, "They are saved on this device. Export one to keep a copy, or to move it to another device. ", h("button", {type: "button", class: "text-button", onclick: showGuide}, "How it works"))),
 			h("div", {class: "buttons"},
 				themeButton(),
 				h("button", {type: "button", class: "button", onclick: () => file.click()}, "Import"),
@@ -71,5 +73,6 @@ export async function pShowList (root, {store, open}) {
 		records.length
 			? h("div", {class: "characters"}, records.map(card))
 			: h("div", {class: "home-empty"}, h("p", {}, "No characters yet."), h("button", {type: "button", class: "button main", onclick: create}, icon("add"), "Create your first character")),
+		deviceNote(),
 	));
 }
