@@ -2,11 +2,11 @@ import {CUSTOM, blockName, blockText, clone, isObject, isSame, newBlock, setBloc
 import {allTypes, getType} from "./types/index.js";
 import {describeGroup, getGroups, newSpellList} from "./spells.js";
 import {drawSpellList} from "./spell-lists.js";
-import {h, icon, iconButton, menuButton, pAskText, pTell, suggest} from "./dom.js";
+import {h, icon, iconButton, menuButton, pAskText, pTell, suggest} from "../shared/dom.js";
 import {pPickBlocks, pPickEntries} from "./pickers.js";
 import {pSavePicture} from "./store.js";
-import {pictureEntry, pictureUrl, withoutTags} from "./text.js";
-import {colored, symbol} from "./symbols.js";
+import {pictureEntry, pictureUrl, withoutTags} from "../shared/text.js";
+import {colored, symbol} from "../shared/symbols.js";
 
 /**
  * The controls that draw the fields of fields.js.

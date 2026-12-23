@@ -1,5 +1,5 @@
 import {CUSTOM, FormError, blocks, clone, entries, field, hasOnly, isObject, setKey, text} from "../fields.js";
-import {entriesToText, textToEntries} from "../text.js";
+import {entriesToText, textToEntries} from "../../shared/text.js";
 
 /**
  * Headings of a form. `isFolded` ones start closed, unless they hold something. `isShown(values)` hides one that isn't of use,

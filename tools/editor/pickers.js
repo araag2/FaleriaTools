@@ -1,8 +1,8 @@
 import {blockText} from "./fields.js";
 import {findRows} from "./database.js";
 import {getType} from "./types/index.js";
-import {bookTag, h, icon, labelled, pAsk} from "./dom.js";
-import {renameIn, withoutTags} from "./text.js";
+import {bookTag, h, icon, labelled, pAsk} from "../shared/dom.js";
+import {renameIn, withoutTags} from "../shared/text.js";
 
 /** Dialogs to choose something from everything the site knows. `ctx` is what a form knows about its surroundings (see widgets.js). */
 

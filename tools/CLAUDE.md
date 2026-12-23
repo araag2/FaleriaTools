@@ -5,7 +5,7 @@ A web page (`editor/`) and a small local server (`server.py`) that edit `homebre
 ```bash
 python tools/server.py [--tab sources] [--no-window] [--port N] [--books FOLDER]   # or double-click faleria-editor.bat
 volta run --node 24 node --test tools/tests/*.test.mjs                             # about 5 seconds
-node node_modules/5etools-utils/bin/lint-js.js tools/editor/*.js tools/editor/types/*.js tools/tests/*.mjs
+node node_modules/5etools-utils/bin/lint-js.js tools/shared/*.js tools/editor/*.js tools/editor/types/*.js tools/tests/*.mjs
 ```
 
 Never try things out on the real books: copy `homebrew/` and `faleria-config.json` to a temporary folder and pass it with `--books`.
@@ -55,14 +55,15 @@ A new kind of input is one function in `widgets` in `widgets.js`. A section that
 | `config.js`, `shared-file.js` | `faleria-config.json`: what is hidden, the Faleria group, colors. Changes wait for each other, and are applied again if the file changed meanwhile. |
 | `database.js` | Everything there is, custom and official, as rows for lists and pickers. Official files are read once, when needed. |
 | `copies.js` | Creatures based on another (`_copy`). The site's own code builds them; `pMakeCopy` stores only the differences. |
-| `entry.js`, `fields.js`, `text.js` | The entry being edited; its form's values; text ↔ `entries`. |
+| `entry.js`, `fields.js` | The entry being edited; its form's values. |
 | `import.js`, `hiding.js` | Reading entries from elsewhere; hiding with its questions and Undo. |
 | `app.js`, `book-actions.js` | The window, and what users can do with entries and with books. |
 | `list.js`, `sources.js`, `preview-pane.js`, `widgets.js`, `spell-lists.js`, `pickers.js`, `book-details.js` | The parts of the window, and the dialogs. |
-| `dom.js`, `symbols.js`, `style.css` | Small helpers for elements, menus and questions; icons and colors of skills, damage types and the like; the styles. |
+| `style.css` | The editor's own styles. |
+| `../shared/`: `dom.js`, `symbols.js`, `text.js`, `base.css` | Shared with the character app (`characters/`): helpers for elements, menus and questions; icons and colors of skills, damage types and the like; text ↔ `entries`; colors and controls. |
 | `preview.html`, `preview.js` | A frame with the site's own code, which also builds copies, names books and links entries. Pass data to it as JSON: it doesn't recognise lists made in another window. |
 
-`fields.js`, `books.js`, `config.js`, `text.js` and everything in `types/` never touch the page, so tests run them in Node. `tests/site.mjs` loads the site's code there.
+`fields.js`, `books.js`, `config.js`, `../shared/text.js` and everything in `types/` never touch the page, so tests run them in Node. `tests/site.mjs` loads the site's code there.
 
 **Server:** it listens only on this computer. It writes only `homebrew/*.json`, `homebrew/images/` and `faleria-config.json`, and only with a key made at each launch. A save names the version it started from and is refused if the file changed since. It stops shortly after the last window closes.
 

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import {test} from "node:test";
 import {CUSTOM, Form, FormError, isSame, newBlock, setBlockName, setBlockText} from "../editor/fields.js";
 import {allTypes, getType} from "../editor/types/index.js";
-import {entriesToText, renameIn, textToEntries, withoutTags} from "../editor/text.js";
+import {entriesToText, renameIn, textToEntries, withoutTags} from "../shared/text.js";
 import {readJson} from "./site.mjs";
 
 const creature = getType("monster");

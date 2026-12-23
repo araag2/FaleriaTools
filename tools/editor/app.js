@@ -12,7 +12,7 @@ import {drawForm} from "./widgets.js";
 import {getBase} from "./copies.js";
 import {getBookActions} from "./book-actions.js";
 import {getType} from "./types/index.js";
-import {h, icon, iconButton, logError, menuButton, pAsk, pConfirm, pTell, toast} from "./dom.js";
+import {h, icon, iconButton, logError, menuButton, pAsk, pConfirm, pTell, toast} from "../shared/dom.js";
 import {pAskBook, pAskCopy, pPickSource} from "./pickers.js";
 
 /** The window: tabs, list, form and preview, and everything the user can do with books and entries. */

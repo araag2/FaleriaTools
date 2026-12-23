@@ -1,7 +1,7 @@
 import {FormError, asList, isObject} from "./fields.js";
 import {Book, getEntries} from "./books.js";
 import {allTypes, getType, guessType} from "./types/index.js";
-import {h, icon, labelled, pAsk} from "./dom.js";
+import {h, icon, labelled, pAsk} from "../shared/dom.js";
 
 /** Entries from elsewhere: what other people made, or what the site's own homebrew builder gives. */
 

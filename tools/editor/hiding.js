@@ -1,5 +1,5 @@
 import {getType} from "./types/index.js";
-import {pAsk, pConfirm, toast} from "./dom.js";
+import {pAsk, pConfirm, toast} from "../shared/dom.js";
 
 /** Hiding things on the site and showing them again: entries, everything of a type in a book, or whole books. */
 

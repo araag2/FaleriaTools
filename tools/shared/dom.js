@@ -200,7 +200,6 @@ export function pAsk ({title, text = "", content = null, buttons, class: classNa
 	});
 }
 
-/** A labelled input. */
 /** The short name of a book in its color. The styles keep it readable on a light or dark background. */
 export function bookTag (short, color, {class: className, ...props}) {
 	const el = h("span", {class: `book-tag ${className}`, ...props}, short);
@@ -211,6 +210,7 @@ export function bookTag (short, color, {class: className, ...props}) {
 /** Show an unexpected error in the browser's console. */
 export const logError = e => setTimeout(() => { throw e; });
 
+/** A labelled input. */
 export const labelled = (label, input, props = {}) => h("label", {class: "field", ...props}, h("span", {class: "label"}, label), input);
 
 /** Ask for one line of text; null if there is none. */

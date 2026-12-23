@@ -1,7 +1,7 @@
 import {CASTING_ABILITY_OPTIONS, USES, describeGroup, getGroups, getNumber, getUse, makeSpell, parseSpell, setAbility, setGroups, setNumber} from "./spells.js";
-import {entriesToText, textToEntries} from "./text.js";
+import {entriesToText, textToEntries} from "../shared/text.js";
 import {getType} from "./types/index.js";
-import {h, icon, iconButton, menuButton, pAskText} from "./dom.js";
+import {h, icon, iconButton, menuButton, pAskText} from "../shared/dom.js";
 import {pPickEntries} from "./pickers.js";
 
 /** One of a creature's spell lists: its numbers, its introduction, and groups of spells by how often they can be cast. */

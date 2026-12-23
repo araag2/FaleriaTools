@@ -1,4 +1,4 @@
-import {h, icon, labelled, pAsk} from "./dom.js";
+import {h, icon, labelled, pAsk} from "../shared/dom.js";
 
 /** What a custom book is called and how the site shows it: a dialog for a new book, or for one that exists. */
 

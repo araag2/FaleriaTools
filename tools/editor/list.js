@@ -1,6 +1,6 @@
 import {allTypes, compareTypes, getType} from "./types/index.js";
 import {findRows} from "./database.js";
-import {h, icon, iconButton, menuButton} from "./dom.js";
+import {h, icon, iconButton, menuButton} from "../shared/dom.js";
 import {pPickOfficialBook, rowContent} from "./pickers.js";
 
 /** The left side: which books to look in, the search and filters, and the entries by type. */

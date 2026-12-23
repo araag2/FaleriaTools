@@ -1,5 +1,5 @@
 import {clone, isSame} from "../fields.js";
-import {mapTexts} from "../text.js";
+import {mapTexts} from "../../shared/text.js";
 
 /** The "+1", "+2" and "+3" versions of an item. Each is an item of its own, connected to the plain one only by its name. */
 

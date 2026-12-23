@@ -1,4 +1,4 @@
-import {bookTag, h, icon, iconButton, menuButton} from "./dom.js";
+import {bookTag, h, icon, iconButton, menuButton} from "../shared/dom.js";
 
 /** The "Sources" tab: every book the site knows, whether the site shows it, and in which color. Changes are saved right away. */
 

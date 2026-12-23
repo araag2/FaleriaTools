@@ -1,5 +1,5 @@
 import {asList, isObject, setKey} from "./fields.js";
-import {mapTexts, withoutTags} from "./text.js";
+import {mapTexts, withoutTags} from "../shared/text.js";
 
 /**
  * A creature's spell lists ("spellcasting"), as groups of spells that can be cast equally often.

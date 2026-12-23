@@ -1,4 +1,4 @@
-import {entriesToText, textToEntries} from "./text.js";
+import {entriesToText, textToEntries} from "../shared/text.js";
 
 /**
  * Fields: what a form shows, and how that maps to an entry's JSON. Nothing here touches the page (see widgets.js).

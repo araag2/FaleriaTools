@@ -1,5 +1,5 @@
 import {FormError} from "./fields.js";
-import {h, logError} from "./dom.js";
+import {h, logError} from "../shared/dom.js";
 
 /** The right side: how the site shows an entry. The site's own code draws it, in a frame of its own (preview.html). */
 

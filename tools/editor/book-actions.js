@@ -1,7 +1,7 @@
 import {describeEntries} from "./import.js";
 import {getType} from "./types/index.js";
 import {pAskBookDetails} from "./book-details.js";
-import {pConfirm, toast} from "./dom.js";
+import {pConfirm, toast} from "../shared/dom.js";
 
 /**
  * What the user can do with whole books, in the list's menus and in the "Sources" tab.

@@ -1,7 +1,7 @@
 import {CONDITIONS, DAMAGE_TYPES, titled} from "./options.js";
 import {CUSTOM, FormError, choice, clone, combo, field, group, hasOnly, integer, isObject, isSame, list, number, parseNumber, part, setKey, text} from "../fields.js";
 import {description, filter, loreSection, makeType, nameField, section} from "./base.js";
-import {entriesToText, textToEntries} from "../text.js";
+import {entriesToText, textToEntries} from "../../shared/text.js";
 
 const CLASS_LISTS = "data/generated/gendata-spell-source-lookup.json";
 
