@@ -134,9 +134,31 @@ kbd { padding: 0 6px; border-radius: 5px; background: color-mix(in srgb, current
 .act.can-roll .roll-button:not(.is-dice) { background: var(--surface); }
 .act:not(.can-roll) .act-main:hover { background: var(--input); }
 .act > .line > .icon-button { margin: 0; }
-.act > .line > .icon-button .icon { width: 16px; height: 16px; transition: rotate 0.12s; }
-.act > .line > [aria-expanded="true"] .icon { rotate: 90deg; }
+.act-open .icon { width: 16px; height: 16px; transition: rotate 0.12s; }
+.act-open[aria-expanded="true"] .icon { rotate: 90deg; }
 .act .feature-text { margin-left: 2px; padding-bottom: 10px; }
+.act > .line > .pips { flex: none; margin: 0 2px 4px 6px; }
+.act:not(.can-roll) > .line > .pips { margin-bottom: 0; }
+.act.is-spent .act-main > * { opacity: 0.5; }
+.fighter-parts h3 { display: flex; align-items: center; gap: 12px; }
+.fighter-parts .pip { width: 17px; height: 17px; border-radius: 5px; }
+
+/* Its spells, by how often it can cast them */
+.spells > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin-bottom: 2px; }
+.spells h3 button { display: flex; align-items: center; gap: 7px; margin-left: -6px; padding: 4px 6px; border-radius: 8px; }
+.spells h3 button:hover { background: var(--input); }
+.spells h3 .icon { width: 13px; height: 13px; transition: rotate 0.12s; }
+.spells h3 [aria-expanded="true"] .icon { rotate: 90deg; }
+.spells > .text { margin-bottom: 8px; }
+.spell-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; margin-top: 6px; }
+.spell-group h4 { display: flex; align-items: center; gap: 10px; min-height: 22px; margin: 0; color: var(--muted); font-size: 12.5px; font-weight: 550; }
+.spell-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 0 14px; align-items: start; }
+.spell-list .act { margin-left: 8px; }
+.spell-list .act:has(> .feature-text) { grid-column: 1 / -1; }
+.spell-list .act-main { flex-wrap: nowrap; min-height: 36px; }
+.spell-list .act-main .line-name { flex: 1 1 auto; min-width: 0; }
+.spell-list .roll-button { min-width: 0; padding: 2px 7px; font-size: 13.5px; }
+.spell-list .icon-button { padding: 7px 5px; }
 
 .fighter-head .pin { rotate: 45deg; color: var(--muted); }
 .fighter-head .pin[aria-pressed="true"] { rotate: 0deg; color: var(--accent); }
@@ -169,6 +191,43 @@ kbd { padding: 0 6px; border-radius: 5px; background: color-mix(in srgb, current
 .book-style [class*="--physical"] { background: light-dark(#ece0c4, #37332b); }
 .book-style [class*="--mental"] { background: light-dark(#e2dad0, #302f36); }
 .book-style .ve-roller { color: var(--ink, var(--accent)); font-weight: 600; }
+
+/* ----- Changing it ----- */
+
+.edit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.edit-name[type="text"] { padding: 4px 10px; margin-left: -10px; width: calc(100% + 10px); font-size: 19px; font-weight: 650; }
+.edit-which { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.edit-which .segments { margin: 0; padding: 3px; border-radius: 10px; background: var(--input); }
+.edit-which [aria-selected="true"] { background: var(--surface); box-shadow: 0 1px 3px #0002; }
+.edit-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.edit-section > h3 { display: flex; align-items: center; justify-content: space-between; min-height: 30px; color: var(--muted); font-size: 12.5px; }
+.edit-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(50px, 1fr)); gap: 8px; }
+.edit .is-number { padding-inline: 4px; text-align: center; font-weight: 600; }
+.edit-abilities .ability { gap: 2px; padding: 0 5px 5px; }
+.edit-abilities .is-number { padding: 4px 0; background: var(--surface); font-size: 18px; }
+.edit-modifier { color: var(--ink); font-size: 13px; font-weight: 650; }
+.edit-save { display: grid; justify-items: center; width: 100%; color: var(--muted); font-size: 12px; }
+.edit-save .is-number { padding: 2px 0; font-size: 14px; }
+.edit .adder { width: auto; field-sizing: content; min-height: 28px; padding: 2px 26px 2px 10px; border-radius: 99px; background-color: transparent; background-position: right 13px center, right 8px center; color: var(--accent); font-weight: 550; }
+.edit .adder:hover { background-color: var(--accent-soft); }
+.edit .pick-bonus[type="text"] { width: 42px; margin-left: 7px; padding: 1px 4px; text-align: center; border-radius: 6px; background: var(--surface); }
+.edit-defenses { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 10px 16px; }
+.edit-defenses > div { display: grid; gap: 4px; align-content: start; }
+.edit-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px 4px 10px 10px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); }
+.edit-part-head { display: flex; align-items: center; gap: 4px; }
+.edit-part-head input[type="text"] { flex: 1; font-weight: 600; }
+.edit-part-head select { flex: 0 1 134px; font-size: 13px; }
+.edit-part textarea { width: calc(100% - 6px); font-size: 13.5px; }
+.edit-part p { padding: 0 4px; }
+.edit-rolls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+.edit-rolls > *, .edit-damage > span { display: flex; align-items: center; gap: 6px; }
+.edit-damage { flex-wrap: wrap; }
+.edit-rolls input[type="text"], .edit-rolls select { padding-block: 4px; font-size: 13.5px; }
+.edit-rolls .is-number { width: 50px; }
+.edit-rolls .is-dice { width: 92px; font-weight: 600; text-align: center; }
+.edit-rolls select { width: 122px; }
+.edit-rolls .icon-button { margin-left: -6px; padding: 5px; }
+.edit > .text-button { justify-self: start; }
 
 /* ----- In a narrow place ----- */
 

@@ -1,11 +1,14 @@
+import {newEntry, setArmor, setHitPoints, withChanges} from "./monster.js";
+
 /**
  * The encounter file. Like a character, it stores what was decided, and build.js works out the rest.
  *
- *   fighters  everyone in it: {id, side, name, nth, ref, own, hero, changes, damage, temp, initiative, tie}
+ *   fighters  everyone in it: {id, side, name, nth, ref, own, hero, changes, damage, temp, initiative, tie, used}
  *     `side` is "party", "ally" or "foe".
  *     A creature of the books has its `ref`, "Goblin|MM", and `nth` tells several of a kind apart. `name` is only there if the DM gave it one.
- *     One that the DM typed in is in `own`, as in creatures.js. A player's character has its id in the party as `hero`, and a copy in `own`, for when it leaves the party.
- *     `changes` are the DM's own numbers for it: {hp, ac}.
+ *     One that the DM typed in is in `own`, as a book entry. A player's character has its id in the party as `hero`, and a copy in `own`, for when it leaves the party.
+ *     `changes` are the parts of its book entry that the DM changed: see monster.js. It is always replaced, never changed itself.
+ *     `used` says how often it used what: see uses.js.
  *     `initiative` is null until there is one. Among equals, the higher `tie` goes first.
  *   party     the id of the party that plays it
  *   combat    null until it starts: {round, turn}, with the id of whose turn it is
@@ -34,20 +37,59 @@ const WRONG = "This file isn't a Faleria encounter.";
 export function readEncounter (json) {
 	if (json?.type !== "faleria-encounter" || !Array.isArray(json.fighters)) throw new Error(WRONG);
 	if (json.version > VERSION) throw new Error("This encounter was saved by a newer version of the app. Reload the app to update it.");
-	return {...newEncounter(), ...json, fighters: json.fighters.map(it => ({...newFighter(), ...it}))};
+	return {...newEncounter(), ...json, fighters: json.fighters.map(readFighter)};
 }
 
-export const newFighter = (more = {}) => ({id: crypto.randomUUID(), side: "foe", name: null, nth: 1, ref: null, own: null, hero: null, changes: {}, damage: 0, temp: 0, initiative: null, tie: 0, ...more});
+export const newFighter = (more = {}) => ({id: crypto.randomUUID(), side: "foe", name: null, nth: 1, ref: null, own: null, hero: null, changes: {}, damage: 0, temp: 0, initiative: null, tie: 0, used: {}, ...more});
+/** The first version had only numbers as `changes`, and as hit points of one's own creatures. */
+function readFighter (json) {
+	const it = newFighter(json);
+	const {hp, ac} = it.changes;
+	if (typeof hp === "number") it.changes = {...setHitPoints(hp), ...setArmor(ac)};
+	if (!it.hero && typeof it.own?.hp === "number") it.own = newEntry({...it.own, initiative: it.own.initiative?.bonus, type: "humanoid"});
+	return it;
+}
 
 export const find = ({fighters}, id) => fighters.find(it => it.id === id);
 
-/** Add creatures of the books, or one's own: `more` is {ref} or {own}. Gives the new ones. */
+/** Those of a kind are the same creature with the same name. */
+const kindOf = ({ref, own, name, hero}) => hero ?? `${ref ?? own?.name}/${name ?? ""}`;
+export const ofItsKind = ({fighters}, fighter) => fighters.filter(it => kindOf(it) === kindOf(fighter));
+const lastOf = (encounter, fighter) => Math.max(0, ...ofItsKind(encounter, fighter).map(it => it.nth));
+
+/** Add creatures of the books, or one's own: `more` is {ref} or {own}, and what else is known of them. Gives the new ones. */
 export function addCreatures (encounter, {count = 1, ...more}) {
-	const isSame = it => more.ref ? it.ref === more.ref : it.own?.name === more.own.name && !it.hero;
-	const last = Math.max(0, ...encounter.fighters.filter(isSame).map(it => it.nth));
+	const last = lastOf(encounter, more);
 	const added = Array.from({length: count}, (_, i) => newFighter({...structuredClone(more), nth: last + i + 1}));
 	encounter.fighters.push(...added);
 	return added;
+}
+
+/** More of one, with its name and all that the DM changed, but unhurt. */
+export function duplicate (encounter, id, count = 1) {
+	const {side, name, ref, own, changes} = find(encounter, id);
+	return addCreatures(encounter, {count, side, name, ref, own, changes});
+}
+
+const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/**
+ * Change what some of them are. `fn(ent)` gives what is different from the entry that one has so far, as in monster.js, and `getEntry(fighter)` is the original one.
+ * What is as in the original again is no change any more.
+ */
+export function changeMonsters (encounter, ids, getEntry, fn) {
+	for (const it of ids.map(id => find(encounter, id))) {
+		const original = getEntry(it);
+		const changes = {...it.changes, ...fn(withChanges(original, it.changes))};
+		it.changes = Object.fromEntries(Object.entries(changes).filter(([key, val]) => !isSame(val, original[key])));
+	}
+}
+
+/** Give one a name, or with null its usual one. */
+export function rename (encounter, id, name) {
+	const it = find(encounter, id);
+	if (it.name === name) return;
+	const nth = lastOf(encounter, {...it, name}) + 1;
+	Object.assign(it, {name, nth});
 }
 
 /** Add those of the party that aren't there yet. */

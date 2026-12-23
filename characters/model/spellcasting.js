@@ -166,7 +166,7 @@ export const bonusesOn = ({bonuses}, source, spell, books) => bonuses.filter(it 
 
 /**
  * The dice of a spell, from its text: {dice: "8d6", type: "fire", isHealing, times}, or null. Cantrips grow with the character's level, others with
- * the level of the slot, and healing often adds the ability modifier. `times` is how many beams there are, each with these dice.
+ * the level of the slot, and healing often adds the ability modifier. `times` is how many beams, rays or darts there are, each with these dice.
  */
 export function readSpellDice ({entries, entriesHigherLevel, level: spellLevel, scalingLevelDice, miscTags, damageInflict}, level, mod, slotLevel = spellLevel, bonuses = []) {
 	const text = JSON.stringify(entries ?? []);
@@ -180,13 +180,16 @@ export function readSpellDice ({entries, entriesHigherLevel, level: spellLevel, 
 	const added = bonuses.filter(it => it.to === (isHealing ? "spell.healing" : "spell.damage"));
 	const plus = (isHealing && /spellcasting ability modifier/.test(text) ? mod : 0) + added.reduce((sum, it) => sum + it.value + (it.perLevel ?? 0) * slotLevel, 0);
 	const extra = added.filter(it => it.dice).map(it => ` + ${it.dice}`).join("");
-	const times = /more than one beam/.test(text) ? 1 + BEAMS.filter(it => it <= level).length : 1;
+	const [, several] = /\b(two|three|four)\b[^.]{0,60}\b(?:darts|rays)\b/.exec(text) ?? [];
+	const isMore = /\bone (?:more|additional) (?:dart|ray)\b/.test(JSON.stringify(entriesHigherLevel ?? []));
+	const times = /more than one beam/.test(text) ? 1 + BEAMS.filter(it => it <= level).length : several && isMore ? NUMBERS[several] + Math.max(0, slotLevel - spellLevel) : 1;
 	const all = `${grown}${extra}${plus ? ` ${plus < 0 ? "-" : "+"} ${Math.abs(plus)}` : ""}`;
 	return {dice: added.length ? shortDice(all).replace(/ - /g, " − ") : all.replace(/ - /g, " − "), type: damageInflict?.length === 1 ? damageInflict[0] : null, isHealing, times};
 }
 
 /** The levels at which a cantrip such as Eldritch Blast gets another beam. */
 const BEAMS = [5, 11, 17];
+const NUMBERS = {two: 2, three: 3, four: 4};
 
 /** "8d6" with "1d6" more, twice: "10d6". Other dice are added at the end. */
 function growBy (dice, more, times) {

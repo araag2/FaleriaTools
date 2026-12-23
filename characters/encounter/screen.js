@@ -1,7 +1,7 @@
 import {closeRoll, drawResult, endPicking, isPicking, rollText, togglePicking} from "./result.js";
 import {endCombat, nextTurn, previousTurn} from "../model/encounter/turns.js";
 import {fill, glyph, keepPlace} from "../view.js";
-import {h, icon, iconButton, menuButton} from "../../tools/shared/dom.js";
+import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js";
 import {isLogOpen, layout, makeHandle, openLog, phone, setLayout, usual, wide} from "./layout.js";
 import {pAddParty, showParty} from "./party.js";
 import {listenToKeys} from "./keys.js";
@@ -17,8 +17,10 @@ import {themeButton} from "../../tools/shared/theme.js";
 /** On to the next turn, or back to the one before. */
 function go (session, turn) {
 	if (!session.encounter.combat) return;
-	Object.assign(session.ui, {shown: null, isOpen: false, roll: null, mode: null});
-	session.change(it => turn(it, session.table));
+	Object.assign(session.ui, {shown: null, isOpen: false, roll: null, mode: null, editing: null});
+	let news;
+	session.change(it => { news = turn(it, session.table); });
+	if (news.length) toast(news.join(" "));
 }
 
 const button = (key, content, onclick, props = {}) => h("button", {"type": "button", "class": "button", "data-key": key, onclick, ...props}, content);
@@ -106,8 +108,14 @@ export function showEncounter (root, session, {go: goTo}) {
 		session.endOffer();
 		undo.disabled = !session.canUndo;
 		if (name !== document.activeElement) name.value = session.encounter.name;
-		if (isTyping && screen.contains(document.activeElement)) return;
 		const {table: {fighters, current}, encounter: {combat}, ui} = session;
+		// What is typed in stays as it is
+		if (isTyping && screen.contains(document.activeElement)) {
+			return keepPlace(parts, () => {
+				order.draw();
+				stage.draw({isTyping});
+			});
+		}
 		const isLogShown = isLogOpen();
 		screen.classList.toggle("is-empty", !fighters.length);
 		screen.classList.toggle("has-fighter", ui.isOpen);

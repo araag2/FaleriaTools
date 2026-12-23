@@ -1,37 +1,13 @@
-import {addCreatures, addParty, find, newEncounter, newMember, newParty, readEncounter} from "../model/encounter/encounter.js";
+import {addCreatures, addParty, newEncounter, readEncounter} from "../model/encounter/encounter.js";
 import {applyRoll, damageOf, defenseFor, newTarget, outcomeOf, readDiceTyped, readHit, readTyped, rollAgain, rollFor} from "../model/encounter/outcome.js";
 import {endCombat, moveBefore, nextTurn, previousTurn, removeFighter, rollInitiative, setInitiative, startCombat} from "../model/encounter/turns.js";
+import {creatureOf, dice, getCreature, partOf, party, see, start} from "./fight.mjs";
 import assert from "node:assert/strict";
 import {books} from "./site.mjs";
 import {buildEncounter} from "../model/encounter/build.js";
 import {keepHarmless, logEvent, logRoll} from "../model/encounter/log.js";
 import {readCreature} from "../model/creatures.js";
 import {test} from "node:test";
-
-await books.pLoadCreatures();
-
-/** Dice that fall as told: dice(20, [17, 4]) gives a 17 and then a 4 on d20s. */
-const dice = (faces, values) => { let i = 0; return () => (values[i++ % values.length] - 1) / faces + 0.0001; };
-
-const party = Object.assign(newParty(), {members: [{...newMember(), id: "mira", name: "Mira", ac: 16, hp: 30, initiative: 3}, {...newMember(), id: "tomas", name: "Tomas", ac: 18, hp: 44}]});
-const creatures = new Map();
-const getCreature = ref => {
-	const ent = books.creature(ref);
-	if (ent && !creatures.has(ref)) creatures.set(ref, readCreature(ent));
-	return creatures.get(ref) ?? null;
-};
-const see = encounter => buildEncounter(encounter, {getCreature, party});
-/** An encounter to play with. `of(name)` finds one in it, as built or as stored. */
-function start (...kinds) {
-	const encounter = newEncounter();
-	addParty(encounter, party);
-	for (const [ref, count = 1] of kinds) addCreatures(encounter, {ref, count});
-	const of = name => see(encounter).fighters.find(it => it.name === name);
-	const stored = name => find(encounter, of(name).id);
-	const names = () => see(encounter).fighters.map(it => it.name).join(", ");
-	return {encounter, of, stored, names};
-}
-const part = (fighter, name) => fighter.parts.find(it => it.name.startsWith(name));
 
 /* ----- Who is in it ----- */
 
@@ -82,9 +58,9 @@ test("initiative: a kind shares its roll, or each has its own", () => {
 });
 
 test("newer creatures add their proficiency to initiative", () => {
-	assert.deepEqual(getCreature("Goblin Warrior|XMM").initiative, {bonus: 2, mode: null});
-	assert.deepEqual(getCreature("Adult Red Dragon|XMM").initiative, {bonus: 12, mode: null});
-	assert.deepEqual(getCreature("Adult Red Dragon|MM").initiative, {bonus: 0, mode: null});
+	assert.deepEqual(creatureOf("Goblin Warrior|XMM").initiative, {bonus: 2, mode: null});
+	assert.deepEqual(creatureOf("Adult Red Dragon|XMM").initiative, {bonus: 12, mode: null});
+	assert.deepEqual(creatureOf("Adult Red Dragon|MM").initiative, {bonus: 0, mode: null});
 });
 
 /** A combat with this order: Mira 18, Goblin 1 and Goblin 2 13, Tomas 9 */
@@ -143,7 +119,7 @@ test("whose turn it is can leave", () => {
 /* ----- Rolls ----- */
 
 test("an attack: to hit, damage of each type, and what comes on top with a critical hit", () => {
-	const dragon = getCreature("Adult Red Dragon|MM");
+	const dragon = creatureOf("Adult Red Dragon|MM");
 	const roll = rollFor(dragon.parts.find(it => it.name === "Bite"), {random: dice(20, [9, 20])});
 	assert.equal(readHit(roll).total, 9 + 14);
 	assert.deepEqual(damageOf(roll).map(it => [it.type, it.rolls.length, it.plus]), [["piercing", 2, 8], ["fire", 2, 0]]);
@@ -223,7 +199,7 @@ test("the log says whose turn it was, who did it, and what came of it", () => {
 	const goblin = of("Goblin 1");
 	setInitiative(encounter, see(encounter), {[goblin.id]: 15});
 	startCombat(encounter, see(encounter));
-	const roll = rollFor(part(goblin, "Scimitar"), {by: goblin.id, random: dice(20, [15, 15])});
+	const roll = rollFor(partOf(goblin, "Scimitar"), {by: goblin.id, random: dice(20, [15, 15])});
 	logRoll(encounter, see(encounter), roll);
 	assert.equal(encounter.log.length, 1);
 	const table = see(encounter);
@@ -266,8 +242,8 @@ test("a long log drops what is oldest", () => {
 });
 
 test("names say how something comes back", () => {
-	const dragon = readCreature(books.creature("Adult Red Dragon|MM"));
-	assert.ok(part(dragon, "Fire Breath").name === "Fire Breath (Recharge 5–6)");
+	const dragon = creatureOf("Adult Red Dragon|MM");
+	assert.ok(partOf(dragon, "Fire Breath").name === "Fire Breath (Recharge 5–6)");
 	assert.deepEqual(books.creatures({isWithHidden: true}).flatMap(it => readCreature(it).parts).map(it => it.name).filter(it => /[{}@|]/.test(it)), []);
 });
 

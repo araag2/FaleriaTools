@@ -27,6 +27,12 @@ export function shortDice (txt) {
 	return [...all, plus && (all.length ? `${plus < 0 ? "-" : "+"} ${Math.abs(plus)}` : `${plus}`)].filter(Boolean).join(" ") || "0";
 }
 
+/** The same dice, a number of times: "1d4 + 1" three times is "3d4 + 3". */
+export function repeatDice (txt, times) {
+	const {dice, plus} = readDice(txt);
+	return shortDice([...dice.map(({count, faces, sign}) => `${sign < 0 ? "-" : "+"} ${count * times}d${faces}`), `${plus < 0 ? "-" : "+"} ${Math.abs(plus * times)}`].join(" "));
+}
+
 /** Roll them: {total, rolls: [{faces, value}], plus}. With `isCritical`, every die is rolled twice. `random` gives a number from 0 up to 1. */
 export function rollDice (txt, {isCritical = false, random = Math.random} = {}) {
 	const {dice, plus} = readDice(txt);

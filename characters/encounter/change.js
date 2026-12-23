@@ -1,9 +1,10 @@
-import {addCreatures, find} from "../model/encounter/encounter.js";
-import {h, labelled, pAsk, pAskText} from "../../tools/shared/dom.js";
+import {duplicate, find, rename} from "../model/encounter/encounter.js";
 import {removeFighter, rollInitiative, setInitiative} from "../model/encounter/turns.js";
 import {linkToCreature} from "../texts.js";
+import {pAskText} from "../../tools/shared/dom.js";
 import {pShowLink} from "../details.js";
 import {showParty} from "./party.js";
+import {startEditing} from "./edit.js";
 
 /** What the DM can change about a fighter, for its menu in the list and next to its name. */
 
@@ -20,22 +21,15 @@ export async function pAskInitiative (session, {id, name, initiative}) {
 	if (txt !== null && readWhole(txt) !== null) session.change(it => setInitiative(it, session.table, {[id]: readWhole(txt)}));
 }
 
-async function pRename (session, {id, name}) {
-	const txt = await pAskText({title: `Another name for ${name}`, label: "Name", text: "Leave it empty for the usual one.", value: name});
-	if (txt !== null && txt !== name) session.change(it => { find(it, id).name = txt || null; });
+async function pRename (session, {id, name, base}) {
+	const txt = await pAskText({title: `Another name for ${name}`, label: "Name", text: "Leave it empty for the usual one.", value: base});
+	if (txt !== null && txt !== base) session.change(it => rename(it, id, txt.trim() || null));
 }
 
-async function pChangeNumbers (session, {id, name, hp, ac}) {
-	const field = value => h("input", {type: "text", inputMode: "numeric", value});
-	const [hpField, acField] = [field(hp), field(ac)];
-	const answer = await pAsk({
-		title: `Numbers of ${name}`,
-		content: h("div", {class: "fields"}, labelled("Hit points", hpField), labelled("Armor class", acField)),
-		buttons: [["", "Cancel"], ["yes", "OK", "main"]],
-		check: () => readWhole(hpField.value) > 0 && readWhole(acField.value) !== null ? "" : "Enter two numbers.",
-	});
-	if (!answer || (readWhole(hpField.value) === hp && readWhole(acField.value) === ac)) return;
-	session.change(it => { find(it, id).changes = {hp: readWhole(hpField.value), ac: readWhole(acField.value)}; });
+/** More that are just like it, with all that the DM changed. */
+function duplicateOne (session, {id, base}, count) {
+	join(session, it => duplicate(it, id, count));
+	session.offerUndo(`${count > 1 ? `${count} × ` : ""}${base} added.`);
 }
 
 export function removeOne (session, {id, name}) {
@@ -43,16 +37,18 @@ export function removeOne (session, {id, name}) {
 	session.offerUndo(`${name} is gone.`);
 }
 
+const COPIES = [1, 2, 3, 4, 5, 6, 8, 10];
+
 export const menuOf = (session, fighter) => {
-	const {id, side, hero, ref, own} = fighter;
+	const {id, side, hero, ref, isMissing} = fighter;
 	return [
 		["Set initiative", () => pAskInitiative(session, fighter)],
 		null,
 		!!ref && ["Read the whole stat block", () => pShowLink(linkToCreature(ref))],
 		!!hero && ["Edit your party", () => showParty(session)],
 		!hero && ["Rename", () => pRename(session, fighter)],
-		!hero && ["Change its numbers", () => pChangeNumbers(session, fighter)],
-		!hero && ["One more of them", () => join(session, it => addCreatures(it, {side, ...ref ? {ref} : {own}}))],
+		!hero && !isMissing && ["Change its numbers", () => startEditing(session, id)],
+		!hero && ["Duplicate", COPIES.map(count => [`${count} more`, () => duplicateOne(session, fighter, count)])],
 		!hero && [side === "foe" ? "On the party's side" : "An enemy", () => session.change(it => { find(it, id).side = side === "foe" ? "ally" : "foe"; })],
 		null,
 		["Remove", () => removeOne(session, fighter), {isDanger: true}],

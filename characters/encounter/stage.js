@@ -52,7 +52,8 @@ export function makeStage (session) {
 		return [...pins.map(id => [id, session.fighter(id)]), ...live ? [[LIVE, live]] : []];
 	};
 
-	const draw = () => {
+	/** While the DM types in the editor, that one stays as it is. */
+	const draw = ({isTyping = false} = {}) => {
 		const list = listPlaces();
 		const {shares = {}} = session.encounter.view;
 		for (const [key, fighter] of list) {
@@ -60,7 +61,7 @@ export function makeStage (session) {
 			pane.dataset.fighter = fighter.id;
 			pane.style.flexGrow = list.length > 1 ? shares[key] ?? 1 : 1;
 			pane.classList.toggle("is-shown", list.length > 1 && fighter.id === session.shown?.id);
-			fill(pane, drawFighter(session, fighter, key));
+			if (!isTyping || fighter.id !== session.ui.editing?.id) fill(pane, drawFighter(session, fighter, key));
 		}
 		const keys = list.map(([key]) => key);
 		if (`${keys}` !== `${[...was.keys()]}` || !el.hasChildNodes()) fill(el, keys.map((key, i) => [places.get(key).pane, i < keys.length - 1 && places.get(key).handle]));

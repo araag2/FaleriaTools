@@ -26,8 +26,8 @@ export function logRoll (encounter, table, roll, results = []) {
 
 export const logEvent = (encounter, table, text, more = {}) => write(encounter, table, {id: crypto.randomUUID(), text, ...more});
 
-/** Dice that nobody was hit by, and notes, change nothing in the fight. */
-const isHarmless = it => it.isNote || (!!it.roll && !it.results.length);
+/** Dice that nobody was hit by, and notes, change nothing in the fight. A roll that `isUse` spent something. */
+const isHarmless = it => it.isNote || (!!it.roll && !it.roll.isUse && !it.results.length);
 
 /** The log after undo, `before` being the one from then: what changed nothing is still there. */
 export function keepHarmless (before, now) {

@@ -11,8 +11,9 @@ import {tokenOf} from "./token.js";
  * Rolls, and who they are for. The last one is in the strip at the bottom. If the DM wants, a click on "Choose target" and on a fighter does it to them.
  * It can be changed there afterwards, such as to half the damage: that takes back what it did and does it again, all as one change. Each is in the log.
  *
- * `ui.roll` is {roll, targets, isPicking, isQuiet, mark}, with the roll and targets as in model/encounter/outcome.js.
+ * `ui.roll` is {roll, targets, isPicking, isQuiet, spend, mark}, with the roll and targets as in model/encounter/outcome.js.
  * While `isPicking`, a click on a fighter is for the roll. One that `isQuiet` isn't in the strip, only next to its targets.
+ * `spend(encounter)` is what else it does, such as using up a spell slot, or null.
  * `mark` is the change that did it, once there is one: after another change, the roll is history.
  */
 
@@ -45,21 +46,26 @@ export function togglePicking (session) {
 	session.show();
 }
 
-/** Show a roll in the strip, and write it in the log. */
-export function showRoll (session, roll, {isPicking: isOn = false} = {}) {
-	Object.assign(session.ui, {roll: {roll, targets: [], isPicking: isOn, isQuiet: false, mark: null}, mode: null});
-	session.amend(it => logRoll(it, session.table, roll));
+const start = (roll, more = {}) => ({roll, targets: [], isPicking: false, isQuiet: false, spend: null, mark: null, ...more});
+/** Show a roll in the strip, and write it in the log. Only one that spends something is a change that undo takes back. */
+function showRoll (session, roll, spend = null) {
+	Object.assign(session.ui, {roll: start({...roll, ...spend && {isUse: true}}, {spend}), mode: null});
+	if (spend) apply(session);
+	else session.amend(it => logRoll(it, session.table, roll));
 }
 /** Choose who one of the log is for. If it was already for someone, it is written once more. */
 export function showOldRoll (session, {roll, results}) {
-	session.ui.roll = {roll: {...structuredClone(roll), ...results.length && {id: crypto.randomUUID()}}, targets: [], isPicking: false, isQuiet: false, mark: null};
+	session.ui.roll = start({...structuredClone(roll), ...results.length && {id: crypto.randomUUID(), isUse: false}});
 	togglePicking(session);
 }
 
 /** Do the roll to its targets, instead of what it did before. */
 function apply (session, more) {
 	const at = Object.assign(session.ui.roll, more);
-	const fn = encounter => logRoll(encounter, session.table, at.roll, applyRoll(encounter, session.table, at.roll, at.targets));
+	const fn = encounter => {
+		at.spend?.(encounter);
+		logRoll(encounter, session.table, at.roll, applyRoll(encounter, session.table, at.roll, at.targets));
+	};
 	if (at.mark) return session.changeAgain(fn);
 	session.change(fn);
 	at.mark = session.mark;
@@ -73,8 +79,8 @@ const changeRoll = (session, more) => {
 };
 const changeTarget = (session, id, more) => apply(session, {targets: session.ui.roll.targets.map(it => it.id === id ? {...it, ...more} : it)});
 
-/** Something that a fighter can do: `mode` is with advantage or disadvantage. */
-export const rollPart = (session, fighter, part, mode) => showRoll(session, rollFor(part, {by: fighter.id, mode}));
+/** Something that a fighter can do: `mode` is with advantage or disadvantage, and `spend(encounter)` what it uses up. */
+export const rollPart = (session, fighter, part, mode, spend) => showRoll(session, rollFor(part, {by: fighter.id, mode}), spend);
 /** An ability check, a skill or a saving throw. */
 export const rollCheck = (session, fighter, name, bonus, mode) => rollPart(session, fighter, {name, hit: bonus, kind: "check"}, mode);
 
@@ -105,7 +111,7 @@ export function pickTarget (session, id) {
 const KINDS = {damage: "Damage", heal: "Healing", temp: "Temporary hit points"};
 /** Damage or healing that the DM typed as {dice, type}, for some of them. */
 export function rollTyped (session, ids, kind, typed) {
-	session.ui.roll = {roll: rollFor({name: KINDS[kind], damage: [typed], kind}), targets: ids.map(id => newTarget(id)), isPicking: false, isQuiet: true, mark: null};
+	session.ui.roll = start(rollFor({name: KINDS[kind], damage: [typed], kind}), {targets: ids.map(id => newTarget(id)), isQuiet: true});
 	session.ui.picked.clear();
 	apply(session);
 }

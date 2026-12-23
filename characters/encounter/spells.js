@@ -1,0 +1,79 @@
+import {canRoll, drawAct, drawCost, modeOf} from "./act.js";
+import {entriesOf, factsOf, shortSpell, toText} from "../texts.js";
+import {factList, glyph, signed} from "../view.js";
+import {h, icon, menuButton} from "../../tools/shared/dom.js";
+import {keyOfSpell, spend} from "../model/encounter/uses.js";
+import {sentence, spellLevelName} from "../model/rules.js";
+import {drawNumbers} from "../creature.js";
+import {logEvent} from "../model/encounter/log.js";
+import {rollPart} from "./result.js";
+import {spellAsPart} from "../model/monster-spells.js";
+import {useMark} from "../marks.js";
+
+/** The spells of a monster, by how often it can cast them. A click casts one: it rolls what there is to roll, spends the use or the slot, and is in the log. */
+
+function cast (session, fighter, {part, cost, name, mode}) {
+	const pay = cost && (it => spend(it, fighter.id, cost));
+	if (canRoll(part)) return rollPart(session, fighter, part, mode, pay);
+	session.change(it => {
+		pay?.(it);
+		logEvent(it, session.table, `casts ${name}`, {by: fighter.id});
+	});
+}
+
+/** With slots, a spell can be cast at a higher level. */
+function drawHigher (session, fighter, {id, name, groups, partAt, costFor}) {
+	const items = () => groups.map(group => {
+		const cost = costFor(group);
+		return [`With a ${spellLevelName(group.level)} slot (${group.max - (fighter.used[cost.key] ?? 0)} left)`, () => cast(session, fighter, {part: partAt(group.level), cost, name: `${name} at ${spellLevelName(group.level)}`, mode: session.ui.mode})];
+	});
+	return menuButton(glyph("angles-up"), items, {"class": "icon-button", "title": "Cast it with a higher slot", "ariaLabel": `Cast ${name} with a higher slot`, "data-key": `higher/${id}`});
+}
+
+function drawSpell (session, fighter, part, group, spell) {
+	const {casting, groups} = part.spells;
+	const ent = spell.ref && session.books.get("spell", spell.ref);
+	const id = `${part.id}/${spell.ref ?? spell.name}`;
+	const name = ent?.name ?? sentence(spell.name);
+	const costFor = it => it.max ? {key: keyOfSpell(part, it, spell), max: it.max, by: 1} : null;
+	const partAt = level => ent ? spellAsPart(ent, {casting, id, level: level || undefined}) : {id, name};
+	const cost = costFor(group);
+	const usual = partAt(spell.level ?? group.level);
+	const {isConcentration, time, unit} = ent ? shortSpell(ent) : {};
+	const higher = ent?.entriesHigherLevel && group.level ? groups.filter(it => it.level > group.level && it.max) : [];
+	return drawAct(session, {
+		key: `${fighter.base}/${id}`,
+		id,
+		name,
+		note: [usual.times > 1 && `${usual.times} attacks`, spell.level > ent?.level ? spellLevelName(spell.level) : !spell.level && spell.note, (unit === "bonus" || unit === "reaction") && time].filter(Boolean).join(" · "),
+		marks: [isConcentration && useMark("concentration", {isShort: true}), drawNumbers(fighter, usual)],
+		act: evt => cast(session, fighter, {part: usual, cost, name, mode: modeOf(session, evt)}),
+		points: cost && group.isEach && drawCost(session, fighter, cost, name),
+		isSpent: !!cost && (fighter.used[cost.key] ?? 0) >= cost.max,
+		tools: !!higher.length && drawHigher(session, fighter, {id, name, groups: higher, partAt, costFor}),
+		drawText: ent ? () => [factList(factsOf("spell", ent)), toText(entriesOf(ent)), !!ent.entriesHigherLevel && toText(ent.entriesHigherLevel)] : null,
+	});
+}
+
+/** `part` is one of its parts that has `spells`. */
+export function drawSpells (session, fighter, part) {
+	const {casting, groups} = part.spells;
+	const {openParts} = session.ui;
+	const key = `${fighter.base}/${part.id}/header`;
+	const isOpen = openParts.has(key);
+	const toggle = () => {
+		openParts[isOpen ? "delete" : "add"](key);
+		session.show();
+	};
+	return h("section", {"class": "part spells", "data-part": part.id},
+		h("header", {},
+			h("h3", {}, h("button", {"type": "button", "ariaExpanded": `${isOpen}`, "title": "Read its text", "data-key": `spells/${part.id}`, "onclick": toggle}, glyph("wand-sparkles"), part.name, icon("open"))),
+			h("span", {class: "hint"}, `Save DC ${casting.dc}, ${signed(casting.attack)} to hit`),
+		),
+		isOpen && toText(part.entries),
+		groups.map(group => h("div", {class: "spell-group"},
+			h("h4", {}, group.label, !!group.max && !group.isEach && drawCost(session, fighter, {key: keyOfSpell(part, group, {}), max: group.max}, `${part.name}, ${group.label}`)),
+			h("div", {class: "spell-list"}, group.spells.map(it => drawSpell(session, fighter, part, group, it))),
+		)),
+	);
+}

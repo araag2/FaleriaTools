@@ -1,10 +1,13 @@
 import {ABILITIES, ABILITY_NAMES, modifier, proficiencyBonus} from "./rules.js";
-import {DAMAGE_TYPES} from "./equipment.js";
-import {shortDice} from "./dice.js";
+import {INDEX, readRolls, toWords} from "./creature-text.js";
+import {readMonsterSpells} from "./monster-spells.js";
 
 /**
  * Creatures of the books, as something to play with: {name, ref, type, ac, hp, dice, abilities, saves, skills, prof, initiative, defenses, bulk, parts}.
- * `parts` are what they can do: {id, name, unit, entries, hit, damage: [{dice, type}], save: {ability, dc, isHalf}}, with `unit` as in activation.js.
+ * `parts` are what they can do: {id, name, unit, entries, hit, damage: [{dice, type}], save: {ability, dc, isHalf}, uses, cost, spells}, with `unit` as in activation.js.
+ * A legendary action that is one of its attacks has the numbers of that, with its name as `like`.
+ * `uses` are {max, per, from}, with `per` as "day", "rest" or "recharge": that is on a d6, `from` this number on. `cost` is for legendary actions,
+ * of which there are `legendary` each round. `spells` are as in monster-spells.js, and `at` is where the part is in the book entry.
  * `defenses` are {resist, immune, vulnerable}, each a list of {types, note}. With a note, such as "from nonmagical attacks", it only counts sometimes.
  * `dice` are its hit dice, and `initiative` is {bonus, mode}.
  */
@@ -18,7 +21,6 @@ export const typeOf = ({type}) => typeof type?.type === "string" ? type.type : t
 
 /* ----- Their numbers ----- */
 
-const INDEX = Object.fromEntries(ABILITIES.map(([id, name]) => [name.toLowerCase(), id]));
 /** The first number in words such as "10 + your Intelligence modifier (the homunculus has 9 Hit Dice)" or "35 (Brute only) or 25 (Flyer only)". */
 function readNumber (txt, {mods = {}, mod = 0}) {
 	const sum = `${txt}`.toLowerCase()
@@ -47,40 +49,52 @@ function fillIn (entries, {attack, dc, mod}) {
 	return JSON.parse(txt);
 }
 
-/** "or half as much damage on a successful one", "{@actSaveSuccess} Half damage" */
-const HALF = /\bhalf (?:as much|the|of the)? ?(?:\w+ )?damage\b/i;
-const typeNamed = name => Object.values(DAMAGE_TYPES).find(it => it === name?.toLowerCase()) ?? null;
-/** What can be rolled for something it does, and the save it calls for: "{@hit 5} to hit ... {@damage 1d6 + 3}) slashing damage plus 3 ({@damage 1d6}) fire damage" */
-function readRolls (entries) {
-	const txt = JSON.stringify(entries);
-	const hit = /\{@atkr? /.test(txt) ? /\{@hit ([-+]?\d+)/.exec(txt)?.[1] : null;
-	const all = [...txt.matchAll(/(?:(\w+) damage equal to )?\{@damage ([^{}|]+)[^{}]*\}\)?(?: (\w+))?/g)];
-	// The first one, and what comes on top of it. Others are for something else, such as two hands
-	const last = all.findIndex((it, i) => i && !/^[^.]{0,60}\bplus\b[^.]*$/.test(txt.slice(all[i - 1].index + all[i - 1][0].length, it.index)));
-	const damage = (last < 0 ? all : all.slice(0, last)).map(([, before, dice, after]) => ({dice: shortDice(dice), type: typeNamed(before ?? after)}));
-	// "1 piercing damage" has nothing to roll
-	const [, fixed, fixedType] = /\{@h\}(\d+) (\w+) damage/.exec(txt) ?? [];
-	if (fixed && !damage.length) damage.push({dice: fixed, type: typeNamed(fixedType)});
-	const [, short, dc] = /\{@actSave (\w{3})\}[^{]{0,12}\{@dc (\d+)/.exec(txt) ?? [];
-	const [, name, dcAfter] = /(\w+) saving throw against your spell save DC \((\d+)\)/.exec(txt) ?? [];
-	const [, dcBefore, nameAfter] = /\{@dc (\d+)\} (\w+) (?:saving throw|save)/.exec(txt) ?? [];
-	const ability = short ?? INDEX[(name ?? nameAfter)?.toLowerCase()];
-	return {...hit && {hit: Number(hit)}, ...damage.length && {damage}, ...ability in ABILITY_NAMES && {save: {ability, dc: Number(dc ?? dcAfter ?? dcBefore), ...HALF.test(txt) && {isHalf: true}}}};
+/** How often something can be used is only in its name: "Fire Breath (Recharge 5–6)". */
+function readUses (name) {
+	const [, from] = /\(Recharge (\d)/.exec(name) ?? [];
+	if (from) return {max: 1, per: "recharge", from: Number(from)};
+	const [, max] = /\((\d+)\/Day/i.exec(name) ?? [];
+	if (max) return {max: Number(max), per: "day"};
+	return /\brecharges (?:after|on) /i.test(name) ? {max: 1, per: "rest"} : null;
 }
 
-/** "Fire Breath {@recharge 5}" as "Fire Breath (Recharge 5–6)" */
-const readName = name => `${name ?? ""}`
-	.replace(/\{@recharge(?: (\d))?[^{}]*\}/g, (_, from = "6") => `(Recharge ${from === "6" ? "" : `${from}–`}6)`)
-	.replace(/\{@\w+ ([^{}|]*)[^{}]*\}/g, "$1");
-
-const UNITS = [["action", "action"], ["bonus", "bonus"], ["reaction", "reaction"], ["legendary", "other"], ["trait", "passive"]];
+/** [where it is in the book entry, how it is used] */
+export const UNITS = [["action", "action"], ["bonus", "bonus"], ["reaction", "reaction"], ["legendary", "other"], ["trait", "passive"]];
 function readParts (ent, caster) {
-	const all = UNITS.flatMap(([prop, unit]) => (ent[prop] ?? []).map(({name, entries}) => ({name, unit, entries})));
-	const spells = (ent.spellcasting ?? []).map(it => ({name: it.name, unit: UNITS.find(([prop]) => prop === it.displayAs)?.[1] ?? "passive", entries: [{...it, name: undefined, type: "spellcasting"}]}));
-	return [...all, ...spells].map(it => {
-		const entries = fillIn(it.entries ?? [], caster);
-		return {id: crypto.randomUUID(), name: readName(it.name), unit: it.unit, entries, ...it.unit === "passive" ? {} : readRolls(entries)};
+	const all = UNITS.flatMap(([prop, unit]) => (ent[prop] ?? []).map(({name, entries}, i) => ({name, unit, entries, at: [prop, i]})));
+	const casts = (ent.spellcasting ?? []).map((it, i) => ({
+		name: it.name,
+		unit: UNITS.find(([prop]) => prop === it.displayAs)?.[1] ?? "passive",
+		entries: [{...it, name: undefined, type: "spellcasting"}],
+		at: ["spellcasting", i],
+		spells: readMonsterSpells(it, ent, {prof: profOf(ent, caster), rating: ratingOf(ent)}),
+	}));
+	const parts = [...all, ...casts].map(({entries: written, name: given, unit, at, spells}) => {
+		const entries = fillIn(written ?? [], caster);
+		const name = toWords(given ?? "");
+		const uses = spells?.groups.some(it => it.max) ? null : readUses(name);
+		const [, cost] = /\((?:Costs )?(\d) Actions\)/.exec(name) ?? [];
+		return {
+			id: crypto.randomUUID(),
+			name,
+			unit,
+			at,
+			entries,
+			...unit === "passive" ? {} : readRolls(entries),
+			...uses && {uses},
+			...cost && {cost: Number(cost)},
+			...spells && {spells},
+		};
 	});
+	return parts.map(it => it.unit === "other" && it.hit == null && !it.damage && !it.save ? {...it, ...likeAttack(it, parts)} : it);
+}
+/** "The dragon makes a tail attack.", "makes two Bite attacks" or "makes one attack with its claws" */
+const LIKE = /\bmakes (?:an?|one|two|three) (?:(?:melee |weapon )?attacks? with (?:its|her|his|their) (?<tool>[\w' -]+)|(?:\{@\w+ )?(?<name>[\w' -]+?)[^\w' -]*? attacks?\b)/i;
+const plainName = txt => txt.split(" (")[0].toLowerCase().replace(/s$/, "");
+function likeAttack ({entries}, parts) {
+	const {tool, name = tool} = LIKE.exec(JSON.stringify(entries))?.groups ?? {};
+	const {hit, damage, save, name: like} = (name && parts.find(it => it.hit != null && it.unit === "action" && plainName(it.name) === plainName(name))) || {};
+	return like && {hit, like, ...damage && {damage}, ...save && {save}};
 }
 
 const BULKS = {T: 0.5, L: 2, H: 4, G: 8};
@@ -117,6 +131,7 @@ export const readCreature = (ent, caster = {}) => ({
 	initiative: readInitiative(ent, profOf(ent, caster)),
 	defenses: readDefenses(ent),
 	bulk: bulkOf(ent),
+	legendary: ent.legendary?.length ? ent.legendaryActions ?? 3 : 0,
 	parts: readParts(ent, caster),
 });
 

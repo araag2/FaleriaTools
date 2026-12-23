@@ -1,6 +1,6 @@
 import {goBack, showDetails} from "../details.js";
 import {glyph, signed} from "../view.js";
-import {h} from "../../tools/shared/dom.js";
+import {h, toast} from "../../tools/shared/dom.js";
 import {rollInitiative, setInitiative, startCombat} from "../model/encounter/turns.js";
 import {drawToken} from "../creature.js";
 
@@ -26,7 +26,9 @@ export function showInitiative (session) {
 			it.settings = settings;
 			setInitiative(it, session.table, numbers);
 		});
-		session.amend(it => startCombat(it, session.table));
+		let news;
+		session.amend(it => { news = startCombat(it, session.table); });
+		if (news.length) toast(news.join(" "));
 	};
 	/** Enter goes on to the next one, and starts at the end. */
 	const goOn = evt => {

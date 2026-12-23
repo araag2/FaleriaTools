@@ -2,13 +2,16 @@ import {TYPES} from "../creature.js";
 import {bookShort, statBlock} from "../texts.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
 import {h, icon, labelled, logError, pAsk, toast} from "../../tools/shared/dom.js";
-import {newCreature, numberOf, typeOf} from "../model/creatures.js";
+import {numberOf, typeOf} from "../model/creatures.js";
 import {addCreatures} from "../model/encounter/encounter.js";
 import {drawStepper} from "../uses.js";
+import {goBack} from "../details.js";
 import {join} from "./change.js";
+import {newEntry} from "../model/encounter/monster.js";
 import {segments} from "../view.js";
 import {sentence} from "../model/rules.js";
 import {showBrowser} from "../browse.js";
+import {startEditing} from "./edit.js";
 
 /** Adding monsters: from the books, or typed in. */
 
@@ -17,18 +20,18 @@ const crOf = ({cr}) => cr?.cr ?? cr;
 
 const readNumber = ({value}) => /^\s*\d{1,4}\s*$/.test(value) ? Number(value) : null;
 
-/** One that isn't in the books: only its name and numbers. */
+/** One that isn't in the books: its name and numbers, and whether the DM wants to go on with what it can do. */
 async function pAskOwn () {
 	const name = h("input", {type: "text", placeholder: "Bandit, wall, summoned beast..."});
 	const [hp, ac, initiative] = ["10", "12", "0"].map(value => h("input", {type: "text", inputMode: "numeric", value}));
 	const answer = await pAsk({
 		title: "Make your own",
 		content: h("div", {class: "own-creature"}, labelled("Name", name), labelled("Hit points", hp), labelled("Armor class", ac), labelled("Initiative bonus", initiative)),
-		buttons: [["", "Cancel"], ["yes", "Add", "main"]],
+		buttons: [["", "Cancel"], ["more", "Add, and give it attacks"], ["yes", "Add", "main"]],
 		check: () => !name.value.trim() ? "Give it a name." : readNumber(hp) && readNumber(ac) !== null && !Number.isNaN(Number.parseInt(initiative.value)) ? "" : "Hit points, armor class and initiative are numbers.",
 	});
 	if (!answer) return null;
-	return {...newCreature({name: name.value.trim()}), hp: readNumber(hp), ac: readNumber(ac), initiative: {bonus: Number.parseInt(initiative.value), mode: null}, parts: []};
+	return {own: newEntry({name: name.value.trim(), hp: readNumber(hp), ac: readNumber(ac), initiative: Number.parseInt(initiative.value)}), isMore: answer === "more"};
 }
 
 export function showAdd (session) {
@@ -51,11 +54,21 @@ export function showAdd (session) {
 	};
 	setSide(side);
 
+	/** Gives the new ones. */
 	const add = (more, name) => {
-		const added = count;
-		join(session, it => addCreatures(it, {count: added, side, ...more}));
-		session.offerUndo(`${added > 1 ? `${added} × ` : ""}${name} added.`);
+		let added;
+		join(session, it => { added = addCreatures(it, {count, side, ...more}); });
+		session.offerUndo(`${count > 1 ? `${count} × ` : ""}${name} added.`);
 		setCount(1);
+		return added;
+	};
+	const pAddOwn = async () => {
+		const {own, isMore} = await pAskOwn() ?? {};
+		if (!own) return;
+		const [{id}] = add({own}, own.name);
+		if (!isMore) return;
+		goBack();
+		startEditing(session, id);
 	};
 	const pLoad = async (to, opts) => {
 		try {
@@ -90,7 +103,7 @@ export function showAdd (session) {
 		top: h("div", {class: "summon-top"},
 			sides,
 			h("span", {class: "summon-count"}, "How many", counter),
-			h("button", {type: "button", class: "text-button", onclick: async () => { const own = await pAskOwn(); if (own) add({own}, own.name); }}, icon("add"), "Make your own"),
+			h("button", {type: "button", class: "text-button", onclick: pAddOwn}, icon("add"), "Make your own"),
 		),
 	});
 	pLoad("usual");

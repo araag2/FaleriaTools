@@ -5,14 +5,19 @@ import {hideToast, logError, toast} from "../../tools/shared/dom.js";
 import {keepHarmless} from "../model/encounter/log.js";
 import {newEncounter} from "../model/encounter/encounter.js";
 import {readCreature} from "../model/creatures.js";
+import {withChanges} from "../model/encounter/monster.js";
 
 /** The encounter that is open. */
 
-/** Creatures as the books have them, read once. */
+/** Creatures as the books have them, or as the DM changed them, read once. The picture stays that of the original. */
 const CREATURES = new WeakMap();
-function creatureOf (ent) {
-	if (!CREATURES.has(ent)) CREATURES.set(ent, {...readCreature(ent), ...describeCreature(ent), ent});
-	return CREATURES.get(ent);
+function creatureOf (ent, changes) {
+	const key = Object.keys(changes).length ? changes : ent;
+	if (!CREATURES.has(key)) {
+		const now = withChanges(ent, changes);
+		CREATURES.set(key, {...readCreature(now), ...describeCreature(now), ent: now});
+	}
+	return CREATURES.get(key);
 }
 
 /**
@@ -25,19 +30,23 @@ function creatureOf (ent) {
  *   openParts  what the DM opened or closed the text of
  *   marked     the id of a part to point at, once
  *   kept       the id of the last one that was shown without being pinned
+ *   editing    {id, isAll} of the monster that the DM changes: see edit.js
  */
 export class EncounterSession extends Session {
-	ui = {shown: null, isOpen: false, picked: new Set(), mode: null, roll: null, openParts: new Set()};
+	ui = {shown: null, isOpen: false, picked: new Set(), mode: null, roll: null, openParts: new Set(), editing: null};
 
 	work (encounter) {
 		return buildEncounter(encounter, {
 			party: this.party,
-			getCreature: ref => {
-				const ent = this.books.creature(ref);
-				return ent && creatureOf(ent);
+			getCreature: fighter => {
+				const ent = this.entryOf(fighter);
+				return ent && creatureOf(ent, fighter.changes);
 			},
 		});
 	}
+
+	/** The entry of the books that a fighter of the encounter has, or the one that the DM made, without the changes. */
+	entryOf ({ref, own}) { return own ?? this.books.creature(ref); }
 
 	restore (before) { return {...super.restore(before), log: keepHarmless(before.log, this.file.log)}; }
 
@@ -62,6 +71,7 @@ export class EncounterSession extends Session {
 
 	/** Show one of them, or with null whose turn it is. */
 	open (id) {
+		if (this.ui.editing?.id !== id) this.ui.editing = null;
 		Object.assign(this.ui, {shown: id, isOpen: true});
 		this.show();
 	}

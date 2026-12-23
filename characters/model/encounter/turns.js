@@ -1,6 +1,7 @@
 import {keptOf, rollD20} from "../dice.js";
 import {find} from "./encounter.js";
 import {logEvent} from "./log.js";
+import {renew} from "./uses.js";
 import {tieOf} from "./build.js";
 
 /** Initiative and turns. Each function changes an encounter; `table` is what build.js made of it before. */
@@ -52,9 +53,15 @@ export function moveBefore (encounter, {fighters}, id, beforeId) {
 /** Enemies that are down don't get a turn. Characters do, for their death saves. */
 export const hasTurn = it => it.side === "party" || !it.isDown;
 
-export function startCombat (encounter, {fighters}) {
-	const first = fighters.find(hasTurn);
-	if (first) encounter.combat = {round: 1, turn: first.id};
+/** Whose turn it is now, and what comes with that. Gives what to tell the DM. */
+function begin (encounter, table, fighter, round, random) {
+	encounter.combat = {round, turn: fighter.id};
+	return renew(encounter, {...table, current: fighter}, fighter, random);
+}
+
+export function startCombat (encounter, table, {random} = {}) {
+	const first = table.fighters.find(hasTurn);
+	return first ? begin(encounter, table, first, 1, random) : [];
 }
 /** Hit points and the log stay as they are. */
 export function endCombat (encounter, table) {
@@ -75,14 +82,16 @@ function findNext ({fighters, current}, step) {
 	return null;
 }
 
-export function nextTurn ({combat}, table) {
+/** Gives what to tell the DM about the new turn. */
+export function nextTurn (encounter, table, {random} = {}) {
 	const next = findNext(table, 1);
-	if (next) Object.assign(combat, {turn: next.fighter.id, round: combat.round + next.rounds});
+	return next ? begin(encounter, table, next.fighter, encounter.combat.round + next.rounds, random) : [];
 }
-/** Back to who was before, at most to the very first turn. */
+/** Back to who was before, at most to the very first turn. What came with the turn stays: undo takes that back. */
 export function previousTurn ({combat}, table) {
 	const before = findNext(table, -1);
 	if (before && combat.round + before.rounds >= 1) Object.assign(combat, {turn: before.fighter.id, round: combat.round + before.rounds});
+	return [];
 }
 
 /** Someone leaves. If it is their turn, that goes on to the next. */

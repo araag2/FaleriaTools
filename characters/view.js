@@ -15,15 +15,16 @@ export function keepPlace (el, change) {
 	// The same thing can be on two cards
 	const findAll = () => key ? [...el.querySelectorAll(`[data-key="${CSS.escape(key)}"]`)] : [];
 	const at = findAll().indexOf(active);
-	const cursor = ["search", "text", "textarea"].includes(active?.type) ? active.selectionStart : null;
+	const selected = ["search", "text", "textarea"].includes(active?.type) ? [active.selectionStart, active.selectionEnd] : null;
 	const {scrollY} = window;
 	const scrolled = new Map([...el.querySelectorAll("[data-scroll]")].map(it => [it.dataset.scroll, it.scrollTop]));
 	change();
 	for (const it of el.querySelectorAll("[data-scroll]")) it.scrollTop = scrolled.get(it.dataset.scroll) ?? 0;
 	if (window.scrollY !== scrollY) scrollTo(0, scrollY);
+	if (active && active === document.activeElement) return;
 	const next = findAll().at(at) ?? findAll()[0];
 	next?.focus({preventScroll: true});
-	if (cursor != null) next?.setSelectionRange(cursor, cursor);
+	if (selected) next?.setSelectionRange(...selected);
 }
 
 /** Draw a part of the page again. */
