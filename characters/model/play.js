@@ -1,4 +1,5 @@
 import {endConcentration, passRounds} from "./lasting.js";
+import {ownItems} from "./equipment.js";
 import {logEvent, setRound} from "./round.js";
 import {rollDice} from "./dice.js";
 import {sentence} from "./rules.js";
@@ -43,11 +44,11 @@ export function gainTemporary (character, amount) {
 
 export function setDeathSaves ({state}, kind, count) { state.deathSaves = {...state.deathSaves, [kind]: clamp(count, 0, 3)}; }
 
-/** A 20 brings the character back with 1 hit point, and a 1 fails twice. */
-export function applyDeathSave (character, sheet, roll) {
+/** A 20 on the die brings the character back with 1 hit point, and a 1 fails twice. Otherwise the total counts, with a hero die. */
+export function applyDeathSave (character, sheet, roll, total = roll) {
 	const {passed, failed} = character.state.deathSaves;
 	if (roll === 20) heal(character, sheet, 1);
-	else if (roll >= 10) setDeathSaves(character, "passed", passed + 1);
+	else if (roll > 1 && total >= 10) setDeathSaves(character, "passed", passed + 1);
 	else setDeathSaves(character, "failed", failed + (roll === 1 ? 2 : 1));
 }
 
@@ -69,10 +70,11 @@ export function toggleCondition (character, name) {
 }
 export function setExhaustion ({state}, level) { state.exhaustion = clamp(level, 0, 6); }
 
-/** Hero dice are given by the DM, and each is added to one roll. */
-export function setHeroDice ({state}, left, faces = state.heroDice.faces) { state.heroDice = {left: clamp(left, 0, 99), faces}; }
+/** Hero dice are d6s that the DM gives, like inspiration. Each is added to one d20 roll. */
+export const HERO_DIE = "1d6";
+export function setHeroDice ({state}, count) { state.heroDice = clamp(count, 0, 99); }
 export function spendHeroDie (character) {
-	setHeroDice(character, character.state.heroDice.left - 1);
+	setHeroDice(character, character.state.heroDice - 1);
 	logEvent(character, "A hero die spent");
 }
 
@@ -178,13 +180,6 @@ export function takeRest (character, sheet, kind, roll = txt => rollDice(txt).to
 }
 
 /* ----- Items ----- */
-
-/** From here on, the items are the character's own, instead of following from what was picked. */
-export function ownItems (character, sheet) {
-	if (character.items) return;
-	character.items = structuredClone(sheet.items);
-	character.coins = {...sheet.coins};
-}
 
 /** Change one of the items: `fn(item, items)`. */
 export function changeItem (character, sheet, id, fn) {

@@ -2,10 +2,11 @@ import {Total, calculate} from "./bonuses.js";
 import {activationOf} from "./activation.js";
 import {classesOf} from "./character.js";
 import {Reader} from "./choices.js";
-import {DAMAGE_TYPES, RECHARGES, hasProperty, isActive, isArmor, isProficientWith, isShield, isWeapon, kindOf, matchesWeapon, readStartingEquipment, typeOf, weightOf} from "./equipment.js";
+import {DAMAGE_TYPES, RECHARGES, bonusesOf, hasProperty, isActive, isArmor, isProficientWith, isShield, isWeapon, kindOf, matchesWeapon, readStartingEquipment, typeOf, weightOf} from "./equipment.js";
 import {ABILITIES, ABILITY_NAMES, POINTS, SKILLS, averageOf, isBonusComplete, isStandardArray, modifier, pointsSpent, proficiencyBonus, requirementsOf, sentence} from "./rules.js";
 import {effectsOn} from "./buffs.js";
 import {isTwoHanded, placeItems} from "./slots.js";
+import {readGear} from "./gear.js";
 import {readSpellcasting} from "./spellcasting.js";
 
 /**
@@ -18,7 +19,9 @@ export function build (character, books) {
 	const isLevelZero = level === 0;
 	const prof = isLevelZero ? reader.aspiration?.proficiencyBonus ?? 1 : proficiencyBonus(level);
 	const start = readStartingEquipment(reader);
-	const items = character.items ?? start.items;
+	const everything = character.items ?? start.items;
+	const {summons} = character.state;
+	const items = everything.filter(it => !it.wearer || !summons.some(({id}) => id === it.wearer));
 
 	for (const own of character.own) features.push({kind: "own", from: "Your own", entries: [], classId: null, ...own});
 	for (const feature of features) {
@@ -53,7 +56,7 @@ export function build (character, books) {
 	};
 	const sources = [
 		...features.map(it => ({...it, bonuses: it.bonuses ?? []})),
-		...worn.map(it => ({...it, bonuses: [...getItemBonuses(it), ...it.bonuses ?? []]})),
+		...worn.map(it => ({...it, bonuses: bonusesOf(it)})),
 		...effects,
 	];
 	/** Some only count for certain weapons. */
@@ -148,7 +151,7 @@ export function build (character, books) {
 	sheet.attacks = [...getArmedAttacks(equipment, attackContext), getUnarmedStrike(attackContext)];
 	sheet.spellcasting = readSpellcasting(reader, sheet, sum, formula => evaluate(formula, lookup({})));
 	// The charges of an item count wherever it is: a wand in the backpack also gets them back
-	sheet.resources = [...features, ...items.filter(it => it.charges).map(it => ({...it, uses: {max: it.charges, per: RECHARGES[it.recharge] ?? "never", regain: it.rechargeAmount}}))]
+	sheet.resources = [...features, ...everything.filter(it => it.charges).map(it => ({...it, uses: {max: it.charges, per: RECHARGES[it.recharge] ?? "never", regain: it.rechargeAmount}}))]
 		.filter(it => it.uses)
 		.map(it => ({id: it.id, name: it.name, ...it.uses, max: evaluate(it.uses.max, lookup(it))}))
 		.filter(it => it.max > 0);
@@ -165,6 +168,7 @@ export function build (character, books) {
 		grants: reader.grants,
 		items,
 		equipment,
+		gear: Object.fromEntries(summons.map(it => [it.id, readGear(it, everything.filter(({wearer}) => wearer === it.id), books)])),
 		load: {weight: weightOf(items), max: 15 * sheet.abilities.str.score, attuned: items.filter(it => it.reqAttune && it.isAttuned).length},
 		statBonuses: reader.statBonuses,
 		coins: character.items ? character.coins : start.coins,
@@ -211,9 +215,6 @@ export function getColumn (cls, label) {
 	}
 	return undefined;
 }
-
-const ITEM_BONUSES = {bonusAc: "ac", bonusSavingThrow: "save", bonusSpellAttack: "spell.attack", bonusSpellSaveDc: "spell.dc", bonusAbilityCheck: "skill"};
-const getItemBonuses = item => Object.entries(ITEM_BONUSES).filter(([key]) => item[key]).map(([key, to]) => ({to, value: Number(item[key])}));
 
 /* ----- Attacks ----- */
 

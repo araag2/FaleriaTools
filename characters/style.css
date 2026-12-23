@@ -355,6 +355,7 @@ button.tile-label:hover { color: var(--text); }
 .state-chip.is-hero.is-none { background: none; color: var(--muted); }
 .state-chip.is-hero.is-none:hover { background: var(--input); }
 .state-chip.is-hero > button:first-child { padding-right: 2px; }
+.state-chip.is-hero > button:first-child:disabled { opacity: 1; }
 .state-chip.is-buff { background: light-dark(#e8ecfa, #2c3350); color: light-dark(#3a4fa3, #b3c1f5); }
 .state-chip .icon-button { padding: 7px; color: inherit; border-radius: 99px; }
 .state-chip .icon-button .icon { width: 14px; height: 14px; stroke-width: 2.4; }
@@ -675,6 +676,16 @@ h2 > .use-mark .symbol { font-size: 13px; }
 .summon-numbers { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--muted); }
 .summon-numbers b { color: var(--text); font-size: 17px; }
 .summon-numbers .glyph { margin-right: 6px; font-size: 12px; }
+.summon .line-main:disabled { color: inherit; opacity: 1; }
+.summon-numbers button { padding: 2px 6px; margin: 0 -6px; color: inherit; border-radius: 8px; }
+.summon-numbers button:hover { background: var(--input); }
+.mount-mark { margin-right: 8px; color: var(--ink, var(--accent)); }
+.mount-mark .glyph { margin-right: 5px; font-size: 12px; }
+.gear { display: grid; gap: 6px; }
+.gear-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 10px; }
+.gear .doll-hands { padding: 0; border: 0; }
+.gear .doll-hands.is-both { padding: 6px; margin: 0; border: 2px solid color-mix(in srgb, var(--ink, var(--accent)) 55%, transparent); }
+.gear .slot-group { margin: 0; padding: 4px 0; }
 .summon-abilities { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
 .summon-abilities .ability > .roll-button { padding: 0 4px; font-size: 18px; }
 .summon-abilities .ability-name { padding-top: 5px; font-size: 11.5px; }

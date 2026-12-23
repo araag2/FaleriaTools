@@ -1,6 +1,6 @@
 import {colored, symbol} from "../tools/shared/symbols.js";
 import {addResult, isInRound} from "./model/round.js";
-import {spendHeroDie} from "./model/play.js";
+import {HERO_DIE, spendHeroDie} from "./model/play.js";
 import {glyph, signed} from "./view.js";
 import {h, iconButton} from "../tools/shared/dom.js";
 import {rollDice} from "./model/dice.js";
@@ -44,17 +44,16 @@ const d20 = () => rollDice("1d20").rolls[0];
 
 /**
  * Roll a check, save or attack, with `plusDice` such as " + 1d4", and with advantage or disadvantage as the `mode`.
- * `next(isCritical)` rolls what follows, such as the damage: {label, fn}. `onRoll(value)` gets the number on the die, and `onTotal(total)` the result.
+ * `next(isCritical)` rolls what follows, such as the damage: {label, fn}. `onTotal(total, value)` gets the result and the number on the die, again after each change of it.
  * With a `session`, a hero die can be added after seeing the result.
  */
-export function rollCheck (label, bonus, {next = null, plusDice = "", mode: usualMode = null, session = null, onRoll = () => {}, onTotal = () => {}} = {}) {
+export function rollCheck (label, bonus, {next = null, plusDice = "", mode: usualMode = null, session = null, onTotal = () => {}} = {}) {
 	const more = rollDice(plusDice);
 	let hero = null;
 	const draw = (dice, mode) => {
 		const kept = dice.reduce((best, it) => (mode === "Disadvantage" ? it.value < best.value : it.value > best.value) ? it : best);
 		const isBest = kept.value === 20;
 		const total = kept.value + bonus + more.total + (hero?.total ?? 0);
-		const {left = 0, faces} = session?.character.state.heroDice ?? {};
 		show({
 			label: mode ? `${label}, ${mode.toLowerCase()}` : label,
 			total,
@@ -64,18 +63,17 @@ export function rollCheck (label, bonus, {next = null, plusDice = "", mode: usua
 			isWorst: kept.value === 1,
 			actions: [
 				...(mode ? [[`Without ${mode.toLowerCase()}`, () => draw(dice.slice(0, 1), null)]] : ["Advantage", "Disadvantage"].map(it => [it, () => draw([dice[0], d20()], it)])),
-				left > 0 && !hero && [`Hero die (d${faces})`, () => {
-					hero = rollDice(`1d${faces}`);
+				session?.character.state.heroDice > 0 && !hero && ["Hero die", () => {
+					hero = rollDice(HERO_DIE);
 					session.change(spendHeroDie);
 					draw(dice, mode);
 				}],
 				next && [isBest ? `Critical ${next.label}` : next.label, () => next.fn(isBest)],
 			],
 		});
-		onTotal(total);
-		return kept.value;
+		onTotal(total, kept.value);
 	};
-	onRoll(draw(usualMode ? [d20(), d20()] : [d20()], usualMode));
+	draw(usualMode ? [d20(), d20()] : [d20()], usualMode);
 }
 
 /** Keep a result in the log of the combat, if this was used in it. */

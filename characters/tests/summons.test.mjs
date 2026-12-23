@@ -1,9 +1,12 @@
-import {abilityRows, addMember, changeCreature, creaturesIn, hurt, isSummoning, memberName, newCreature, pointsLeft, readCreature, removeMember, summon, typeOf} from "../model/summons.js";
-import {castSpell, setHeroDice, spendHeroDie, takeRest} from "../model/play.js";
+import {abilityRows, addMember, changeCreature, creaturesIn, hurt, isSummoning, memberName, newCreature, pointsLeft, readCreature, readMounts, removeMember, setMount, summon, typeOf} from "../model/summons.js";
+import {applyDeathSave, castSpell, setHeroDice, spendHeroDie, takeRest} from "../model/play.js";
+import {canGoIn, equip} from "../model/slots.js";
 import {end, passRounds} from "../model/lasting.js";
 import {make, sheetOf} from "./help.mjs";
 import assert from "node:assert/strict";
 import {books} from "./site.mjs";
+import {copyItem} from "../model/equipment.js";
+import {readCharacter} from "../model/character.js";
 import {shortDice} from "../model/dice.js";
 import {startCombat} from "../model/round.js";
 import {test} from "node:test";
@@ -135,17 +138,89 @@ test("a creature that the player changed can come back", () => {
 	assert.deepEqual(character.creatures.map(it => [it.name, it.hp]), [["Fang", 25]]);
 });
 
-test("hero dice", () => {
+test("hero dice, also for a death save", () => {
 	const character = make({levels: {"Fighter|PHB": 1}});
 	const {state} = character;
-	assert.deepEqual(state.heroDice, {left: 0, faces: 6});
-	setHeroDice(character, 1);
-	setHeroDice(character, 2, 8);
+	setHeroDice(character, 2);
 	spendHeroDie(character);
-	assert.deepEqual(state.heroDice, {left: 1, faces: 8});
+	takeRest(character, sheetOf(character), "long");
+	assert.equal(state.heroDice, 1);
 	spendHeroDie(character);
 	spendHeroDie(character);
-	assert.equal(state.heroDice.left, 0);
+	assert.equal(state.heroDice, 0);
+	for (const [roll, total, passed, failed] of [[7, 7, 0, 1], [7, 11, 1, 0], [1, 12, 0, 2]]) {
+		state.deathSaves = {passed: 0, failed: 0};
+		applyDeathSave(character, sheetOf(character), roll, total);
+		assert.deepEqual(state.deathSaves, {passed, failed});
+	}
+	assert.equal(readCharacter({...character, version: 1, state: {heroDice: {left: 3, faces: 6}}}).state.heroDice, 3);
+});
+
+/* ----- Mounts, and what creatures wear ----- */
+
+const itemOf = (ref, more = {}) => ({...copyItem(books.get("item", ref)), ...more});
+/** A character with creatures and items: `wear(name, slot, creature)` puts one on. */
+function party (creatures, items) {
+	const character = make({levels: {"Fighter|PHB": 5}});
+	character.items = items;
+	for (const [ent, opts] of creatures) summon(character, {...readCreature(ent, {...CASTER, prof: 3}), speed: `${ent.speed.walk} ft.`}, opts);
+	const {summons} = character.state;
+	const item = name => character.items.find(it => it.name === name);
+	return {character, summons, item, wear: (name, slot = null, wearer = summons[0]) => equip(character, sheetOf(character), item(name).id, slot, wearer), gear: (at = 0) => sheetOf(character).gear[summons[at].id]};
+}
+const where = ({slots}) => Object.fromEntries(Object.entries(slots).map(([slot, list]) => [slot, list.map(it => it.name)]));
+
+test("usual mounts", () => {
+	const isUsual = readMounts(books.list("item", {isWithHidden: true}), books.list("spell", {isWithHidden: true}));
+	assert.deepEqual([["Riding Horse", "MM"], ["Riding Horse", "FWL"], ["Warhorse", "FWL"], ["Mule", "XMM"], ["Pegasus", "MM"], ["Griffon", "MM"], ["Goblin", "MM"], ["Wolf", "MM"]].map(it => isUsual(creature(...it))), [true, true, true, true, true, true, false, false]);
+});
+
+test("a mount has its own places, and what it wears counts for it alone", () => {
+	const horse = creature("Riding Horse", "MM");
+	const {character, summons, wear, item, gear} = party([[horse, {isMount: true}]], [itemOf("chain mail barding|phb"), itemOf("military saddle|phb"), itemOf("bit and bridle|phb"), itemOf("rations (1 day)|phb", {count: 10}), itemOf("longsword|phb", {isWorn: true, slot: "main"})]);
+	const before = sheetOf(character).load.weight;
+	assert.deepEqual([gear().ac.value, gear().load], [10, {weight: 0, max: 480}]);
+	for (const name of ["Chain Mail Barding", "Military Saddle", "Bit and bridle", "Rations (1 day)"]) wear(name);
+	assert.deepEqual(where(gear()), {barding: ["Chain Mail Barding"], saddle: ["Military Saddle"], harness: ["Bit and bridle"], other: ["Rations (1 day)"]});
+	assert.deepEqual([gear().ac.value, gear().speed.value, gear().load.weight], [16, 60, 161]);
+	const sheet = sheetOf(character);
+	assert.deepEqual([sheet.load.weight, sheet.items.map(it => it.name), sheet.ac.value], [before - 161, ["Longsword"], 10]);
+	assert.ok(canGoIn(item("Longsword"), "other", summons[0]) && !canGoIn(item("Longsword"), "saddle", summons[0]) && !canGoIn(item("Military Saddle"), "head"));
+	// Another barding takes the place of the first, which goes to the inventory
+	character.items.push(itemOf("leather barding|phb"));
+	wear("Leather Barding");
+	assert.deepEqual([where(gear()).barding, gear().ac.value, item("Chain Mail Barding").isWorn, item("Chain Mail Barding").wearer], [["Leather Barding"], 11, false, undefined]);
+	character.items.push(itemOf("horseshoes of speed|dmg"));
+	wear("Horseshoes of Speed");
+	assert.equal(gear().speed.value, 90);
+	// It leaves: everything is the character's again, and the mount can come back
+	end(character, summons[0].id);
+	assert.deepEqual([character.items.filter(it => it.wearer || (it.isWorn && it.name !== "Longsword")), character.creatures.map(it => [it.name, it.isMount])], [[], [["Riding Horse", true]]]);
+});
+
+test("a companion holds and wears things too", () => {
+	const {character, summons, wear, gear} = party([[creature("Steel Defender", "TCE"), {}]], [itemOf("plate armor|phb"), itemOf("shield|phb"), itemOf("+1 longsword|dmg"), itemOf("greatsword|phb"), itemOf("cloak of protection|dmg")]);
+	const natural = gear().ac.value;
+	for (const name of ["Plate Armor", "Shield", "+1 Longsword", "Cloak of Protection"]) wear(name);
+	assert.deepEqual(where(gear()), {body: ["Plate Armor"], off: ["Shield"], main: ["+1 Longsword"], other: ["Cloak of Protection"]});
+	assert.deepEqual([natural, gear().ac.value, gear().save], [15, 20, 0]);
+	character.items.find(it => it.name === "Cloak of Protection").isAttuned = true;
+	assert.deepEqual([gear().ac.value, gear().save, sheetOf(character).load.attuned], [21, 1, 0]);
+	assert.deepEqual(gear().attacks.map(it => [it.name, it.hit, it.damage]), [["+1 Longsword", 6, [{dice: "1d8 + 3", type: "slashing"}]]]);
+	wear("Greatsword", "main");
+	assert.deepEqual(where(gear()), {body: ["Plate Armor"], main: ["Greatsword"], other: ["Cloak of Protection"]});
+	// As a mount, it has other places
+	setMount(character, summons[0].id, true);
+	assert.deepEqual(where(gear()), {barding: ["Plate Armor"], other: ["Cloak of Protection", "Greatsword"]});
+});
+
+test("each mount is one of its own, and one of a spell goes with it", () => {
+	const mule = creature("Mule", "MM");
+	const {character, summons, wear, gear} = party([[mule, {isMount: true, count: 2}], [mule, {isMount: true}], [creature("Riding Horse", "MM"), {isMount: true, spell: "Phantom Steed", left: 600}]], [itemOf("riding saddle|phb")]);
+	assert.deepEqual([summons.map(it => it.name), gear().load.max], [["Mule", "Mule 2", "Mule 3", "Riding Horse"], 420]);
+	wear("Riding Saddle", null, summons[3]);
+	assert.deepEqual(passRounds(character, 600), ["Riding Horse"]);
+	assert.deepEqual([character.items[0].isWorn, character.creatures], [false, []]);
 });
 
 test("dice with several numbers are made short", () => {

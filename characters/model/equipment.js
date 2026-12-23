@@ -3,7 +3,7 @@ import {TOOLS, sentence} from "./rules.js";
 
 /**
  * Items. A character has copies of them, so that players can change anything: {id, ref, count, isWorn, isAttuned, ...the item as in the books}.
- * `ref` is what it was copied from, or null for the player's own.
+ * `ref` is what it was copied from, or null for the player's own. `wearer` is the id of the creature that has it, if it isn't the character.
  */
 
 /** What an item needs in play. The rest is about the books and the website. */
@@ -29,9 +29,9 @@ export const isWearable = item => isArmor(item) || isShield(item) || isWeapon(it
 /** When the charges of an item come back, in our words (see RESTS). */
 export const RECHARGES = {dawn: "day", dusk: "day", midnight: "day", restLong: "long", restShort: "short"};
 export const weightOf = items => Math.round(items.reduce((sum, it) => sum + (Number(it.weight) || 0) * it.count, 0) * 100) / 100;
-/** Whether an item does what it does: it is worn or held, and attuned to if it has to be. */
 /** How many items a character can be attuned to at once. */
 export const MAX_ATTUNED = 3;
+/** Whether an item does what it does: it is worn or held, and attuned to if it has to be. */
 export const isActive = item => item.isWorn && (!item.reqAttune || item.isAttuned);
 
 export const COINS = [["pp", 1000], ["gp", 100], ["ep", 50], ["sp", 10], ["cp", 1]];
@@ -43,6 +43,17 @@ export function toCoins (copper) {
 		copper %= worth;
 	}
 	return out;
+}
+
+/** What the bonuses of a magic item go to, in the way of bonuses.js. */
+const BONUSES = {bonusAc: "ac", bonusSavingThrow: "save", bonusSpellAttack: "spell.attack", bonusSpellSaveDc: "spell.dc", bonusAbilityCheck: "skill"};
+export const bonusesOf = item => [...Object.entries(BONUSES).filter(([key]) => item[key]).map(([key, to]) => ({to, value: Number(item[key])})), ...item.bonuses ?? []];
+
+/** From here on, the items are the character's own, instead of following from what was picked. */
+export function ownItems (character, sheet) {
+	if (character.items) return;
+	character.items = structuredClone(sheet.items);
+	character.coins = {...sheet.coins};
 }
 
 /* ----- What a new character starts with ----- */

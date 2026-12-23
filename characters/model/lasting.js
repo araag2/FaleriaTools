@@ -1,4 +1,5 @@
 import {logEvent} from "./round.js";
+import {takeAll} from "./slots.js";
 
 /**
  * What stays with the character for a while: buffs, and the creatures it summoned. Both have
@@ -28,8 +29,10 @@ export function describeRounds (rounds) {
 
 function remove (character, {list, it}) {
 	character.state[list] = character.state[list].filter(other => other !== it);
-	// A creature of the player's own can come back
-	if (list === "summons" && it.isOwn) character.creatures = [{...it, members: []}, ...character.creatures.filter(other => other.name !== it.name)];
+	if (list !== "summons") return;
+	takeAll(character, it);
+	// A mount, or a creature of the player's own, can come back. A spell brings its own again
+	if (it.isOwn || (it.isMount && !it.spell)) character.creatures = [{...it, members: []}, ...character.creatures.filter(other => other.name !== it.name)];
 }
 
 /** End a buff, or send a creature away. If it was the last one of a spell the character concentrates on, that ends as well. */

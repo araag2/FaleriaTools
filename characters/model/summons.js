@@ -1,15 +1,16 @@
-import {ABILITIES, ABILITY_NAMES, modifier} from "./rules.js";
-import {DAMAGE_TYPES} from "./equipment.js";
+import {ABILITIES, ABILITY_NAMES, modifier, proficiencyBonus} from "./rules.js";
+import {DAMAGE_TYPES, typeOf as typeOfItem} from "./equipment.js";
 import {logEvent} from "./round.js";
 import {shortDice} from "./dice.js";
 
 /**
  * Creatures that fight or work for the character, from spells and features or added by hand. They are in `character.state.summons`:
- *   {id, name, ref, type, kind, picture, ac, hp, speed, abilities, saves, skills, facts, parts, members, note, isOwn, spell, left, isMine}
+ *   {id, name, ref, type, kind, picture, ac, hp, speed, abilities, saves, skills, prof, bulk, facts, parts, members, note, isOwn, isMount, spell, left, isMine}
  * All of it is worked out when they come, with the caster's numbers of that moment. How long they stay is in lasting.js.
  * `members` are the creatures themselves, as some spells bring several of one kind: {id, damage}.
  * `parts` are what they can do: {id, name, unit, entries, hit, damage: [{dice, type}], save: {ability, dc}}, with `unit` as in activation.js.
- * `isOwn` is one that the player made or changed: it is kept in `character.creatures` when it goes.
+ * `isOwn` is one that the player made or changed: it is kept in `character.creatures` when it goes. So is one with `isMount`, which has other places for equipment.
+ * What they wear are items of the character, see slots.js and gear.js. `bulk` is how much more than a person of the same strength it can carry.
  */
 
 /* ----- Which creatures ----- */
@@ -51,6 +52,16 @@ export function isSummoning ({name, entries, miscTags}) {
 	if (!isMarked && !/^(summon|conjure|create|animate|awaken|call)\b/i.test(name)) return false;
 	return Object.values(creaturesIn(entries)).some(it => it.length) || (isMarked && ARMOR.test(JSON.stringify(entries)));
 }
+
+/** A test for what people usually ride: what the books sell as a mount, what the "steed" spells bring, and what they say can wear barding. Anything else can be a mount too. */
+export function readMounts (items, spells) {
+	const names = new Set([
+		...items.filter(it => typeOfItem(it) === "MNT").map(it => it.name.toLowerCase()),
+		...spells.filter(isSteed).flatMap(it => creaturesIn(it.entries).refs.map(ref => ref.split("|")[0])),
+	]);
+	return ent => names.has(ent.name.toLowerCase()) || /\bbarding\b/i.test(JSON.stringify(ent.trait ?? []));
+}
+export const isSteed = ({name}) => /\bsteed\b/i.test(name);
 
 /* ----- Their numbers ----- */
 
@@ -112,7 +123,14 @@ function readParts (ent, caster) {
 	});
 }
 
-/** A creature of the books, as it comes for a caster: {attack, dc, mod, mods}, with the ability modifiers in `mods`. */
+const BULKS = {T: 0.5, L: 2, H: 4, G: 8};
+/** By its size; some count as larger for what they can carry. */
+const bulkOf = ({size, trait}) => {
+	const [, larger] = /considered to be a (large|huge)\b[^.]*carrying capacity/i.exec(JSON.stringify(trait ?? [])) ?? [];
+	return BULKS[larger?.[0].toUpperCase() ?? size?.[0]] ?? 1;
+};
+
+/** A creature of the books, as it comes for a caster: {attack, dc, mod, mods, prof}, with the ability modifiers in `mods`. */
 export const readCreature = (ent, caster = {}) => ({
 	name: ent.name,
 	ref: `${ent._versionBase_name ?? ent.name}|${ent._versionBase_source ?? ent.source}`,
@@ -122,6 +140,8 @@ export const readCreature = (ent, caster = {}) => ({
 	abilities: Object.fromEntries(ABILITIES.map(([id]) => [id, typeof ent[id] === "number" ? ent[id] : 10])),
 	saves: readBonuses(ent.save),
 	skills: readBonuses(ent.skill),
+	prof: ratingOf(ent) >= 0 ? proficiencyBonus(Math.max(1, ratingOf(ent))) : caster.prof ?? 2,
+	bulk: bulkOf(ent),
 	parts: readParts(ent, caster),
 });
 
@@ -155,11 +175,26 @@ const find = ({state}, id) => state.summons.find(it => it.id === id);
 export const memberName = ({name, members}, member) => members.length > 1 ? `${name} ${members.indexOf(member) + 1}` : name;
 export const pointsLeft = ({hp}, {damage}) => Math.max(0, hp - damage);
 
-/** Bring creatures: `count` of the same. */
-export function summon (character, creature, {count = 1, spell = null, left = null, isMine = false} = {}) {
-	character.state.summons.push({...structuredClone(creature), id: crypto.randomUUID(), members: Array.from({length: count}, newMember), spell, left, isMine});
+/** Bring creatures: `count` of the same, which are one entry. Mounts have an entry each, as each has its own equipment. */
+export function summon (character, creature, {count = 1, spell = null, left = null, isMine = false, isMount = false} = {}) {
+	const {summons} = character.state;
+	const isTaken = name => summons.some(it => it.name === name);
+	const add = (name, size) => summons.push({...structuredClone(creature), id: crypto.randomUUID(), name, members: Array.from({length: size}, newMember), spell, left, isMine, isMount});
+	if (!isMount) add(creature.name, count);
+	else {
+		for (let i = 0; i < count; i++) {
+			let {name} = creature;
+			for (let nth = 2; isTaken(name); nth++) name = `${creature.name} ${nth}`;
+			add(name, 1);
+		}
+	}
 	logEvent(character, `${count > 1 ? `${count} × ` : ""}${creature.name} appear${count > 1 ? "" : "s"}`);
 }
+
+/** Several of one kind share an entry, and then there is nobody in particular to wear things. */
+export const canWear = ({members}) => members.length === 1;
+/** Use it as a mount, or no longer. What it wears goes to the places that it then has. */
+export function setMount (character, id, isMount) { find(character, id).isMount = isMount; }
 
 export const addMember = (character, id) => find(character, id).members.push(newMember());
 /** One of several is gone. */

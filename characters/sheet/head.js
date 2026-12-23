@@ -1,4 +1,4 @@
-import {applyDeathSave, gainTemporary, heal, hitPointsOf, setDeathSaves, setExhaustion, setHeroDice, spendHeroDie, takeDamage, toggleCondition} from "../model/play.js";
+import {HERO_DIE, applyDeathSave, gainTemporary, heal, hitPointsOf, setDeathSaves, setExhaustion, setHeroDice, spendHeroDie, takeDamage, toggleCondition} from "../model/play.js";
 import {buffChips, setMaximum, showBuffs} from "./buffs.js";
 import {checkButton, rollAmount, rollCheck, rollTotal} from "../rolls.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
@@ -82,11 +82,20 @@ export async function pChangeHitPoints (session) {
 function drawDeathSaves (session) {
 	const {passed, failed} = session.character.state.deathSaves;
 	const row = (kind, label, count) => h("span", {class: `death-saves is-${kind}`}, label, drawPips(3, 3 - count, left => session.change(it => setDeathSaves(it, kind, 3 - left)), label));
-	const onRoll = value => session.change(it => applyDeathSave(it, session.sheet, value));
+	const roll = () => {
+		const {damage, deathSaves} = session.character.state;
+		let how = "change";
+		rollCheck("Death save", 0, {session,
+			onTotal: (total, value) => {
+			// With advantage or a hero die, it counts again from how it was before
+				session[how](it => { Object.assign(it.state, {damage, deathSaves}); applyDeathSave(it, session.sheet, value, total); });
+				how = "amend";
+			}});
+	};
 	return h("div", {class: "dying-saves"},
 		row("passed", passed >= 3 ? "Stable" : "Passed", passed),
 		row("failed", failed >= 3 ? "Dead" : "Failed", failed),
-		passed < 3 && failed < 3 && h("button", {type: "button", class: "button", onclick: () => rollCheck("Death save", 0, {onRoll})}, "Roll a death save"),
+		passed < 3 && failed < 3 && h("button", {type: "button", class: "button", onclick: roll}, "Roll a death save"),
 	);
 }
 
@@ -101,20 +110,18 @@ const stateChip = (kind, name, label, onRead, ...more) => {
 	return colored(el, kind, name);
 };
 
-/** Dice from the DM, to add to a roll: the box with the result offers it, and they can also be spent here. */
+/** Dice from the DM, to add to a d20 roll: the box with the result offers it, and they can also be spent here. */
 function drawHeroDice (session) {
-	const {character: {state: {heroDice: {left, faces}}, view}} = session;
-	const set = (...to) => () => session.change(it => setHeroDice(it, ...to));
-	return h("span", {class: `state-chip is-hero ${left > 0 ? "" : "is-none"}`},
-		menuButton([glyph("dice-d6"), "Hero dice", h("b", {}, left)], () => [
-			left > 0 && [`Spend one (d${faces})`, () => {
-				session.change(spendHeroDie);
-				if (!view.isRollOff) rollAmount(session, "Hero die", `1d${faces}`);
-			}],
-			["Which die", [4, 6, 8, 10, 12].map(it => [`d${it}`, set(left, it), {isCurrent: it === faces}])],
-		], {"title": "Hero dice", "data-key": "hero"}),
-		iconButton("less", "One hero die less", set(left - 1), {"disabled": !(left > 0), "data-key": "hero/less"}),
-		iconButton("add", "One hero die more", set(left + 1), {"data-key": "hero/more"}),
+	const {character: {state: {heroDice}, view}} = session;
+	const set = count => () => session.change(it => setHeroDice(it, count));
+	const spend = () => {
+		session.change(spendHeroDie);
+		if (!view.isRollOff) rollAmount(session, "Hero die", HERO_DIE);
+	};
+	return h("span", {class: `state-chip is-hero ${heroDice > 0 ? "" : "is-none"}`},
+		h("button", {"type": "button", "title": "Roll one, a d6. After a d20 roll, the result also offers to add one", "disabled": !(heroDice > 0), "data-key": "hero", "onclick": spend}, glyph("dice-d6"), "Hero dice", h("b", {}, heroDice)),
+		iconButton("less", "One hero die less", set(heroDice - 1), {"disabled": !(heroDice > 0), "data-key": "hero/less"}),
+		iconButton("add", "One hero die more", set(heroDice + 1), {"data-key": "hero/more"}),
 	);
 }
 
@@ -142,7 +149,7 @@ function drawState (session) {
 				[[symbol("condition", "exhaustion"), "Exhaustion"], change((_, it) => setExhaustion(it, state.exhaustion + 1)), {isCurrent: state.exhaustion > 0}],
 			], {class: "text-button"}),
 			h("button", {"type": "button", "class": "text-button", "title": "Haste, Bless, Shield of Faith, temporary hit points and more", "data-key": "add-buff", "onclick": () => showBuffs(session)}, icon("add"), "Buff"),
-			h("button", {"type": "button", "class": "text-button", "title": "A creature that fights or works for you", "data-key": "add-summon", "onclick": () => showSummons(session)}, icon("add"), "Summon"),
+			h("button", {"type": "button", "class": "text-button", "title": "A creature that fights or works for you, or a mount", "data-key": "add-summon", "onclick": () => showSummons(session)}, icon("add"), "Summon"),
 		),
 	);
 }

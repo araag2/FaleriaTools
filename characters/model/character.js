@@ -11,12 +11,12 @@
  *   grants   proficiencies, defenses and senses the player added: {kind, name}
  *   notes    {id, title, text}
  *   buffs    buffs the player made, to turn on again (see buffs.js)
- *   creatures  creatures the player made or changed, to bring back (see summons.js)
+ *   creatures  mounts, and creatures the player made or changed, to bring back (see summons.js)
  *   layout   tabs and cards, once the player has arranged them
  *   view     how the player looks at the sheet, such as which tab is open. It isn't part of undo
  */
 
-export const VERSION = 1;
+export const VERSION = 2;
 
 /** The name of an entry in a character: "Fighter|PHB". A subclass goes by its short name, like everywhere on the site. */
 export const refOf = ent => `${ent.name}|${ent.source}`;
@@ -49,10 +49,12 @@ export const newCharacter = () => ({
 });
 
 /** What changes during play. Everything that is used up counts what is spent, so that a higher maximum needs no correction. */
-export const newState = () => ({damage: 0, temp: 0, deathSaves: {passed: 0, failed: 0}, hitDice: {}, slots: {}, pactSlots: 0, uses: {}, on: [], conditions: [], exhaustion: 0, concentration: null, inspiration: false, heroDice: {left: 0, faces: 6}, buffs: [], summons: [], combat: null});
+export const newState = () => ({damage: 0, temp: 0, deathSaves: {passed: 0, failed: 0}, hitDice: {}, slots: {}, pactSlots: 0, uses: {}, on: [], conditions: [], exhaustion: 0, concentration: null, inspiration: false, heroDice: 0, buffs: [], summons: [], combat: null});
 
 /** Changes that bring the file of an older version up to the next one, by the version they start from. */
-const UPGRADES = {};
+const UPGRADES = {
+	1: ({state, ...rest}) => ({...rest, state: {...state, heroDice: state?.heroDice?.left ?? 0}}),
+};
 
 /** A character from a file, brought up to date. Throws an error for the user if it isn't one. */
 export function readCharacter (json) {

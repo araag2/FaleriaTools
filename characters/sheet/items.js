@@ -1,8 +1,9 @@
-import {COINS, DAMAGE_TYPES, MAX_ATTUNED, copyItem, isArmor, isShield, isWeapon, isWearable, typeOf} from "../model/equipment.js";
-import {PLACES, SLOTS, canGoIn, equip, slotsFor, unequip} from "../model/slots.js";
-import {addItem, changeItem, ownItems, removeItem, setCoins} from "../model/play.js";
+import {COINS, DAMAGE_TYPES, MAX_ATTUNED, copyItem, isArmor, isShield, isWeapon, isWearable, ownItems, typeOf} from "../model/equipment.js";
+import {PLACES, SLOTS, canGoIn, equip, slotsFor, tackPlaceOf, unequip} from "../model/slots.js";
+import {addItem, changeItem, removeItem, setCoins} from "../model/play.js";
 import {areaField, bonusFields, checkField, entriesField, selectField, textField} from "./forms.js";
 import {bookShort, pageOf} from "../texts.js";
+import {canWear} from "../model/summons.js";
 import {colored} from "../../tools/shared/symbols.js";
 import {drawStepper, drawUses} from "./uses.js";
 import {entryDetails, entrySubtitle, goBack, showDetails} from "../details.js";
@@ -31,9 +32,12 @@ export const SLOT_SIGNS = {
 	off: "shield",
 	ready: "swords",
 	other: "sack",
+	barding: "shield-halved",
+	harness: "horse-head",
+	saddle: "horse-saddle",
 };
 const ICONS = [["shield", isShield], ["vest", isArmor], ["bow-arrow", it => isWeapon(it) && typeOf(it) === "R"], ["sword", isWeapon], ["flask-round-potion", it => typeOf(it) === "P"], ["scroll", it => typeOf(it) === "SC"], ["ring", it => typeOf(it) === "RG"], ["wand", it => typeOf(it) === "WD"], ["staff", it => it.staff || typeOf(it) === "ST"], ["toolbox", it => ["T", "AT", "GS", "INS"].includes(typeOf(it))]];
-const signOf = item => ICONS.find(([, test]) => test(item))?.[0] ?? SLOT_SIGNS[slotsFor(item)[0]] ?? (item.wondrous ? "sparkles" : "backpack");
+const signOf = item => ICONS.find(([, test]) => test(item))?.[0] ?? SLOT_SIGNS[tackPlaceOf(item) ?? slotsFor(item)[0]] ?? (item.wondrous ? "sparkles" : "backpack");
 /** What kind of thing it is, in the color of its rarity. */
 export function drawIcon (item) {
 	const el = h("span", {class: "item-icon", title: item.rarity && item.rarity !== "none" ? item.rarity : null}, glyph(signOf(item)));
@@ -42,7 +46,7 @@ export function drawIcon (item) {
 
 /* ----- What can be done with an item ----- */
 
-const find = ({sheet}, id) => sheet.items.find(it => it.id === id);
+const find = ({character, sheet}, id) => (character.items ?? sheet.items).find(it => it.id === id);
 const change = (session, id, fn) => session.change(it => changeItem(it, session.sheet, id, fn));
 
 function remove (session, id) {
@@ -57,7 +61,8 @@ function setCount (session, id, count) {
 function duplicate (session, id) {
 	session.change(it => {
 		ownItems(it, session.sheet);
-		it.items.push({...structuredClone(it.items.find(item => item.id === id)), id: crypto.randomUUID(), isWorn: false, isAttuned: false, slot: undefined});
+		const {slot, wearer, ...item} = structuredClone(it.items.find(own => own.id === id));
+		it.items.push({...item, id: crypto.randomUUID(), isWorn: false, isAttuned: false});
 	});
 }
 export function attune (session, item) {
@@ -65,25 +70,53 @@ export function attune (session, item) {
 	if (!item.isAttuned && session.sheet.load.attuned > MAX_ATTUNED) toast(`That makes ${session.sheet.load.attuned} attuned items. The usual limit is ${MAX_ATTUNED}.`);
 }
 
-/** Without a slot, it goes where it fits. */
-export const putOn = (session, item, slot = null) => session.change(it => equip(it, session.sheet, item.id, slot));
+/** Without a slot, it goes where it fits. `wearer` is a creature, or null for the character. */
+export const putOn = (session, item, slot = null, wearer = null) => session.change(it => equip(it, session.sheet, item.id, slot, wearer));
 export const takeOff = (session, item) => session.change(it => unequip(it, session.sheet, item.id));
 
-const canBeEquipped = item => isWearable(item) || !!slotsFor(item).length;
-const equipButton = (session, item) => h("button", {"type": "button", "class": "wear", "data-key": `${item.id}/worn`, "onclick": () => item.isWorn ? takeOff(session, item) : putOn(session, item)}, item.isWorn ? "Unequip" : "Equip");
+/** The creatures that can have equipment. */
+export const wearersOf = ({character}) => character.state.summons.filter(canWear);
+const mountsOf = session => wearersOf(session).filter(it => it.isMount);
+/** Saddles and the like are for a mount. */
+const canBeEquipped = (session, item) => tackPlaceOf(item) ? !!mountsOf(session).length : isWearable(item) || !!slotsFor(item).length;
+function equipButton (session, item) {
+	const props = {"class": "wear", "data-key": `${item.id}/worn`};
+	const button = (label, onclick, title = null) => h("button", {type: "button", title, onclick, ...props}, label);
+	if (item.isWorn) return button(item.wearer ? "Take back" : "Unequip", () => takeOff(session, item));
+	if (!tackPlaceOf(item)) return button("Equip", () => putOn(session, item));
+	const mounts = mountsOf(session);
+	return mounts.length === 1 ? button("Equip", () => putOn(session, item, null, mounts[0]), `Put it on ${mounts[0].name}`) : menuButton("Equip", () => mounts.map(it => [it.name, () => putOn(session, item, null, it)]), props);
+}
 
-/** Let the player drag an item to one of the places of equipment.js, to its attunement, or back to the inventory. */
+/** The name of a place, for dragging: "head", or "<creature>/saddle". */
+export const placeName = (slot, wearer) => wearer ? `${wearer.id}/${slot}` : slot;
+function readPlace (session, name) {
+	const at = name.lastIndexOf("/");
+	return {slot: name.slice(at + 1), wearer: at < 0 ? null : wearersOf(session).find(it => it.id === name.slice(0, at))};
+}
+/** What is where: {slot: [items]}. */
+export const equipmentOf = ({sheet}, wearer) => wearer ? sheet.gear[wearer.id].slots : sheet.equipment;
+
+/** Let the player drag an item to one of the places of equipment.js, of the character or a creature, to its attunement, or back to the inventory. */
 export const dragItem = (el, session, item) => makeDraggable(el, {
 	getGhost: () => [drawIcon(item), item.name],
-	canDrop: to => to === "bag" ? item.isWorn : to === "attune" ? !!item.reqAttune && !item.isAttuned : canGoIn(item, to) && !session.sheet.equipment[to]?.some(it => it.id === item.id),
+	canDrop: to => {
+		if (to === "bag") return item.isWorn;
+		if (to === "attune") return !!item.reqAttune && !item.isAttuned && !item.wearer;
+		const {slot, wearer} = readPlace(session, to);
+		return wearer !== undefined && canGoIn(item, slot, wearer) && !equipmentOf(session, wearer)[slot]?.some(it => it.id === item.id);
+	},
 	drop: to => {
 		if (to === "bag") takeOff(session, item);
 		else if (to === "attune") attune(session, item);
-		else putOn(session, item, to);
+		else {
+			const {slot, wearer} = readPlace(session, to);
+			putOn(session, item, slot, wearer);
+		}
 	},
 });
 
-const attuneButton = (session, item) => !!item.reqAttune && h("button", {"type": "button", "class": "wear", "ariaPressed": `${item.isAttuned}`, "title": "It only works while the character is attuned to it", "data-key": `${item.id}/attuned`, "onclick": () => attune(session, item)}, item.isAttuned ? "Attuned" : "Attune");
+const attuneButton = (session, item) => !!item.reqAttune && h("button", {"type": "button", "class": "wear", "ariaPressed": `${item.isAttuned}`, "title": "It only works while its wearer is attuned to it", "data-key": `${item.id}/attuned`, "onclick": () => attune(session, item)}, item.isAttuned ? "Attuned" : "Attune");
 
 /* ----- An item in full ----- */
 
@@ -95,7 +128,7 @@ export function showItem (session, id, {isEditing = false} = {}) {
 	// Its text and picture are drawn once, as long as nothing in it changes
 	let shown = null;
 	const text = item => {
-		const key = JSON.stringify({...item, count: 0, isWorn: false, isAttuned: false});
+		const key = JSON.stringify({...item, count: 0, isWorn: false, isAttuned: false, slot: null, wearer: null});
 		if (shown?.key !== key) shown = {key, content: entryDetails("item", item)};
 		return shown.content;
 	};
@@ -109,7 +142,7 @@ export function showItem (session, id, {isEditing = false} = {}) {
 			const uses = session.sheet.resources.find(it => it.id === id);
 			return [
 				h("div", {class: "buttons item-buttons"},
-					canBeEquipped(item) && equipButton(session, item),
+					(item.isWorn || canBeEquipped(session, item)) && equipButton(session, item),
 					attuneButton(session, item),
 					drawStepper({value: item.count, key: "item/count", less: () => setCount(session, id, item.count - 1), more: () => setCount(session, id, item.count + 1), labels: ["One less", "One more"]}),
 					uses && drawUses(uses, session),
@@ -180,6 +213,7 @@ function drawForm (session, item) {
 
 const FILTERS = [
 	["Weapons", isWeapon], ["Armor and shields", it => isArmor(it) || isShield(it)], ["Potions and scrolls", it => ["P", "SC"].includes(typeOf(it))],
+	["For mounts", it => !!tackPlaceOf(it) || typeOf(it) === "TAH"],
 	["Adventuring gear and tools", it => ["none", "unknown", undefined].includes(it.rarity) && !isWeapon(it) && !isArmor(it) && !isShield(it)], ["Magic items", it => it.rarity && !["none", "unknown"].includes(it.rarity)],
 ];
 
@@ -189,16 +223,26 @@ function makeOwn (session) {
 	showItem(session, item.id, {isEditing: true});
 }
 
-export function addItems (session) {
+/** With a `place`, {slot, wearer}, they go there, or to the place they are made for: a saddle isn't barding. */
+export function addItems (session, place = null) {
+	const put = (character, item) => {
+		if (!place) return addItem(character, session.sheet, item);
+		ownItems(character, session.sheet);
+		character.items.push(item);
+		const {slot, wearer} = place;
+		const fits = slotsFor(item, wearer);
+		equip(character, session.sheet, item.id, slot === "other" || !fits.length || fits.includes(slot) ? slot : null, wearer);
+	};
 	if (!session.books.isLoaded("item")) return toast("The items are still loading. Try again in a moment.");
 	showBrowser({
-		title: "Add items",
+		title: place?.wearer ? `Add items to ${place.wearer.name}` : "Add items",
 		kind: "item",
+		filter: place?.wearer?.isMount ? "For mounts" : undefined,
 		getList: opts => session.books.list("item", opts),
 		filters: FILTERS,
 		drawInfo: ent => [ent.rarity && ent.rarity !== "none" && colored(h("span", {class: "rarity"}, ent.rarity), "rarity", ent.rarity), h("span", {class: "book"}, bookShort(ent.source))],
-		add: ent => session.change(it => addItem(it, session.sheet, copyItem(ent))),
-		top: h("button", {type: "button", class: "button", onclick: () => { goBack(); makeOwn(session); }}, icon("edit"), "Make your own item"),
+		add: ent => session.change(it => put(it, copyItem(ent))),
+		top: !place && h("button", {type: "button", class: "button", onclick: () => { goBack(); makeOwn(session); }}, icon("edit"), "Make your own item"),
 	});
 }
 
@@ -212,7 +256,8 @@ const noteOf = ({count, weight, note, reqAttune, isAttuned}, isWithCount = false
 
 function drawItem (session, item) {
 	const uses = session.sheet.resources.find(it => it.id === item.id);
-	const isGear = canBeEquipped(item);
+	const isGear = canBeEquipped(session, item);
+	const wearers = wearersOf(session);
 	return dragItem(h("div", {class: "line item"},
 		h("button", {type: "button", class: "line-main", onclick: () => showItem(session, item.id)}, drawIcon(item), h("span", {class: "line-name"}, item.name, h("small", {}, noteOf(item, isGear)))),
 		uses && drawUses(uses, session),
@@ -222,6 +267,7 @@ function drawItem (session, item) {
 		menuButton(icon("more"), () => [
 			["Edit", () => showItem(session, item.id, {isEditing: true})],
 			["Duplicate", () => duplicate(session, item.id)],
+			!!wearers.length && ["Give to", wearers.map(it => [it.name, () => putOn(session, item, null, it)])],
 			!!pageOf("item", item) && ["Open in FaleriaTools", () => window.open(pageOf("item", item), "_blank", "noopener")],
 			null,
 			["Remove", () => remove(session, item.id), {isDanger: true}],
@@ -241,8 +287,9 @@ export const inventory = {
 			return !!some.length && h("div", {class: "part"}, h("h3", {}, title), some.map(it => drawItem(session, it)));
 		};
 		const isUsedUp = it => ["P", "SC"].includes(typeOf(it));
+		const isGear = it => canBeEquipped(session, it);
 		return h("div", {"class": "bag", "data-drop": "bag"}, list.length
-			? [group("To equip", canBeEquipped), group("Potions and scrolls", isUsedUp), group("Everything else", it => !canBeEquipped(it) && !isUsedUp(it))]
+			? [group("To equip", isGear), group("Potions and scrolls", isUsedUp), group("Everything else", it => !isGear(it) && !isUsedUp(it))]
 			: h("p", {class: "hint"}, session.sheet.items.length ? "Everything is equipped." : "Nothing yet."));
 	},
 };
@@ -267,16 +314,18 @@ export const items = {
 };
 
 const COIN_NAMES = {pp: "Platinum", gp: "Gold", ep: "Electrum", sp: "Silver", cp: "Copper"};
+/** How much of what can be carried. */
+export const drawLoad = ({weight, max}) => h("div", {class: "load"}, h("p", {}, h("b", {}, weight), ` of ${max} lb. carried`), drawBar(max ? weight / max : 0, weight > max ? "is-over" : ""));
 /** Coins, and how much the character carries. */
 export const purse = {
 	title: "Coins",
 	draw: session => {
-		const {coins, load: {weight, max}} = session.sheet;
+		const {coins, load} = session.sheet;
 		return [
 			h("div", {class: "coin-fields"}, COINS.map(([id]) => h("label", {class: `coin is-${id}`}, h("span", {}, glyph("coins"), COIN_NAMES[id]), h("input", {
 				"type": "text", "value": `${coins[id] ?? 0}`, "title": "Type +5 or -5 to add or take away", "data-key": `coins/${id}`, "autocomplete": "off", "onfocus": evt => evt.target.select(), "onchange": evt => session.change(it => setCoins(it, session.sheet, id, evt.target.value)),
 			})))),
-			h("div", {class: "load"}, h("p", {}, h("b", {}, weight), ` of ${max} lb. carried`), drawBar(max ? weight / max : 0, weight > max ? "is-over" : "")),
+			drawLoad(load),
 		];
 	},
 };

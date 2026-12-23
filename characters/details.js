@@ -90,7 +90,7 @@ export const showEntry = (kind, ent, {before = null, content = null} = {}) => sh
 
 /**
  * Show where a number comes from. `get(sheet)` gives its total, and `key` is its name in the character's changes, with which the player can set it.
- * `isPlain` is for one that isn't added to a roll, such as armor class. `more(sheet)` gives what else to show.
+ * `isPlain` is for one that isn't added to a roll, such as armor class. `more(sheet)` gives what else to show. Without a total, there is nothing to show any more.
  */
 export function showNumber (session, title, get, {isPlain = false, key = null, more = () => null} = {}) {
 	const format = val => isPlain ? `${val}` : signed(val);
@@ -102,6 +102,7 @@ export function showNumber (session, title, get, {isPlain = false, key = null, m
 		title,
 		draw: () => {
 			const total = get(session.sheet);
+			if (!total) return null;
 			const isSet = !!session.character.changes[`number/${key}`];
 			const input = h("input", {type: "text", inputMode: "numeric", placeholder: `${total.value}`, onchange: () => { if (/^[+-]?\d{1,4}$/.test(input.value.trim())) setTo(Number(input.value)); }});
 			return [
