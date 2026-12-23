@@ -42,6 +42,12 @@ export const drawSkills = ({name, skills}, play) => Object.keys(skills).length ?
 
 export const drawSave = ({ability, dc}) => colored(h("span", {class: "save-chip", title: `The target makes a ${ABILITY_NAMES[ability]} save against ${dc}`}, ability.toUpperCase(), h("b", {}, dc)), "ability", ABILITY_NAMES[ability]);
 
+/** The numbers of something that it can do: the save, the bonus to hit, and the damage. */
+export const drawNumbers = (creature, part, play = null) => [
+	!!part.save && drawSave(part.save),
+	part.hit != null && rollButton(`${creature.name}: ${part.name}`, part.hit, play && (() => play.use(part))),
+	!!part.damage && drawDamage(part, play),
+];
 const drawDamage = (part, play) => part.damage.map(({dice, type}, at) => {
 	const sign = type && symbol("damage", type);
 	const el = play ? h("button", {"type": "button", "class": "roll-button is-dice", "title": `Roll the damage of ${part.name}`, "data-key": `dice/${part.id}/${at}`, "onclick": () => play.damage(part, at)}, dice, sign) : h("b", {class: "roll-button is-dice"}, dice, sign);
@@ -66,9 +72,7 @@ export function drawPart (creature, part, play, open) {
 		}}, !!part.entries.length && icon("open"), h("span", {class: "line-name"}, part.name));
 	el.append(h("div", {class: "line"},
 		button,
-		!!part.save && drawSave(part.save),
-		part.hit != null && rollButton(`${creature.name}: ${part.name}`, part.hit, play && (() => play.use(part))),
-		!!part.damage && drawDamage(part, play),
+		drawNumbers(creature, part, play),
 	));
 	if (open.has(part.id)) el.append(text());
 	return el;

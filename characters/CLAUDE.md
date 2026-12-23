@@ -1,6 +1,6 @@
 # Faleria Characters
 
-A character creator and sheet for players: `characters/index.html` on the site, for computers and phones. Plain ES modules: no framework, no build step, no packages. It uses the site's own code and data, so players choose from exactly what the website shows. What is planned next is at the end.
+A character creator and sheet for players, and an encounter tracker for the DM: `characters/index.html` on the site, for computers and phones. Plain ES modules: no framework, no build step, no packages. It uses the site's own code and data, so players choose from exactly what the website shows. What is planned next is at the end.
 
 ```bash
 volta run --node 24 node --test characters/tests/*.test.mjs   # about 10 seconds
@@ -22,13 +22,16 @@ The books only describe in words what most features do. For official ones, `mode
 
 | File | What it does |
 |---|---|
-| `app.js` | Starts, and shows what the address says: the list, `#<id>` a sheet, `#<id>/create/<step>` the creator, `#<id>/level` leveling up. |
+| `app.js` | Starts, and shows what the address says: the list, `#<id>` a sheet, `#<id>/create/<step>` the creator, `#<id>/level` leveling up, `#encounters` the list of encounters, `#encounter/<id>` one of them. |
+| `list.js` | The first screen, for each kind of file (`KINDS`). |
 | `session.js` | The open file. `Session` is for any kind, and `CharacterSession` adds the sheet. Everything changes through `session.change(fn)`: it builds, saves, draws again, and can be undone. `session.amend(fn)` adds to the last change, such as what the dice said. `session.look(fn)` is for how the player looks at it (`character.view`: open tab, folded groups, dice off), which undo leaves alone. |
 | `store.js` | The only file that saves, with a `Store` for each kind of file (`KINDS`) (in the browser, IndexedDB; a change that is too late for it when the page closes waits in `localStorage`). Online saving would go here. |
 | `books.js`, `texts.js` | The only files that use the site's code: entries, and their texts, facts and pictures. Creatures are many, so `books.js` loads them per book, when they are first needed. |
 | `model/` | The rules. Nothing here touches the page, so the tests run it in Node. `levels.js` adds and takes back levels, and compares two sheets to tell what is new. `play.js` has everything that happens in play (damage, rests, slots, items), `slots.js` where equipment is worn, `gear.js` what it does for a mount or companion, `buffs.js` the list of buffs and what conditions do, `creatures.js` reads a creature of the books as something to play with, `summons.js` which ones a spell brings and what happens to them, `lasting.js` how buffs and creatures end, `round.js` combat, its log and movement, `attacks.js` what the character can attack with, `marks.js` the weapons picked for a feature, `infusions.js` the artificer's infusions, `shape.js` taking the form of a beast, `spellcasting.js` slots, points and spells, `activation.js` reads from a feature's text whether it takes an action, `dice.js` rolls, `layout.js` where the cards are. |
 | `creator/` | `steps.js` lists the steps; one file for each kind of step. `class.js` is the class step: levels of one or more classes, hit points, and what each level brings. `level-up.js` is one more level from the sheet, with only what is new. |
 | `sheet/` | `head.js` is the header, `cards.js` has the cards (`CARDS`) and draws a tab (which tab shows what is in `model/layout.js`), and there is one file for each kind of card. `arrange.js` is the mode to move cards and tabs, and `own-cards.js` has the cards that players make. `summons.js` is the Summons tab, and the panel that brings creatures. `forms.js` has the fields for the player's own things, `recover.js` getting slots back with a feature, `weapons.js` picks the weapon for a feature, `infusions.js` is the Infusions card. `use.js` is for doing something in play (`use`, `attack`): in combat, that also marks the action as used and writes the log. |
+| `model/encounter/` | The rules of the tracker. `encounter.js` is the file, `build.js` works out the fighters in the order of their turns, `turns.js` has initiative and turns, and `outcome.js` all damage and healing. |
+| `encounter/` | The tracker. `screen.js` puts it together, `order.js` is the list, `fighter.js` the creature on the right, `result.js` the strip with the last roll, `change.js` what the menu of a fighter does, `add.js`, `party.js` and `initiative.js` are the panels, and `keys.js` the keys. It has its own `style.css`. |
 | `details.js` | The panel that shows a text, or where a number comes from (`showNumber`, where it can also be set by hand). With `draw` instead of `content`, it is drawn again after a change. |
 | `creature.js` | A creature to play with: its abilities, and what it can do, with a function for what a tap does. |
 | `browse.js`, `uses.js`, `hit-points.js` | A list of the books to add things from, points to tick off, and asking for damage or healing. |
@@ -40,7 +43,7 @@ The books only describe in words what most features do. For official ones, `mode
 | `drag.js` | Dragging with the mouse, or with a finger after holding it. A place has `data-drop`. |
 | `rolls.js` | Rolling, and the box with the result. `checkButton` and `diceButton` are numbers that roll; dice in the books' texts roll too. |
 | `view.js`, `../tools/shared/` | Small parts of the page; the latter are shared with the editor. |
-| `tests/` | `build.test.mjs` has numbers checked by hand against the books. `summons.test.mjs` checks that every summoning spell finds its creatures, and that no creature is without its numbers. `features.test.mjs` has the features that change how a class plays, and checks that everything that costs points finds them. `subclasses.test.mjs` has subclasses, feats and maneuvers. `layout.test.mjs` moves cards and tabs. `offline.test.mjs` checks that the files for offline use exist. `borders.test.mjs` checks which parts may use which. `levels.test.mjs` goes up and down in levels and classes. `rules.test.mjs` checks the rules themselves. `classes.test.mjs` builds every class and subclass at every level. |
+| `tests/` | `build.test.mjs` has numbers checked by hand against the books. `summons.test.mjs` checks that every summoning spell finds its creatures, and that no creature is without its numbers. `features.test.mjs` has the features that change how a class plays, and checks that everything that costs points finds them. `subclasses.test.mjs` has subclasses, feats and maneuvers. `layout.test.mjs` moves cards and tabs. `offline.test.mjs` checks that the files for offline use exist. `borders.test.mjs` checks which parts may use which. `encounter.test.mjs` has the rules of the tracker with fixed dice, and builds every creature of all books. `levels.test.mjs` goes up and down in levels and classes. `rules.test.mjs` checks the rules themselves. `classes.test.mjs` builds every class and subclass at every level. |
 
 ## Good to know
 
@@ -72,6 +75,10 @@ The books only describe in words what most features do. For official ones, `mode
 - **A character file can come from someone else.** Texts only reach the page through `toText`, which removes everything that could run. Never put text from a character in `innerHTML`.
 - What was hidden or changed by the player keeps the feature's id (`changes`), and stays findable at the end of the Features tab.
 - Items are found among what the site shows. The checkbox in `browse.js` also finds those of books that are switched off in `faleria-config.json`, such as the DMG'14.
+- **Encounters** store decisions too: a fighter has the `ref` of its creature and what the DM changed, and `buildEncounter` gives the rest. Players' characters are in a party, a file of its own that all encounters share; a fighter keeps a copy in `own` for when it leaves the party.
+- **A roll and its targets:** everything that changes hit points is a roll (`rollFor`) done to targets (`applyRoll`), also a number that the DM types. A click on a target does it at once. A change in the strip takes that back and does it again (`session.changeAgain`), so it stays one step for undo. After any other change, the roll is history: `ui.roll.mark` tells.
+- **Speed of the tracker:** `order.js` only draws rows again that show something else (`lookAt` is all that a row may show), and `screen.js` changes all parts in one `keepPlace`, so that the browser lays out the page once. With 30 creatures, a click takes about 40 milliseconds.
+- `encounter/` and `sheet/` don't use each other: what both need is next to them, such as `creature.js`.
 - **Offline use** only works on `https:`, so on the live site and not in the Faleria Editor or on a local server. There is no list of files to maintain: `install.js` sends what the page loaded, plus `pListLaterFiles()` in `books.js`. If the app gets a file that it only loads later, add it there. The worker follows imports to find new files, so write each import on one line.
 - **New versions:** the app always opens from the device, about 20 MB, and then looks at the `Last-Modified` of its page, which GitHub Pages sets to the time of publishing. If that changed, it gets everything into a second cache, which replaces the first once it is complete, and offers to reload. So nothing needs a version number, and a push reaches players the second time they open the app, or when they tap "Use it now". The site's own `sw.js` has nothing to do with this.
 - The page has `<base href="../">`, as the site's code looks for its data from the root: `<a href="#...">` doesn't work, set `location.hash`.
@@ -79,4 +86,4 @@ The books only describe in words what most features do. For official ones, `mode
 
 ## Planned
 
-An encounter tracker that uses `books.js`, `build` and the creatures of `model/summons.js`. Online saving, which would go in `store.js`.
+The rest of the encounter tracker: conditions and effects, concentration, uses and recharges, legendary and lair actions, spells of monsters, minions and boss phases, a log, difficulty, and a live view for players. Then a list of Aspirations, and online saving, which would go in `store.js`.

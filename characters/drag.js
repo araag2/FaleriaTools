@@ -7,7 +7,7 @@ import {h} from "../tools/shared/dom.js";
 
 const START = 6; // pixels, before it isn't a click any more
 const HOLD = 300; // milliseconds for a finger, which otherwise scrolls the page
-const EDGE = 70; // pixels from the top and the bottom of the window, where it scrolls
+const EDGE = 70; // pixels from the top and the bottom, where it scrolls
 
 /** `getGhost()` gives what goes along with the pointer, `canDrop(name)` whether a place takes it, and `drop(name)` puts it there. */
 export function makeDraggable (el, {getGhost, canDrop, drop}) {
@@ -23,8 +23,11 @@ export function makeDraggable (el, {getGhost, canDrop, drop}) {
 		for (const it of places) it.classList.toggle("is-over", it === over);
 	};
 	const scroll = () => {
-		const step = at.y < EDGE ? -10 : at.y > innerHeight - EDGE ? 10 : 0;
-		if (step) { scrollBy(0, step); move(); }
+		// A part of the page that scrolls by itself, or the page
+		const pane = el.closest("[data-scroll]");
+		const {top, bottom} = pane?.getBoundingClientRect() ?? {top: 0, bottom: innerHeight};
+		const step = at.y < top + EDGE ? -10 : at.y > bottom - EDGE ? 10 : 0;
+		if (step) { (pane ?? window).scrollBy(0, step); move(); }
 		frame = requestAnimationFrame(scroll);
 	};
 	const begin = () => {

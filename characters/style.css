@@ -380,6 +380,7 @@ button.tile-label:hover { color: var(--text); }
 .hp-bar span { display: block; height: 100%; width: calc(var(--share) * 100%); border-radius: 99px; background: var(--hp); transition: width 0.2s; }
 .hp-question .buttons { display: grid; grid-template-columns: 1fr 1fr; }
 .hp-question .button { justify-content: center; padding: 11px; }
+.hp-question .button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .button.heal { background: light-dark(#3a8a5d, #62b886); color: light-dark(#fff, #10211f); }
 .button.heal:hover { filter: brightness(1.08); }
 .big-number[type="text"] { font-size: 28px; font-weight: 650; text-align: center; padding: 10px; }
@@ -928,7 +929,8 @@ h2 > .use-mark .symbol { font-size: 13px; }
 	.signs button { height: 42px; }
 	.panel .fields { grid-template-columns: 1fr; }
 	.browse-bar { flex-wrap: wrap; }
-	.browse-bar select { width: 100%; }
+	.browse-bar select { flex: 1; width: 40%; }
+	.browse-bar .search { flex: 1 0 100%; }
 	.spell { flex-wrap: wrap; padding: 4px 0; }
 	.spell .line-main { flex-basis: 45%; }
 	.spell-numbers:not(:empty), .spell > .button { margin-left: auto; }

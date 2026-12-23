@@ -1,3 +1,4 @@
+import {readEncounter, readParty} from "./model/encounter/encounter.js";
 import {readCharacter} from "./model/character.js";
 
 /**
@@ -8,6 +9,8 @@ import {readCharacter} from "./model/character.js";
 /** `read` brings a file up to date, or throws an error for the user if it is something else. */
 const KINDS = {
 	character: {database: "faleria-characters", read: readCharacter, extension: "faleria.json", unnamed: "Character", wrong: "This file isn't a Faleria character."},
+	encounter: {database: "faleria-encounters", read: readEncounter, extension: "encounter.json", unnamed: "Encounter", wrong: "This file isn't a Faleria encounter."},
+	party: {database: "faleria-parties", read: readParty, extension: "party.json", unnamed: "Party", wrong: "This file isn't a Faleria party."},
 };
 const SAVE_DELAY = 300;
 

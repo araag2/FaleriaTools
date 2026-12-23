@@ -1,7 +1,7 @@
 import {DAMAGES, TYPES, drawAbilities, drawPart, drawSkills, drawToken} from "../creature.js";
 import {addMember, canRide, canWear, changeCreature, creaturesIn, hurt, isSteed, isSummoning, memberName, pointsLeft, readMounts, removeMember, setMount, summon} from "../model/summons.js";
 import {areaField, textField} from "./forms.js";
-import {bookShort, factsOf, linkToCreature, shortSpell, speedOf, statBlock, subtitleOf, toText, tokenOf} from "../texts.js";
+import {bookShort, describeCreature, linkToCreature, shortSpell, statBlock, toText} from "../texts.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
 import {DAMAGE, HEAL, drawHitPointBar, pAskAmount} from "../hit-points.js";
 import {applyFeature, leaveForm, takeForm} from "../model/play.js";
@@ -56,10 +56,7 @@ async function pPrepare (session, ent, origin) {
 	const scaled = await pScale(session, ent, origin);
 	return {
 		...readCreature(scaled, {mods, prof: sheet.prof, ...source && {attack: source.attack.value, dc: source.dc.value, mod: mods[source.ability]}}),
-		kind: subtitleOf("monster", scaled),
-		picture: tokenOf(ent),
-		speed: speedOf(scaled),
-		facts: factsOf("monster", scaled),
+		...describeCreature(scaled),
 	};
 }
 
@@ -155,7 +152,7 @@ export function showSummons (session, {cast = null, as = cast && isSteed(cast.en
 			...(isForm ? [] : origins).map(it => [it.name, ent => isFrom(it, ent, shown)]),
 			...TYPES.map(it => [sentence(it), ent => typeOf(ent) === it]),
 		],
-		getList: ({isWithHidden, filter}) => books.creatures({isWithHidden: true}).filter(it => isWithHidden || filter === origin?.name || filter === USUAL || shown.has(it) || origins.some(from => isFrom(from, it, shown))),
+		getList: ({isWithHidden, filter}) => books.creatures({isWithHidden: true}).filter(it => (isWithHidden && books.isUsual(it)) || filter === origin?.name || filter === USUAL || shown.has(it) || origins.some(from => isFrom(from, it, shown))),
 		isLoading: () => isLoading,
 		drawInfo: ent => [colored(h("span", {class: "creature-type"}, symbol("creature", typeOf(ent) ?? "")), "creature", typeOf(ent)), !!ent.cr && h("span", {}, `CR ${ent.cr.cr ?? ent.cr}`), h("span", {class: "book"}, bookShort(ent.source))],
 		drawText: ent => {

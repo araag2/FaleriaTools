@@ -150,6 +150,9 @@ const SUBTITLES = {
 };
 export const subtitleOf = (kind, ent) => SUBTITLES[kind]?.(ent) ?? "";
 
+/** What is shown of a creature next to the numbers from model/creatures.js. */
+export const describeCreature = ent => ({kind: subtitleOf("monster", ent), picture: tokenOf(ent), speed: speedOf(ent), facts: factsOf("monster", ent)});
+
 /* ----- Spells in short ----- */
 
 const TIMES = {action: "Action", bonus: "Bonus action", reaction: "Reaction", minute: "min.", hour: "h"};

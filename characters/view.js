@@ -8,8 +8,8 @@ export const glyph = name => h("i", {class: `fas fa-${name} glyph`, ariaHidden: 
 /** "+3", with a real minus sign. */
 export const signed = value => `${value < 0 ? "−" : "+"}${Math.abs(value)}`;
 
-/** Draw a part of the page again without losing the user's place: what has a `data-key` gets the focus back, with the cursor where it was. */
-export function redraw (el, ...children) {
+/** Change a part of the page without losing the user's place: what has a `data-key` gets the focus back, with the cursor where it was. */
+export function keepPlace (el, change) {
 	const active = el.contains(document.activeElement) ? document.activeElement : null;
 	const key = active?.dataset.key;
 	// The same thing can be on two cards
@@ -18,13 +18,18 @@ export function redraw (el, ...children) {
 	const cursor = ["search", "text", "textarea"].includes(active?.type) ? active.selectionStart : null;
 	const {scrollY} = window;
 	const scrolled = new Map([...el.querySelectorAll("[data-scroll]")].map(it => [it.dataset.scroll, it.scrollTop]));
-	el.replaceChildren(...children.flat(Infinity).filter(Boolean));
+	change();
 	for (const it of el.querySelectorAll("[data-scroll]")) it.scrollTop = scrolled.get(it.dataset.scroll) ?? 0;
 	if (window.scrollY !== scrollY) scrollTo(0, scrollY);
 	const next = findAll().at(at) ?? findAll()[0];
 	next?.focus({preventScroll: true});
 	if (cursor != null) next?.setSelectionRange(cursor, cursor);
 }
+
+/** Draw a part of the page again. */
+export const redraw = (el, ...children) => keepPlace(el, () => fill(el, children));
+/** Put something in an element, in place of what was there. */
+export const fill = (el, ...children) => el.replaceChildren(...children.flat(Infinity).filter(Boolean));
 
 /** A picture, or the first letters of a name in its place. */
 export function portrait (picture, name, props = {}) {

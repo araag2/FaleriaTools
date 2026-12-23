@@ -86,7 +86,7 @@ function damage (session, amount) {
 export async function pChangeHitPoints (session) {
 	const {hp} = session.sheet;
 	const showMaximum = h("button", {type: "button", class: "text-button", onclick: () => showNumber(session, "Hit point maximum", it => it.hp, {isPlain: true, key: "hp"})}, `The maximum is ${hp.value}`);
-	const [how, amount] = await pAskAmount("Hit points", [DAMAGE, HEAL, ["temporary", [glyph("shield"), "Temporary"]], ["maximum", [glyph("heart-circle-plus"), "Add to maximum"]]], showMaximum) ?? [];
+	const [how, amount] = await pAskAmount("Hit points", [DAMAGE, HEAL, ["temporary", [glyph("shield"), "Temporary"]], ["maximum", [glyph("heart-circle-plus"), "Add to maximum"]]], {more: showMaximum}) ?? [];
 	if (!how) return;
 	if (how === "damage") damage(session, Math.abs(amount));
 	else session.change(it => how === "heal" ? heal(it, session.sheet, Math.abs(amount)) : how === "maximum" ? setMaximum(it, amount) : gainTemporary(it, Math.abs(amount)));

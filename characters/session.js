@@ -15,8 +15,9 @@ export class Session {
 	#before = [];
 	#typingIn = null;
 
-	constructor (file, {books, store, onChange = () => {}}) {
-		Object.assign(this, {file, books, store, onChange});
+	/** `more` is what else `work` needs, such as `books`. */
+	constructor (file, {store, onChange = () => {}, ...more}) {
+		Object.assign(this, {file, store, onChange, ...more});
 		this.refresh();
 	}
 
@@ -37,6 +38,18 @@ export class Session {
 		fn(this.file);
 		this.#update({isTyping: false});
 	}
+
+	/** Tells the last change from others: it is another one after each change, and after undo. */
+	get mark () { return this.#before.at(-1) ?? null; }
+
+	/** Do the last change again, in another way. */
+	changeAgain (fn) {
+		this.file = {...structuredClone(this.mark), view: this.file.view};
+		this.amend(fn);
+	}
+
+	/** Draw the page again, after a change of `ui`. */
+	show () { this.onChange({isTyping: false}); }
 
 	/** Change how the user looks at it, such as which tab is open: `fn(view)`. Undo leaves it as it is. */
 	look (fn) {

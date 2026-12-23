@@ -1,11 +1,12 @@
 import {h, icon, menuButton, pAsk, pTell, toast} from "../tools/shared/dom.js";
+import {glyph, portrait, segments} from "./view.js";
 import {deviceNote} from "./install.js";
-import {showGuide} from "./guide.js";
 import {newCharacter} from "./model/character.js";
-import {portrait} from "./view.js";
+import {newEncounter} from "./model/encounter/encounter.js";
+import {showGuide} from "./guide.js";
 import {themeButton} from "../tools/shared/theme.js";
 
-/** The first screen: the characters on this device. */
+/** The first screen: the characters or the encounters on this device. */
 
 const DAY = 24 * 60 * 60 * 1000;
 function ago (time) {
@@ -13,23 +14,53 @@ function ago (time) {
 	return days <= 0 ? "today" : days === 1 ? "yesterday" : days < 30 ? `${days} days ago` : new Date(time).toLocaleDateString();
 }
 
-export async function pShowList (root, {store, open}) {
+/** `address` gives the parts of a file's address, and `make` those of a new one. */
+const KINDS = {
+	character: {
+		title: "Your characters",
+		about: () => ["They are saved on this device. Export one to keep a copy, or to move it to another device. ", h("button", {type: "button", class: "text-button", onclick: showGuide}, "How it works")],
+		one: "character",
+		none: "No characters yet.",
+		first: "Create your first character",
+		drawFace: ({details, name}) => portrait(details.picture, name),
+		address: id => [id],
+		make: () => [newCharacter().id, "create"],
+		menu: (id, go) => [["Edit choices", () => go(id, "create")]],
+	},
+	encounter: {
+		title: "Your encounters",
+		about: () => "For the DM: prepare fights, and run them. They are saved on this device. Export one to keep a copy, or to move it to another device.",
+		one: "encounter",
+		none: "No encounters yet.",
+		first: "Prepare your first encounter",
+		drawFace: () => h("span", {class: "portrait"}, glyph("swords")),
+		address: id => ["encounter", id],
+		make: () => ["encounter", newEncounter().id, "new"],
+		menu: () => [],
+	},
+};
+
+export async function pShowList (root, {kind, stores, go}) {
+	const store = stores[kind];
+	const {title, about, one, none, first, drawFace, address, make, menu} = KINDS[kind];
 	const records = await store.pList();
-	const again = () => pShowList(root, {store, open});
+	const again = () => pShowList(root, {kind, stores, go});
+	const open = id => go(...address(id));
 
 	const card = record => {
-		const {character: {id, name, details}, title, changed, exported} = record;
-		const shown = name || "Unnamed character";
+		const {[kind]: file, title: line, changed, exported} = record;
+		const {id} = file;
+		const shown = file.name || `Unnamed ${one}`;
 		return h("article", {class: "character"},
 			h("button", {type: "button", class: "character-main", onclick: () => open(id)},
-				portrait(details.picture, name),
-				h("span", {}, h("strong", {}, shown), h("span", {}, title), h("small", {class: "hint"}, `Changed ${ago(changed)} · ${exported ? `Exported ${ago(exported)}` : "Never exported"}`)),
+				drawFace(file),
+				h("span", {}, h("strong", {}, shown), h("span", {}, line), h("small", {class: "hint"}, `Changed ${ago(changed)} · ${exported ? `Exported ${ago(exported)}` : "Never exported"}`)),
 			),
 			menuButton(icon("more"), () => [
-				["Edit choices", () => open(id, "create")],
+				...menu(id, go),
 				["Export as a file", async () => { await store.pExport(id); again(); }],
 				["Duplicate", async () => {
-					await store.pPut({...record, character: {...structuredClone(record.character), id: crypto.randomUUID(), name: `${shown} (copy)`}, changed: Date.now(), exported: null});
+					await store.pPut({...record, [kind]: {...structuredClone(file), id: crypto.randomUUID(), name: `${shown} (copy)`}, changed: Date.now(), exported: null});
 					again();
 				}],
 				null,
@@ -42,37 +73,38 @@ export async function pShowList (root, {store, open}) {
 		);
 	};
 
-	const file = h("input", {type: "file", accept: ".json,application/json", hidden: true});
-	file.onchange = async () => {
+	const input = h("input", {type: "file", accept: ".json,application/json", hidden: true});
+	input.onchange = async () => {
 		try {
-			const character = await store.pReadFile(file.files[0]);
-			const known = await store.pGet(character.id);
-			const answer = known ? await pAsk({title: "You already have this character", text: `Replace "${known.character.name || "Unnamed character"}" with the one from the file, or keep both?`, buttons: [["", "Cancel"], ["both", "Keep both"], ["replace", "Replace", "main"]]}) : "new";
+			const file = await store.pReadFile(input.files[0]);
+			const known = await store.pGet(file.id);
+			const answer = known ? await pAsk({title: `You already have this ${one}`, text: `Replace "${known[kind].name || `Unnamed ${one}`}" with the one from the file, or keep both?`, buttons: [["", "Cancel"], ["both", "Keep both"], ["replace", "Replace", "main"]]}) : "new";
 			if (!answer) return;
-			if (answer === "both") character.id = crypto.randomUUID();
-			await store.pPut({character, title: known?.title ?? "", changed: Date.now(), exported: Date.now()});
-			open(character.id);
+			if (answer === "both") file.id = crypto.randomUUID();
+			await store.pPut({[kind]: file, title: known?.title ?? "", changed: Date.now(), exported: Date.now()});
+			open(file.id);
 		} catch (e) {
 			await pTell("This file can't be opened", e.message);
 		} finally {
-			file.value = "";
+			input.value = "";
 		}
 	};
 
-	const create = () => open(newCharacter().id, "create");
+	const create = () => go(...make());
 	root.replaceChildren(h("main", {class: "home"},
+		h("nav", {class: "home-kinds"}, segments([["character", "Characters"], ["encounter", "Encounters"]], kind, to => go(to === "encounter" && "encounters"))),
 		h("header", {class: "home-head"},
-			h("div", {}, h("h1", {}, "Your characters"), h("p", {class: "hint"}, "They are saved on this device. Export one to keep a copy, or to move it to another device. ", h("button", {type: "button", class: "text-button", onclick: showGuide}, "How it works"))),
+			h("div", {}, h("h1", {}, title), h("p", {class: "hint"}, about())),
 			h("div", {class: "buttons"},
 				themeButton(),
-				h("button", {type: "button", class: "button", onclick: () => file.click()}, "Import"),
-				!!records.length && h("button", {type: "button", class: "button main", onclick: create}, icon("add"), "New character"),
+				h("button", {type: "button", class: "button", onclick: () => input.click()}, "Import"),
+				!!records.length && h("button", {type: "button", class: "button main", onclick: create}, icon("add"), `New ${one}`),
 			),
-			file,
+			input,
 		),
 		records.length
 			? h("div", {class: "characters"}, records.map(card))
-			: h("div", {class: "home-empty"}, h("p", {}, "No characters yet."), h("button", {type: "button", class: "button main", onclick: create}, icon("add"), "Create your first character")),
+			: h("div", {class: "home-empty"}, h("p", {}, none), h("button", {type: "button", class: "button main", onclick: create}, icon("add"), first)),
 		deviceNote(),
 	));
 }
