@@ -5,7 +5,7 @@ import {pPickOfficialBook, rowContent} from "./pickers.js";
 
 /** The left side: which books to look in, the search and filters, and the entries by type. */
 
-const MAIN_TYPES = ["spell", "item", "monster", "class", "subclass", "race", "subrace", "feat", "background"];
+const MAIN_TYPES = ["spell", "item", "monster", "class", "subclass", "race", "subrace", "feat", "background", "charoption"];
 const FIRST_ROWS = 25; // of each type, while looking in all books
 const MORE_ROWS = 300;
 const STATUSES = [["", "Any status"], ["shown", "Shown on the site"], ["hidden", "Hidden on the site"]];

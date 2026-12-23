@@ -1,6 +1,7 @@
 import {CUSTOM, choice, combo, field, group, integer, isObject, list, part, reference, setKey, text} from "../fields.js";
 import {CONDITIONS, CREATURE_TYPES, DAMAGE_TYPES, SIZES} from "./options.js";
 import {abilityBonuses, armors, languages, skills, speeds, tools, weapons} from "./grants.js";
+import {effectsSection} from "./effects.js";
 import {introField, loreSection, makeType, nameField, namedBlocks, section} from "./base.js";
 
 const FILES = ["data/races.json"];
@@ -90,6 +91,7 @@ export const race = makeType({
 		section("Proficiencies and languages", gives.slice(1), {isFolded: true, hint: TEXT_HINT}),
 		section("Senses and defenses", defenses, {isFolded: true, hint: TEXT_HINT}),
 		body,
+		effectsSection(),
 		loreSection,
 	],
 	template: {size: ["M"], speed: 30, entries: ["Describe the race."]},
@@ -132,6 +134,7 @@ export const subrace = makeType({
 		section("Proficiencies and languages", gives.slice(1), {isFolded: true, hint: TEXT_HINT}),
 		section("Senses and defenses", defenses, {isFolded: true, hint: TEXT_HINT}),
 		body,
+		effectsSection(),
 		loreSection,
 	],
 	template: async (book, database) => {

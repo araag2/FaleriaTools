@@ -149,6 +149,8 @@ details.section { display: block; }
 
 .json { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; tab-size: 4; white-space: pre; overflow: auto; width: calc(100% - 56px); height: calc(100% - 130px); max-height: none; margin: 0 28px; resize: none; field-sizing: fixed; }
 
+.bonus { display: grid; grid-template-columns: minmax(0, 3fr) minmax(70px, 1fr) minmax(0, 2fr) auto; gap: 6px; align-items: center; margin-bottom: 6px; }
+
 /* ----- Preview ----- */
 
 .preview { display: flex; flex-direction: column; overflow: hidden; }

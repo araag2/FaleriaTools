@@ -1,0 +1,78 @@
+/** The numbers of the game that don't come from a book, and the Faleria rules for ability scores. */
+
+export const sentence = txt => txt ? txt[0].toUpperCase() + txt.slice(1) : txt;
+
+export const ABILITIES = [["str", "Strength"], ["dex", "Dexterity"], ["con", "Constitution"], ["int", "Intelligence"], ["wis", "Wisdom"], ["cha", "Charisma"]];
+export const ABILITY_NAMES = Object.fromEntries(ABILITIES);
+
+export const SKILLS = {
+	"acrobatics": "dex",
+	"animal handling": "wis",
+	"arcana": "int",
+	"athletics": "str",
+	"deception": "cha",
+	"history": "int",
+	"insight": "wis",
+	"intimidation": "cha",
+	"investigation": "int",
+	"medicine": "wis",
+	"nature": "int",
+	"perception": "wis",
+	"performance": "cha",
+	"persuasion": "cha",
+	"religion": "int",
+	"sleight of hand": "dex",
+	"stealth": "dex",
+	"survival": "wis",
+};
+
+const ARTISAN = ["alchemist's supplies", "brewer's supplies", "calligrapher's supplies", "carpenter's tools", "cartographer's tools", "cobbler's tools", "cook's utensils", "glassblower's tools", "jeweler's tools", "leatherworker's tools", "mason's tools", "painter's supplies", "potter's tools", "smith's tools", "tinker's tools", "weaver's tools", "woodcarver's tools"];
+const GAMES = ["dice set", "dragonchess set", "playing card set", "three-dragon ante set"];
+const INSTRUMENTS = ["bagpipes", "drum", "dulcimer", "flute", "horn", "lute", "lyre", "pan flute", "shawm", "viol"];
+const KITS = ["disguise kit", "forgery kit", "herbalism kit", "navigator's tools", "poisoner's kit", "thieves' tools", "vehicles (land)", "vehicles (water)"];
+/** What "any tool" and the like can be. The keys are the books' own. */
+export const TOOLS = {anyArtisansTool: ARTISAN, anyGamingSet: GAMES, anyMusicalInstrument: INSTRUMENTS, anyTool: [...ARTISAN, ...GAMES, ...INSTRUMENTS, ...KITS].sort()};
+
+export const POINTS = 27;
+const COSTS = {8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9};
+export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
+/** Points spent on base scores, or null if one is outside 8-15. */
+export function pointsSpent (base) {
+	const costs = ABILITIES.map(([id]) => COSTS[base[id]]);
+	return costs.includes(undefined) ? null : costs.reduce((a, b) => a + b, 0);
+}
+export const isStandardArray = base => ABILITIES.map(([id]) => base[id]).sort((a, b) => b - a).join() === STANDARD_ARRAY.join();
+/** The Faleria bonus: +2 and +1, or +1 three times, on any scores. */
+export const isBonusComplete = bonus => ["1,1,1", "1,2"].includes(Object.values(bonus).filter(Boolean).sort().join());
+
+export const modifier = score => Math.floor((score - 10) / 2);
+export const proficiencyBonus = level => 2 + Math.floor((Math.max(level, 1) - 1) / 4);
+/** What a hit die gives when it isn't rolled. */
+export const averageOf = faces => faces / 2 + 1;
+
+/** Spell slots by caster level. */
+export const SLOTS = [
+	[], [2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2],
+	[4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1],
+	[4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1],
+];
+/** A warlock's slots: how many, and of which level. */
+export const pactSlots = level => ({count: level >= 17 ? 4 : level >= 11 ? 3 : level >= 2 ? 2 : 1, level: Math.min(5, Math.ceil(level / 2))});
+
+/** The caster level of one class: [on its own, together with another class that casts]. */
+export function casterLevel (progression, level) {
+	switch (progression) {
+		case "full": return [level, level];
+		case "artificer": return [Math.ceil(level / 2), Math.ceil(level / 2)]; // also the 2024 paladin and ranger
+		case "1/2": return [level < 2 ? 0 : Math.ceil(level / 2), Math.floor(level / 2)];
+		case "1/3": return [level < 3 ? 0 : Math.ceil(level / 3), Math.floor(level / 3)];
+		default: return [0, 0];
+	}
+}
+
+/** What a book's progression ([0, 2, 2, ...] by level, or {"3": 2, "10": 3}) gives at a level. */
+export function atLevel (progression, level) {
+	if (Array.isArray(progression)) return progression[level - 1] ?? 0;
+	const reached = Object.keys(progression ?? {}).map(Number).filter(it => it <= level);
+	return reached.length ? progression[Math.max(...reached)] : 0;
+}

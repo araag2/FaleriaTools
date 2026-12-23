@@ -1,5 +1,6 @@
 import {CUSTOM, FormError, choice, combo, field, flag, group, hasOnly, integer, list, number, parseNumber, part, same, setKey, text} from "../fields.js";
 import {BONUSES, CONDITIONS, DAMAGE_TYPES, DICE} from "./options.js";
+import {effectsSection} from "./effects.js";
 import {description, filter, loreSection, makeType, nameField, section, toOwn} from "./base.js";
 import * as versions from "./item-versions.js";
 
@@ -149,6 +150,7 @@ const sections = [
 		flag("curse", "Cursed"),
 		flag("sentient", "Sentient"),
 	], {isFolded: true, hint: "Shown with the item, and used by the site's search filters."}),
+	effectsSection({hint: "What else the character app should work out while the item is worn or held. A value is a number, or a formula with level, prof (proficiency bonus) and str, dex, con, int, wis, cha."}),
 	loreSection,
 ];
 

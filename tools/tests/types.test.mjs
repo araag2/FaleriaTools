@@ -201,3 +201,60 @@ test("lore and pictures are the same for every type", async () => {
 	check("condition", {...ent, fluff: {entries: ["One."], images: [picture]}}, [[{lore: ""}, {fluff: {images: [picture]}}], [{lore: "", pictures: []}, {fluff: undefined}]]);
 	assert.equal(new Form(getType("condition").fields, {...ent, fluff: {_copy: {}}}).values.lore, CUSTOM);
 });
+
+test("aspiration: its data for the character app, and the text written from that", async () => {
+	const type = getType("charoption");
+	const ent = await pCreate("charoption");
+	const out = edit("charoption", ent, {
+		about: "A youth who leaves home.",
+		basics: {faces: 6, prof: ""},
+		savingThrowProficiencies: ["str", "dex"],
+		startingEquipment: {gold: "5", items: ["common clothes|PHB", "2 rations (1 day)|PHB", "3 x torch|PHB", "10-foot pole", "trinket"]},
+		features: [{name: "Young Blood", entries: ["Stronger."]}],
+		keeps: [{name: "From Whence You Came", entries: ["Choose a feat."]}],
+		feats: ["Alert|PHB", "Lucky|PHB"],
+		bonuses: [{to: "hp", value: "+1", when: ""}],
+		unarmed: {die: 4, isDex: true},
+	});
+	const {aspiration, bonuses, unarmed} = out.foundryFlags.faleria;
+	assert.deepEqual({bonuses, unarmed}, {bonuses: [{to: "hp", value: 1}], unarmed: {die: 4, abilities: ["dex"]}});
+	assert.deepEqual(aspiration, {
+		about: ["A youth who leaves home."],
+		hd: {number: 1, faces: 6},
+		savingThrowProficiencies: [{choose: {from: ["str", "dex"]}}],
+		skillProficiencies: [{choose: {from: ["athletics", "acrobatics"], count: 1}}],
+		startingEquipment: [{_: [{item: "common clothes|PHB"}, {item: "rations (1 day)|PHB", quantity: 2}, {item: "torch|PHB", quantity: 3}, {special: "10-foot pole"}, {special: "trinket"}, {value: 500}]}],
+		features: [{name: "Young Blood", entries: ["Stronger."]}],
+		keeps: [{name: "From Whence You Came", entries: ["Choose a feat."]}],
+		feats: ["Alert|PHB", "Lucky|PHB"],
+	});
+	const [about, facts, before, after] = out.entries;
+	assert.equal(about, "A youth who leaves home.");
+	assert.deepEqual(facts.items.map(it => it.entry), [
+		"1d6", "6 + your Constitution modifier", "+1", "Strength or Dexterity", "{@skill Athletics} or {@skill Acrobatics}",
+		"{@item common clothes|PHB}, 2 × {@item rations (1 day)|PHB}, 3 × {@item torch|PHB}, 10-foot pole, trinket, 5 gp, in addition to that of your background",
+	]);
+	assert.deepEqual([before.name, before.entries[1].name, after.name, after.entries.map(it => it.name)], ["At Level 0", "Young Blood", "From Level 1 On", ["From Whence You Came", "Feat"]]);
+	assert.match(after.entries[1].entries[0], /one of these feats: \{@feat Alert\|PHB\} or \{@feat Lucky\|PHB\}\./);
+
+	const form = new Form(type.fields, out);
+	assert.deepEqual(form.dump({isWriteAll: true}), out);
+	assert.ok(!Object.values(form.values).includes(CUSTOM), "the form shows all of it");
+	checkMistakes("charoption", ent, [[{startingEquipment: {gold: "some"}}, /"Gold pieces" must be a number/]]);
+	const gift = edit("charoption", {name: "Gift", source: "Test", optionType: ["DG"], entries: ["Old."]}, {plain: "New."});
+	assert.deepEqual(gift, {name: "Gift", source: "Test", optionType: ["DG"], entries: ["New."]}, "the other kinds only have a text");
+});
+
+test("what an entry does in the character app", async () => {
+	const ent = await pCreate("feat");
+	const rules = values => edit("feat", ent, values).foundryFlags?.faleria;
+	assert.deepEqual(rules({bonuses: [{to: "ac", value: "1", when: "armor"}, {to: "ac.base", value: "13 + DEX", when: "no armor"}]}), {bonuses: [{to: "ac", value: 1, when: "armor"}, {to: "ac.base", value: "13 + dex", when: "no armor"}]});
+	assert.deepEqual(rules({uses: {max: "prof", per: "long"}}), {uses: {max: "prof", per: "long"}});
+	assert.equal(edit("feat", {...ent, foundryFlags: {faleria: {uses: {max: 1, per: "long"}}}}, {uses: {max: ""}}).foundryFlags, undefined, "nothing empty stays behind");
+	assert.deepEqual(edit("feat", {...ent, foundryFlags: {other: 1}}, {uses: {max: "2"}}).foundryFlags, {other: 1, faleria: {uses: {max: 2, per: "short"}}});
+	for (const prop of ["race", "item", "optionalfeature", "feat"]) assert.ok(getType(prop).fields.some(it => it.id === "bonuses"), prop);
+	checkMistakes("feat", ent, [
+		[{bonuses: [{to: "ac", value: "a lot", when: ""}]}, /isn't a number or a formula/],
+		[{bonuses: [{to: "ac", value: "", when: ""}]}, /isn't a number or a formula/],
+	]);
+});

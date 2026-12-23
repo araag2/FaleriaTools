@@ -1,5 +1,6 @@
 import {CLASS_PARTS, SUBCLASS_PARTS} from "./features.js";
 import {action, background, condition, deity, disease, feat, hazard, language, object, optionalFeature, reward, rule, sense, skill, status, trap} from "./simple.js";
+import {aspiration} from "./aspiration.js";
 import {baseItem, item, itemGroup, itemProperty, itemTemplate} from "./item.js";
 import {cls, subclass} from "./classes.js";
 import {race, subrace} from "./races.js";
@@ -26,6 +27,7 @@ const TYPES = [
 	subrace,
 	feat,
 	background,
+	aspiration,
 	optionalFeature,
 	reward,
 	deity,
@@ -43,7 +45,6 @@ const TYPES = [
 	noForm("vehicle", "Vehicle", "Vehicles", {files: ["data/vehicles.json"]}),
 	noForm("vehicleUpgrade", "Vehicle upgrade", "Vehicle upgrades", {files: ["data/vehicles.json"]}),
 	noForm("facility", "Bastion facility", "Bastion facilities", {files: ["data/bastions.json"], info: ent => ent.level ? `level ${ent.level}` : "", infoLabel: "Level"}),
-	noForm("charoption", "Character option", "Character options", {files: ["data/charcreationoptions.json"]}),
 	noForm("psionic", "Psionic", "Psionics", {files: ["data/psionics.json"]}),
 	noForm("cult", "Cult", "Cults", {files: ["data/cultsboons.json"], info: ent => ent.type ?? ""}),
 	noForm("boon", "Demonic boon", "Demonic boons", {files: ["data/cultsboons.json"], info: ent => ent.type ?? ""}),

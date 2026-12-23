@@ -87,6 +87,16 @@
 						}
 					}
 				]
+			},
+			"foundryFlags": {
+				"faleria": {
+					"bonuses": [
+						{
+							"to": "con.max",
+							"value": 22
+						}
+					]
+				}
 			}
 		},
 		{

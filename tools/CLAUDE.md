@@ -36,6 +36,8 @@ export const recipe = makeType({
 - Everything a type can define is listed above `makeType` in `types/base.js`. Where a type differs, it overrides a function there. Don't add `if (prop === "...")` elsewhere.
 - `types/simple.js` has a shorter way for types with a name, a description and a few fields.
 - `types/grants.js` has what races, feats, classes and backgrounds share: **ability score bonuses**, skills, languages, tools, weapons, armor, speeds. `types/options.js` has the dropdown lists.
+- `types/effects.js` is the section "In the character app": bonuses, uses and unarmed strikes, which the character app (`characters/`) counts with. They are stored in `foundryFlags.faleria`, which the format of the books leaves free and the site ignores.
+- `types/aspiration.js` stores a level 0 Aspiration as a character creation option (`charoption`) of the kind "Aspiration". Its data is in `foundryFlags.faleria.aspiration`, and its text is written from that at each change.
 - `tests/forms.test.mjs` tests every type by itself: each official and custom entry must go through the form unchanged. Add a test for what is special about yours.
 
 **Fields** (`fields.js`): `field(key, label, codec, options)` shows one JSON key, and the codec says how: `text`, `number`, `integer`, `entries`, `choice` (fixed dropdown), `combo` (dropdown, or your own text), `list` (chips, picked or typed). `flag` is a checkbox, `blocks` a list of named texts, `reference` another entry. `group` is for inputs stored together, with its own `read` and `write`.

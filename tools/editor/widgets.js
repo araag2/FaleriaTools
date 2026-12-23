@@ -375,6 +375,30 @@ const widgets = {
 		],
 	}),
 
+	/** What changes a character in the character app: [{to, value, when}], each with a target, a value and a condition. */
+	bonuses: (spec, value, set) => {
+		const el = h("div", {class: "bonuses"});
+		const change = list => {
+			value = list;
+			set(value);
+			drawRows();
+		};
+		const drawRows = () => el.replaceChildren(
+			...value.map((it, i) => {
+				const put = (key, val) => { value = value.with(i, {...value[i], [key]: val}); set(value); };
+				return h("div", {class: "bonus"},
+					widgets.choice({label: "What changes", options: spec.targets}, it.to, val => put("to", val)),
+					textInput({label: "By how much", placeholder: "+1"}, it.value, val => put("value", val), {class: "bonus-value"}),
+					widgets.choice({label: "When", options: spec.conditions}, it.when, val => put("when", val)),
+					iconButton("remove", "Remove", () => change(value.toSpliced(i, 1))),
+				);
+			}),
+			h("button", {type: "button", class: "text-button", onclick: () => { change([...value, {to: "ac", value: "1", when: ""}]); el.querySelector(".bonus:last-of-type select").focus(); }}, icon("add"), "Add a bonus"),
+		);
+		drawRows();
+		return el;
+	},
+
 	/** Spell lists: which spells, how often, and where the site shows them. */
 	spellLists: (spec, value, set, ctx) => cards({
 		value,

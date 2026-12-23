@@ -1,6 +1,7 @@
 import {CUSTOM, choice, combo, field, flag, group, integer, isObject, list, parseNumber, part, same, setKey, text} from "../fields.js";
 import {ABILITY_NAMES, ALIGNMENTS, CONDITIONS, DAMAGE_TYPES, SIZES} from "./options.js";
 import {abilityBonuses, armors, languages, skills, tools, weapons} from "./grants.js";
+import {effectsSection} from "./effects.js";
 import {description, filter, introField, loreSection, makeType, nameField, namedBlocks, section} from "./base.js";
 
 /** The types with a name, a description and a few fields of their own. */
@@ -49,6 +50,7 @@ export const feat = simple({
 	fields: [field("category", "Category", choice(FEAT_CATEGORIES)), prerequisite, flag("repeatable", "Can be taken more than once")],
 	more: [
 		section("What it gives", [abilityBonuses(), skills(), languages(), tools(), weapons(), armors(), damageList("resist", "Resistances")], {isFolded: true, hint: FILTER_HINT}),
+		effectsSection(),
 	],
 	info: ent => labelOf(FEAT_CATEGORIES.slice(1), ent.category),
 });
@@ -84,6 +86,7 @@ export const optionalFeature = simple({
 	label: "Optional feature",
 	plural: "Optional features",
 	fields: [field("featureType", "Kind", list(FEATURE_TYPES), {isWide: true}), prerequisite],
+	more: [effectsSection()],
 	filters: [filter("Kind", ent => ent.featureType, FEATURE_TYPES)],
 	isLike: ent => !!ent.featureType,
 	template: {featureType: ["OTH"], entries: ["Describe the feature."]},

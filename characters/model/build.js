@@ -1,0 +1,285 @@
+import {Total, calculate} from "./bonuses.js";
+import {classesOf} from "./character.js";
+import {Reader} from "./choices.js";
+import {DAMAGE_TYPES, hasProperty, isActive, isArmor, isProficientWith, isShield, isWeapon, kindOf, matchesWeapon, readStartingEquipment, typeOf} from "./equipment.js";
+import {ABILITIES, ABILITY_NAMES, POINTS, SKILLS, averageOf, isBonusComplete, isStandardArray, modifier, pointsSpent, proficiencyBonus, sentence} from "./rules.js";
+import {readSpellcasting} from "./spellcasting.js";
+
+/**
+ * The sheet of a character: every number with where it comes from, its features, spells, attacks, and the choices that are left.
+ * It is made again after each change, and nothing in it is stored.
+ */
+export function build (character, books) {
+	const reader = new Reader(character, books);
+	const {level, classes, features} = reader;
+	const isLevelZero = level === 0;
+	const prof = isLevelZero ? reader.aspiration?.proficiencyBonus ?? 1 : proficiencyBonus(level);
+	const start = readStartingEquipment(reader);
+	const items = character.items ?? start.items;
+
+	for (const own of character.own) features.push({kind: "own", from: "Your own", entries: [], classId: null, ...own});
+	for (const feature of features) applyChanges(feature, character.changes[feature.id]);
+
+	/* ----- Bonuses ----- */
+
+	const worn = items.filter(isActive);
+	const armor = worn.find(isArmor) ?? null;
+	const shield = worn.find(isShield) ?? null;
+	const conditions = {
+		"armor": !!armor, "no armor": !armor, "no heavy armor": !armor || typeOf(armor) !== "HA", "shield": !!shield, "no shield": !shield,
+	};
+	const holds = (when, id) => [when ?? []].flat().every(it => it === "on" ? character.state.on.includes(id) : conditions[it]);
+	const sheet = {abilities: {}, prof};
+	const lookup = source => name => {
+		if (name in ABILITY_NAMES) return sheet.abilities[name]?.mod ?? 0;
+		if (name === "prof") return prof;
+		if (name === "level") return level;
+		if (name === "class") return source.classLevel ?? level;
+		if (name === "speed") return sheet.speeds?.walk.value ?? 0;
+		if (name.startsWith("'")) return getColumn(classes.find(it => source.classId?.startsWith(it.id)), name.slice(1));
+		return undefined;
+	};
+	const sources = [
+		...features.map(it => ({...it, bonuses: it.bonuses ?? []})),
+		...worn.map(it => ({...it, bonuses: [...getItemBonuses(it), ...it.bonuses ?? []]})),
+	];
+	/** [[from, value]]. Some only count for certain weapons. */
+	const bonusesTo = (target, weapon = null) => sources.flatMap(source => source.bonuses.filter(it => it.to === target && holds(it.when, source.id) && (!it.filter || (weapon && matchesWeapon(weapon, it.filter)))).map(it => [source.name, evaluate(it.value, lookup(source))]));
+	/** A number with the bonuses to one or more targets, or what the player set it to. */
+	const sum = (targets, ...parts) => {
+		const weapon = parts[0]?.isWeapon ? parts.shift().item : null;
+		const total = new Total(...parts);
+		for (const target of [targets].flat()) for (const part of bonusesTo(target, weapon)) total.add(...part);
+		return override(total, character.changes[`number/${[targets].flat()[0]}`]);
+	};
+
+	/* ----- Abilities, saves and skills ----- */
+
+	const {base, bonus} = character.stats;
+	for (const [id] of ABILITIES) {
+		const max = Math.max(20, ...bonusesTo(`${id}.max`).map(([, value]) => value));
+		const total = new Total(["Base", base[id]], ["Your bonus", bonus[id] ?? 0]);
+		const raise = (from, value, limit) => total.add(from, Math.max(0, Math.min(value, limit - total.value)));
+		for (const it of reader.increases) if (it.ability === id) raise(it.from, it.value, Math.max(max, it.max));
+		for (const [from, value] of bonusesTo(id)) raise(from, value, Math.max(max, 30));
+		for (const it of worn) if (it.ability?.static?.[id] > total.value) total.add(it.name, it.ability.static[id] - total.value);
+		override(total, character.changes[`number/${id}`]);
+		sheet.abilities[id] = {score: total.value, mod: modifier(total.value), total, max};
+	}
+	const modOf = id => [ABILITY_NAMES[id], sheet.abilities[id].mod];
+	sheet.saves = Object.fromEntries(ABILITIES.map(([id]) => {
+		const isProficient = has(reader, "save", id);
+		return [id, {isProficient, total: sum([`save.${id}`, "save"], modOf(id), ["Proficiency", isProficient ? prof : 0])}];
+	}));
+	sheet.skills = Object.fromEntries(Object.entries(SKILLS).map(([name, ability]) => {
+		const rank = has(reader, "expertise", name) ? 2 : has(reader, "skill", name) ? 1 : 0;
+		const others = rank ? [] : ["skill.other", `skill.other.${ability}`];
+		return [name, {ability, rank, total: sum([`skill.${name}`, "skill", ...others], modOf(ability), [rank === 2 ? "Expertise" : "Proficiency", rank * prof])}];
+	}));
+	const passive = name => sum(`passive.${name}`, ["Base", 10], [sentence(name), sheet.skills[name].total.value]);
+	sheet.passives = {perception: passive("perception"), investigation: passive("investigation"), insight: passive("insight")};
+	sheet.initiative = sum("initiative", modOf("dex"));
+
+	/* ----- Hit points, armor class and speed ----- */
+
+	const con = sheet.abilities.con.mod;
+	const hp = new Total();
+	sheet.hitDice = {};
+	if (isLevelZero && reader.aspiration) {
+		const {faces} = reader.aspiration.hd;
+		hp.add(`${reader.aspiration.ent.name} (d${faces})`, faces);
+		sheet.hitDice[faces] = 1;
+	}
+	for (const [i, row] of character.levels.entries()) {
+		const faces = books.get("class", row.class)?.hd?.faces ?? 8;
+		hp.add(`Level ${i + 1} (d${faces})`, i === 0 ? faces : row.hp ?? averageOf(faces));
+		sheet.hitDice[faces] = (sheet.hitDice[faces] ?? 0) + 1;
+	}
+	hp.add("Constitution", con * Math.max(level, 1));
+	for (const part of bonusesTo("hp")) hp.add(...part);
+	sheet.hp = override(hp, character.changes["number/hp"]);
+
+	const dex = sheet.abilities.dex.mod;
+	const options = armor
+		? [new Total([armor.name, armor.ac], ["Dexterity", {LA: dex, MA: Math.min(dex, armor.dexterityMax ?? 2)}[typeOf(armor)] ?? 0])]
+		: [new Total(["Base", 10], ["Dexterity", dex]), ...bonusesTo("ac.base").map(([from, value]) => new Total([from, value]))];
+	const ac = options.reduce((best, it) => it.value > best.value ? it : best);
+	if (shield) ac.add(shield.name, shield.ac ?? 2);
+	for (const part of bonusesTo("ac")) ac.add(...part);
+	sheet.ac = override(ac, character.changes["number/ac"]);
+
+	const speeds = {walk: 30, ...reader.speeds};
+	sheet.speeds = {walk: sum("speed", [reader.race?.name ?? "Base", speeds.walk])};
+	if (armor?.strength && sheet.abilities.str.score < Number(armor.strength)) sheet.speeds.walk.add(`${armor.name} is too heavy`, -10);
+	for (const kind of ["fly", "swim", "climb", "burrow"]) {
+		const best = Math.max(speeds[kind] ?? 0, ...bonusesTo(`speed.${kind}`).map(([, value]) => value));
+		if (best > 0) sheet.speeds[kind] = new Total([reader.race?.name ?? "Base", best]);
+	}
+
+	/* ----- Everything else ----- */
+
+	const attackContext = {sheet, reader, features, sum, books, prof, lookup, holds};
+	sheet.attacks = [...items.filter(it => it.isWorn && isWeapon(it)).map(it => getAttack(it, attackContext)), getUnarmedStrike(attackContext)];
+	sheet.spellcasting = readSpellcasting(reader, sheet, sum);
+	sheet.resources = [...features, ...items.filter(it => it.charges && it.isWorn).map(it => ({...it, uses: {max: it.charges, per: "day"}}))]
+		.filter(it => it.uses && !it.isHidden)
+		.map(it => ({id: it.id, name: it.name, ...it.uses, max: evaluate(it.uses.max, lookup(it)), icon: it.icon, color: it.color}))
+		.filter(it => it.max > 0);
+
+	return {
+		...sheet,
+		level,
+		classes,
+		title: getTitle(character, reader),
+		aspiration: reader.aspiration ?? null,
+		race: reader.race ?? null,
+		background: reader.background ?? null,
+		features,
+		grants: reader.grants,
+		items,
+		coins: character.items ? character.coins : start.coins,
+		conditions,
+		choices: reader.choices,
+		missing: reader.missing,
+		warnings: getWarnings(character, reader, sheet),
+	};
+}
+
+const has = (reader, kind, name) => reader.grants.some(it => it.kind === kind && it.name === name);
+
+/** What the player changed about a feature. The original stays in `original`. */
+function applyChanges (feature, changes) {
+	if (!changes) return;
+	feature.original = {...feature};
+	Object.assign(feature, changes);
+}
+
+function override (total, change) {
+	if (change?.value != null) total.add("Set by hand", change.value - total.value);
+	return total;
+}
+
+/** The value of a formula. One that can't be read counts as nothing, so that a typing error never hides the sheet. */
+function evaluate (formula, lookup) {
+	try {
+		return calculate(formula, lookup);
+	} catch {
+		return 0;
+	}
+}
+
+const withoutTags = txt => `${txt}`.replace(/\{@\w+ ([^|}]*)[^}]*\}/g, "$1");
+/** A column of the class table at the character's level in that class: a number, or the faces of a die. */
+export function getColumn (cls, label) {
+	if (!cls) return undefined;
+	for (const table of [...cls.ent.classTableGroups ?? [], ...cls.subclass?.subclassTableGroups ?? []]) {
+		const at = table.colLabels.findIndex(it => withoutTags(it).toLowerCase() === label.toLowerCase());
+		if (at < 0) continue;
+		const cell = table.rows?.[cls.level - 1]?.[at];
+		if (typeof cell === "string") return /unlimited/i.test(cell) ? Infinity : Number.parseInt(withoutTags(cell).replace(/^\+/, "")) || 0;
+		return cell?.toRoll?.[0].faces ?? cell?.value ?? cell ?? 0;
+	}
+	return undefined;
+}
+
+const ITEM_BONUSES = {bonusAc: "ac", bonusSavingThrow: "save", bonusSpellAttack: "spell.attack", bonusSpellSaveDc: "spell.dc", bonusAbilityCheck: "skill"};
+const getItemBonuses = item => Object.entries(ITEM_BONUSES).filter(([key]) => item[key]).map(([key, to]) => ({to, value: Number(item[key])}));
+
+/* ----- Attacks ----- */
+
+const withSign = value => value ? ` ${value < 0 ? "−" : "+"} ${Math.abs(value)}` : "";
+const facesOf = dice => Number(/d(\d+)/.exec(dice)?.[1] ?? 0);
+
+/** What features do for a weapon, or for unarmed strikes: [{abilities, faces}] */
+const getSpecial = (features, key, {lookup, holds}, isLike = () => true) => features
+	.filter(it => it[key] && holds(it[key].when, it.id) && isLike(it[key]))
+	.map(it => ({abilities: it[key].abilities ?? [], faces: it[key].die ? evaluate(it[key].die, lookup(it)) : 0}));
+
+function getAttack (item, context) {
+	const {sheet, reader, features, sum, books, prof} = context;
+	const isRanged = typeOf(item) === "R";
+	const kind = isRanged ? "ranged" : "melee";
+	const special = getSpecial(features, "weapons", context, it => !it.filter || matchesWeapon(item, it.filter));
+	const abilities = [isRanged ? "dex" : "str", ...(hasProperty(item, "F") ? ["dex"] : []), ...special.flatMap(it => it.abilities)];
+	const ability = abilities.reduce((best, it) => sheet.abilities[it].mod > sheet.abilities[best].mod ? it : best);
+	const isProficient = isProficientWith(item, reader.grants, books);
+	const magic = key => Number(item[key] ?? item.bonusWeapon ?? 0);
+	const mod = [ABILITY_NAMES[ability], sheet.abilities[ability].mod];
+	const weapon = {isWeapon: true, item};
+	const damage = sum([`damage.${kind}`, `damage.${kind}.${ability}`, "damage"], weapon, mod, [item.name, magic("bonusWeaponDamage")]);
+	const faces = Math.max(0, ...special.map(it => it.faces));
+	const die = dice => dice && facesOf(dice) < faces ? `1d${faces}` : dice;
+	const base = kindOf(item, books);
+	const mastery = has(reader, "mastery", base) ? (item.mastery ?? books.get("item", `${base}|xphb`)?.mastery)?.[0]?.split("|")[0] : null;
+	return {
+		id: item.id,
+		name: item.name,
+		item,
+		kind,
+		isProficient,
+		hit: sum([`attack.${kind}`, "attack"], weapon, mod, ["Proficiency", isProficient ? prof : 0], [item.name, magic("bonusWeaponAttack")]),
+		damage,
+		dice: `${die(item.dmg1) ?? ""}${withSign(damage.value)}`.trim(),
+		twoHanded: item.dmg2 && hasProperty(item, "V") ? `${die(item.dmg2)}${withSign(damage.value)}` : null,
+		damageType: DAMAGE_TYPES[item.dmgType] ?? item.dmgType ?? "",
+		mastery,
+		range: item.range ? `${item.range} ft.` : hasProperty(item, "R") ? "10 ft." : "5 ft.",
+	};
+}
+
+function getUnarmedStrike (context) {
+	const {sheet, features, sum, prof} = context;
+	const special = getSpecial(features, "unarmed", context);
+	const ability = ["str", ...special.flatMap(it => it.abilities)].reduce((best, it) => sheet.abilities[it].mod > sheet.abilities[best].mod ? it : best);
+	const faces = Math.max(0, ...special.map(it => it.faces));
+	const mod = [ABILITY_NAMES[ability], sheet.abilities[ability].mod];
+	const damage = sum(["damage.unarmed", "damage.melee", `damage.melee.${ability}`, "damage"], mod);
+	return {
+		id: "unarmed",
+		name: "Unarmed strike",
+		kind: "melee",
+		isProficient: true,
+		hit: sum(["attack.unarmed", "attack.melee", "attack"], mod, ["Proficiency", prof]),
+		damage,
+		dice: faces ? `1d${faces}${withSign(damage.value)}` : `${Math.max(0, 1 + damage.value)}`,
+		twoHanded: null,
+		damageType: "bludgeoning",
+		range: "5 ft.",
+	};
+}
+
+/* ----- Texts ----- */
+
+function getTitle (character, reader) {
+	if (!reader.level) return reader.aspiration ? `Level 0 · ${reader.aspiration.ent.name}` : "Level 0";
+	return classesOf(character).map(({ref, level}) => `${nameOfClass(reader, ref)} ${level}`).join(" / ");
+}
+const nameOfClass = (reader, ref) => reader.classes.find(it => it.ref === ref)?.ent.name ?? ref.split("|")[0];
+
+/** What doesn't follow the rules. It is allowed: the table decides. [{step, text}] */
+function getWarnings (character, reader, sheet) {
+	const out = [];
+	const {method, base, bonus} = character.stats;
+	const spent = pointsSpent(base);
+	if (method === "points" && spent === null) out.push({step: "stats", text: "With point buy, scores go from 8 to 15."});
+	else if (method === "points" && spent > POINTS) out.push({step: "stats", text: `${spent - POINTS} points too many are spent.`});
+	else if (method === "points" && spent < POINTS) out.push({step: "stats", text: `${POINTS - spent} points are left.`, isOpen: true});
+	if (method === "array" && !isStandardArray(base)) out.push({step: "stats", text: "The standard array is 15, 14, 13, 12, 10 and 8.", isOpen: true});
+	if (!isBonusComplete(bonus)) out.push({step: "stats", text: "The bonus is +2 and +1, or +1 three times.", isOpen: true});
+	if (reader.classes.length > 1) {
+		for (const {ent} of reader.classes) {
+			const groups = getRequirements(ent);
+			if (groups.every(group => group.some(([id, score]) => sheet.abilities[id].score >= score))) continue;
+			out.push({step: "class", text: `Multiclassing with ${ent.name} needs ${groups.map(group => group.map(([id, score]) => `${ABILITY_NAMES[id]} ${score}`).join(" or ")).join(" and ")}.`});
+		}
+	}
+	return out;
+}
+
+/** The scores a class needs for multiclassing: one of each group. The 2024 classes need 13 in their primary abilities. */
+function getRequirements (ent) {
+	const toPairs = req => Object.entries(req).filter(([id]) => id in ABILITY_NAMES).map(([id, score]) => [id, score === true ? 13 : score]);
+	const primary = ent.primaryAbility ?? [];
+	const {or = primary.length > 1 ? primary : [], ...all} = ent.multiclassing?.requirements ?? (primary.length === 1 ? primary[0] : {});
+	return [...toPairs(all).map(pair => [pair]), ...(or.length ? [or.flatMap(toPairs)] : [])];
+}
