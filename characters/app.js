@@ -4,6 +4,7 @@ import {showCreator} from "./creator/creator.js";
 import {showLevelUp} from "./creator/level-up.js";
 import {followLinks, refreshDetails} from "./details.js";
 import {pShowList} from "./list.js";
+import {paint} from "./looks.js";
 import {newCharacter} from "./model/character.js";
 import {rollTextDice} from "./rolls.js";
 import {Session} from "./session.js";
@@ -27,6 +28,7 @@ async function pShow () {
 	const [id, view, step] = location.hash.slice(1).split("/");
 	if (!id) {
 		session = null;
+		paint(root, "");
 		return pShowList(root, {store, open: go});
 	}
 	if (session?.character.id !== id) {
@@ -38,7 +40,9 @@ async function pShow () {
 	}
 	const show = {create: showCreator, level: showLevelUp}[view] ?? showSheet;
 	const draw = show(root, session, {step, go, id});
-	session.onChange = how => { draw(how); refreshDetails(how); };
+	const paintAll = () => paint(root, session.character.layout?.color);
+	session.onChange = how => { paintAll(); draw(how); refreshDetails(how); };
+	paintAll();
 	document.title = `${session.character.name || "New character"} · Faleria Characters`;
 }
 

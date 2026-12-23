@@ -1,10 +1,12 @@
-import {TABS, drawCards} from "./cards.js";
+import {drawArrange, dragTab} from "./arrange.js";
+import {drawCards, tabsFor} from "./cards.js";
 import {drawHead, pChangeHitPoints} from "./head.js";
 import {glyph, redraw} from "../view.js";
 import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js";
 import {addSpells} from "./spells.js";
 import {hitPointsOf} from "../model/play.js";
 import {levelDown} from "../model/levels.js";
+import {tabGlyph} from "../looks.js";
 import {themeButton} from "../../tools/shared/theme.js";
 
 function takeLevelBack (session) {
@@ -21,8 +23,16 @@ export function showSheet (root, session, {go, id}) {
 	const head = h("section", {class: "sheet-head"});
 	const cards = h("div", {class: "cards"});
 
-	const shownTabs = () => TABS.filter(it => it.isShown?.(session) ?? true);
-	const current = () => shownTabs().find(it => it.id === session.character.view.tab) ?? TABS[0];
+	const {ui} = session;
+	ui.isArranging = false;
+	const arrange = is => {
+		ui.isArranging = is;
+		draw();
+		scrollTo(0, 0);
+	};
+
+	const shownTabs = () => tabsFor(session, {isWithHidden: ui.isArranging});
+	const current = () => shownTabs().find(it => it.id === session.character.view.tab) ?? shownTabs()[0];
 	const open = tab => {
 		session.look(view => { view.tab = tab.id; });
 		// The cards of another tab start at the top, below the bar
@@ -37,6 +47,7 @@ export function showSheet (root, session, {go, id}) {
 		themeButton(),
 		menuButton(icon("more"), () => [
 			["Edit choices", () => go(id, "create")],
+			!ui.isArranging && ["Arrange cards and tabs", () => arrange(true)],
 			!!session.character.levels.length && [`Take back level ${session.character.levels.length}`, () => takeLevelBack(session)],
 			!session.sheet.spellcasting.sources.length && ["Add a spell", () => addSpells(session)],
 			[session.character.view.isRollOff ? "Roll dice by tapping numbers" : "Don't roll dice in the app", () => session.look(view => { view.isRollOff = !view.isRollOff; })],
@@ -46,13 +57,25 @@ export function showSheet (root, session, {go, id}) {
 
 	const draw = ({isTyping = false} = {}) => {
 		const {character, sheet} = session;
+		const {isArranging} = ui;
 		const tab = current();
+		const drawTab = it => {
+			const el = h("button", {"type": "button", "class": it.isHidden ? "is-hidden" : "", "ariaCurrent": it.id === tab.id ? "page" : null, "data-key": `tab/${it.id}`, "data-drop": isArranging && `tab/${it.id}`, "onclick": () => open(it)}, tabGlyph(it), h("span", {}, it.label));
+			return isArranging ? dragTab(session, el, it) : el;
+		};
 		undo.disabled = !session.canUndo;
 		shortHead.replaceChildren(h("span", {}, character.name || "Unnamed"), h("b", {}, glyph("heart"), hitPointsOf(character, sheet)));
-		redraw(tabs, shownTabs().map(it => h("button", {"type": "button", "ariaCurrent": it === tab ? "page" : null, "data-key": `tab/${it.id}`, "onclick": () => open(it)}, glyph(it.sign), h("span", {}, it.label))));
+		redraw(tabs, shownTabs().map(drawTab));
+		const {offsetLeft, offsetWidth} = tabs.querySelector("[aria-current]");
+		if (offsetLeft < tabs.scrollLeft || offsetLeft + offsetWidth > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = offsetLeft - (tabs.clientWidth - offsetWidth) / 2;
 		head.className = `sheet-head is-${tab.id}`;
+		head.hidden = isArranging;
 		redraw(head, drawHead(session, {go, id}));
 		if (isTyping && cards.contains(document.activeElement)) return; // what is typed in stays as it is
+		if (isArranging) {
+			cards.className = "arrange";
+			return redraw(cards, drawArrange(session, tab, {open, done: () => arrange(false)}));
+		}
 		cards.className = `cards is-${tab.id}`;
 		cards.dataset.part = character.view.turn ?? "action"; // what a phone shows of the round
 		drawCards(cards, session, tab);

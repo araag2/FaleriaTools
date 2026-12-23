@@ -10,12 +10,17 @@ export function textField (session, key, label, value, set, {number = false, ...
 	return labelled(label, h("input", {"type": "text", "value": value ?? "", "data-key": key, "inputMode": number ? "decimal" : "text", ...props, "oninput": evt => session.change(it => set(it, read(evt.target.value)), {key})}));
 }
 
-export const areaField = (session, key, label, value, set, props = {}) => labelled(label, h("textarea", {"value": value ?? "", "data-key": key, "rows": 4, ...props, "oninput": evt => session.change(it => set(it, evt.target.value), {key})}), {class: "field is-wide"});
+/** Several lines, without a label next to them. */
+export const areaOf = (session, key, label, value, set, props = {}) => h("textarea", {"value": value ?? "", "ariaLabel": label, "data-key": key, "rows": 4, ...props, "oninput": evt => session.change(it => set(it, evt.target.value), {key})});
+export const areaField = (session, key, label, ...rest) => labelled(label, areaOf(session, key, label, ...rest), {class: "field is-wide"});
 
 /** The text of an entry, or null if it has tables and the like, which can't be typed. */
 export function entriesField (session, key, label, entries, set) {
 	const txt = entriesToText(entries);
-	return txt === null ? null : areaField(session, key, label, txt, (it, val) => set(it, val.trim() ? textToEntries(val) : []), {placeholder: "A paragraph, or \"- \" in front of each line for a list"});
+	if (txt === null) return null;
+	const field = areaField(session, key, label, txt, (it, val) => set(it, val.trim() ? textToEntries(val) : []), {placeholder: "A paragraph, or \"- \" in front of each line for a list"});
+	if (txt.includes("{@")) field.append(h("small", {class: "hint"}, "Words in {@...} are links, or dice to tap. Leave them as they are, or write plain text instead."));
+	return field;
 }
 
 export const selectField = (session, key, label, options, value, set, props = {}) => labelled(label, drawSelect(session, key, label, options, value, set), props);
@@ -30,7 +35,7 @@ export const checkField = (session, key, label, value, set) => h("label", {class
 const CONDITION_OPTIONS = [[undefined, "Always"], ...CONDITIONS.filter(([id]) => id !== "on")];
 
 /** What something adds to the character's numbers. `find(character)` gives what has the `bonuses`. */
-export function bonusFields (session, key, bonuses = [], find) {
+export function bonusFields (session, key, bonuses = [], find, label = "Bonuses") {
 	const change = fn => session.change(it => {
 		const owner = find(it);
 		owner.bonuses ??= [];
@@ -38,7 +43,7 @@ export function bonusFields (session, key, bonuses = [], find) {
 		if (!owner.bonuses.length) delete owner.bonuses;
 	});
 	return h("div", {class: "field is-wide"},
-		h("span", {class: "label"}, "Bonuses"),
+		h("span", {class: "label"}, label),
 		bonuses.map((it, i) => h("div", {class: "bonus-row"},
 			drawSelect(session, `${key}/${i}/to`, "To", ALL_TARGETS, it.to, (character, val) => { find(character).bonuses[i].to = val; }),
 			h("input", {"type": "text", "value": describeAmount(it), "ariaLabel": "How much", "title": "A number, dice such as 1d4, x2, half, advantage, disadvantage, or a formula with level, prof and str, dex, con, int, wis or cha", "data-key": `${key}/${i}/value`, "onchange": evt => change(list => { const {to, when, filter} = list[i]; list[i] = {to, ...readAmount(evt.target.value), ...when && {when}, ...filter && {filter}}; })}),

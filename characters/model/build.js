@@ -28,7 +28,8 @@ export function build (character, books) {
 	const {summons} = state;
 	const form = formOf(character);
 
-	for (const own of character.own) features.push({kind: "own", from: "Your own", entries: [], classId: null, ...own});
+	// A copy of a class feature still goes up with that class
+	for (const own of character.own) features.push({kind: "own", from: "Your own", entries: [], classId: null, classLevel: classes.find(it => own.classId?.startsWith(it.id))?.level, ...own});
 	for (const feature of features) {
 		feature.activation ??= activationOf(feature);
 		applyChanges(feature, character.changes[feature.id]);
@@ -212,7 +213,8 @@ export function build (character, books) {
 	sheet.spellcasting = readSpellcasting(reader, sheet, {sum, evaluate: formula => evaluate(formula, lookup({})), bonuses: spellBonuses, free: features.filter(it => it.freeCast && it.uses).map(it => ({name: it.freeCast, use: readUses(it)}))});
 	// The charges of an item count wherever it is: a wand in the backpack also gets them back
 	const {points} = sheet.spellcasting;
-	sheet.resources = [...points ? [points] : [], ...[...features.filter(it => !points?.replaces.includes(it.id)), ...everything.filter(it => it.charges).map(it => ({...it, uses: {max: it.charges, per: RECHARGES[it.recharge] ?? "never", regain: it.rechargeAmount}}))]
+	const counters = character.cards.flatMap(it => it.counters ?? []).filter(it => it.max).map(({id, name, max, per}) => ({id, name, uses: {max, per}}));
+	sheet.resources = [...points ? [points] : [], ...[...counters, ...features.filter(it => !points?.replaces.includes(it.id)), ...everything.filter(it => it.charges).map(it => ({...it, uses: {max: it.charges, per: RECHARGES[it.recharge] ?? "never", regain: it.rechargeAmount}}))]
 		.filter(it => it.uses)
 		.map(readUses)
 		.filter(it => it.max > 0)];
@@ -280,11 +282,12 @@ function readInfusions (features, read) {
 	return {max: total("infuses") + total("infusesMore"), known: features.filter(it => it.infusion)};
 }
 
-/** What the player changed about a feature. The original stays in `original`. */
+/** What the player changed about a feature: `bonuses` come on top of its own. The original stays in `original`. */
 function applyChanges (feature, changes) {
 	if (!changes) return;
-	feature.original = {...feature};
-	Object.assign(feature, changes);
+	const original = {...feature};
+	Object.assign(feature, changes, {original});
+	if (changes.bonuses) feature.bonuses = [...original.bonuses ?? [], ...changes.bonuses];
 }
 
 function override (total, change) {

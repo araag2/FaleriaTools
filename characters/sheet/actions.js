@@ -42,7 +42,7 @@ export const describeAttack = (session, {range, mastery, twoHanded, needsBothHan
 /** Those of an action, or that can also be made with a bonus action. */
 export const attacksFor = ({sheet}, unit) => sheet.attacks.filter(it => it.unit === unit || (unit === "bonus" && it.asBonus));
 
-function drawAttack (session, it, {isMarked = true, unit: as = null} = {}) {
+export function drawAttack (session, it, {isMarked = true, unit: as = null} = {}) {
 	const {id, name, dice, damageType, unit} = it;
 	return h("div", {class: "line attack"},
 		h("button", {type: "button", class: "line-main", onclick: () => showAttack(session, it)}, h("span", {class: "line-name"}, name, h("small", {class: "use-marks"}, isMarked && useMark(unit), isMarked && !!it.asBonus && useMark("bonus", {isShort: true}), as === "bonus" && it.asBonus ? it.asBonus : describeAttack(session, it)))),

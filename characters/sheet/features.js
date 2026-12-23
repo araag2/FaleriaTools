@@ -1,5 +1,6 @@
 import {areaField, bonusFields, entriesField, selectField, textField} from "./forms.js";
 import {bookName, pageOf, toText} from "../texts.js";
+import {lookFields, ownGlyph, paint} from "../looks.js";
 import {describeUses, drawUses} from "./uses.js";
 import {foldable, segments} from "../view.js";
 import {goBack, showDetails} from "../details.js";
@@ -148,7 +149,8 @@ export function drawFeature (feature, session, {isTagged = false, note = ""} = {
 			else el.append(text());
 			open[shown ? "delete" : "add"](id);
 			button.ariaExpanded = `${!shown}`;
-		}}, icon("open"), h("span", {class: "line-name"}, name, (notes || isMarked) && h("small", {class: "use-marks"}, isMarked && useMark(feature.activation), notes)));
+		}}, icon("open"), ownGlyph(feature.sign), h("span", {class: "line-name"}, name, (notes || isMarked) && h("small", {class: "use-marks"}, isMarked && useMark(feature.activation), notes)));
+	if (feature.color) paint(button, feature.color);
 	const change = fn => changeFeature(session, feature, fn);
 	const href = pageOfFeature(feature, session);
 	el.append(h("div", {class: "line"},
@@ -158,13 +160,17 @@ export function drawFeature (feature, session, {isTagged = false, note = ""} = {
 		useButton(session, feature),
 		menuButton(icon("more"), () => [
 			["Edit", () => showFeatureForm(session, id)],
+			["Duplicate", () => {
+				showFeatureForm(session, duplicate(session, feature));
+				toast(`${name} was duplicated.`, ["Undo", () => session.undo()]);
+			}],
 			["How it is used", ACTIVATIONS.map(([to, label]) => [label, () => change(it => { it.activation = to; }), {isCurrent: feature.activation === to}])],
 			feature.isHidden ? ["Show again", () => change(it => { delete it.isHidden; })] : ["Hide", () => {
 				change(it => { it.isHidden = true; });
 				toast(`${name} is hidden. You find it at the end of the Features tab.`, ["Undo", () => session.undo()]);
 			}],
 			!!href && ["Open in FaleriaTools", () => open_(href)],
-			feature.kind === "own" && null,
+			...feature.kind === "own" ? [null] : [],
 			feature.kind === "own" && ["Delete", () => removeOwn(session, feature), {isDanger: true}],
 		], {class: "icon-button", title: "More", ariaLabel: `More for ${name}`}),
 	));
@@ -180,6 +186,16 @@ function removeOwn (session, {id, name}) {
 }
 
 /* ----- Changing and adding ----- */
+
+/** What a copy of a feature of the books has from it: what it does when it is used. What it always gives counts only once, so that a copy changes no number. */
+const COPIED = ["book", "entries", "activation", "sign", "color", "note", "classId", "uses", "roll", "cost", "isSwitch", "lasts", "group", "filter", "asks", "asBonus"];
+function duplicate (session, {id, name, bonuses, ...feature}) {
+	const own = session.character.own.find(it => it.id === id);
+	if (own) return addOwn(session, {...structuredClone(own), name: `${name} (copy)`, page: null});
+	const onlyOn = bonuses?.filter(it => [it.when].flat().includes("on")) ?? [];
+	const copied = Object.fromEntries(COPIED.filter(key => feature[key] !== undefined).map(key => [key, structuredClone(feature[key])]));
+	return addOwn(session, {...copied, name: `${name} (copy)`, ...onlyOn.length && {bonuses: structuredClone(onlyOn)}});
+}
 
 export function showFeatureForm (session, id) {
 	const find = () => session.sheet.features.find(it => it.id === id);
@@ -207,11 +223,12 @@ export function showFeatureForm (session, id) {
 				selectField(session, "feature/activation", "How it is used", ACTIVATIONS, feature.activation, put("activation")),
 				textField(session, "feature/max", "Can be used", `${feature.uses?.max ?? ""}`, setUses("max"), {placeholder: "Any number of times", title: "A number, or a formula with level, prof and str, dex, con, int, wis or cha"}),
 				selectField(session, "feature/per", "Comes back after", RESTS, feature.uses?.per ?? "long", setUses("per")),
-				isOwn && entriesField(session, "feature/entries", "Text", feature.entries, put("entries")),
-				isOwn && bonusFields(session, "feature/bonuses", feature.bonuses, ownIn),
+				entriesField(session, "feature/entries", "Text", feature.entries, put("entries")),
+				isOwn ? bonusFields(session, "feature/bonuses", feature.bonuses, ownIn) : bonusFields(session, "feature/bonuses", session.character.changes[id]?.bonuses, it => it.changes[id] ??= {}, "More bonuses"),
 				!isOwn && areaField(session, "feature/note", "Your notes", feature.note, put("note")),
+				lookFields(session, feature, (key, val) => session.change(it => put(key)(it, val))),
 				h("div", {class: "buttons is-wide"},
-					!isOwn && session.character.changes[id] && h("button", {type: "button", class: "button", onclick: () => session.change(it => { delete it.changes[id]; })}, "Back to the original"),
+					!isOwn && Object.keys(session.character.changes[id] ?? {}).length > 0 && h("button", {type: "button", class: "button", onclick: () => session.change(it => { delete it.changes[id]; })}, "Back to the original"),
 					isOwn && h("button", {type: "button", class: "button", onclick: () => { goBack(); removeOwn(session, feature); }}, icon("remove"), "Delete"),
 				),
 			);
@@ -221,7 +238,7 @@ export function showFeatureForm (session, id) {
 
 function addOwn (session, feature) {
 	const id = crypto.randomUUID();
-	session.change(it => { it.own.push({id, kind: "own", from: "Your own", entries: [], ...feature}); });
+	session.change(it => { it.own.push({kind: "own", from: "Your own", entries: [], ...feature, id}); });
 	return id;
 }
 

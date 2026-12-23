@@ -5,14 +5,15 @@
  *            None at all is level 0. The class is null until one is picked.
  *   picks    what was picked for each choice, by the choice's id (see choices.js)
  *   items    null until play starts: until then, they follow from the equipment picks
- *   changes  the player's changes to features and numbers, by id: {name, color, icon, text, uses, isHidden, ...}
+ *   changes  the player's changes to features and numbers, by id: {name, sign, color, entries, uses, bonuses, note, isHidden, ...}
  *   own      features the player made or added
  *   spells   spells the player added, next to those that the class lets them pick: {ref, to}, with the class it is used with
  *   grants   proficiencies, defenses and senses the player added: {kind, name}
  *   notes    {id, title, text}
  *   buffs    buffs the player made, to turn on again (see buffs.js)
  *   creatures  mounts, and creatures the player made or changed, to bring back (see summons.js)
- *   layout   tabs and cards, once the player has arranged them
+ *   layout   the tabs, where the cards are and how they look, once the player has changed that (see layout.js)
+ *   cards    cards the player made: texts, counters, and things from elsewhere on the sheet
  *   view     how the player looks at the sheet, such as which tab is open. It isn't part of undo
  */
 
@@ -44,6 +45,7 @@ export const newCharacter = () => ({
 	buffs: [],
 	creatures: [],
 	layout: null,
+	cards: [],
 	view: {},
 	details: {},
 });

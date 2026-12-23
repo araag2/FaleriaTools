@@ -6,6 +6,9 @@ h3 { margin: 0; font-size: 13px; font-weight: 650; }
 .icon-button:disabled { opacity: 0.3; }
 .glyph { font-size: 0.9em; }
 
+/* What the player gave a color has it in place of the usual one (looks.js) */
+.has-color { --accent: light-dark(oklch(0.47 var(--strength) var(--hue)), oklch(0.79 calc(var(--strength) * 0.75) var(--hue))); --accent-soft: light-dark(oklch(0.94 calc(var(--strength) * 0.25) var(--hue)), oklch(0.32 calc(var(--strength) * 0.4) var(--hue))); }
+
 .loading { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; color: var(--muted); }
 .spinner { width: 28px; height: 28px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: turn 0.8s linear infinite; }
 @keyframes turn { to { rotate: 1turn; } }
@@ -334,10 +337,11 @@ button.tile:hover { background: var(--input-hover); }
 .sheet { max-width: 1360px; margin: 0 auto; padding: 0 20px 40px; }
 .sheet .bar { margin: 0 -20px; }
 .sheet .bar > .icon-button:first-child + .short-head + .tabs { margin-right: auto; }
-.tabs { display: flex; gap: 2px; }
-.tabs button { display: flex; align-items: center; gap: 8px; padding: 7px 14px; color: var(--muted); font-weight: 600; border-radius: 99px; }
+.tabs { position: relative; display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tabs button { display: flex; flex: none; align-items: center; gap: 8px; padding: 7px 14px; color: var(--muted); font-weight: 600; border-radius: 99px; }
 .tabs button:hover { background: var(--input-hover); }
 .tabs [aria-current] { background: var(--accent-soft); color: var(--accent); }
+.tabs .is-hidden { opacity: 0.5; text-decoration: line-through; }
 .short-head { display: none; align-items: center; gap: 10px; min-width: 0; padding: 4px 10px; font-weight: 600; }
 .short-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .short-head b { display: inline-flex; align-items: center; gap: 5px; }
@@ -416,6 +420,9 @@ button.tile-label:hover { color: var(--text); }
 .card-title > .icon { width: 16px; height: 16px; flex: none; color: var(--muted); transition: rotate 0.12s; }
 .card-title[aria-expanded="false"] > .icon { rotate: -90deg; }
 .card.is-folded { padding-block: 10px; }
+.card.has-color { background: color-mix(in oklab, var(--accent-soft) 38%, var(--surface)); }
+.card.has-color > .card-head .card-title { color: var(--accent); }
+.card-title > .glyph { width: 20px; flex: none; text-align: center; color: var(--accent); }
 .card-actions { display: flex; align-items: center; gap: 6px; }
 .card-actions .segments { margin: 0; flex-wrap: nowrap; }
 .card-actions .segments button { padding: 3px 9px; font-size: 12.5px; }
@@ -480,8 +487,9 @@ button.tile-label:hover { color: var(--text); }
 .passives span { color: var(--muted); font-size: 11.5px; text-align: center; line-height: 1.3; }
 
 /* A name with what can be done with it on the right */
-.line { display: flex; align-items: center; gap: 8px; min-height: 38px; }
-.line-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 5px 8px; margin-left: -8px; text-align: left; font-weight: 550; }
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 38px; }
+.line-main + * { margin-left: auto; } /* what has no room next to the name goes below it, on the right */
+.line-main { flex: 1 1 110px; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 5px 8px; margin-left: -8px; text-align: left; font-weight: 550; }
 .line-main:hover { background: var(--input); }
 .line-main > .icon { width: 14px; height: 14px; color: var(--muted); transition: rotate 0.12s; }
 .line-main[aria-expanded="true"] > .icon { rotate: 90deg; }
@@ -489,6 +497,8 @@ button.tile-label:hover { color: var(--text); }
 .line-name small { color: var(--muted); font-weight: 400; }
 .line > .icon-button { margin-right: -7px; padding: 6px; }
 .item-icon { width: 20px; flex: none; text-align: center; color: var(--ink, var(--muted)); font-size: 15px; }
+.has-color.item-icon, .line-main.has-color { color: var(--accent); }
+.line-main > .glyph { width: 18px; flex: none; text-align: center; }
 .feature-text { display: grid; gap: 8px; padding: 2px 4px 14px 15px; margin-left: 6px; border-left: 2px solid var(--line); }
 
 /* How something is used: a shape, a color and a word */
@@ -660,6 +670,51 @@ h2 > .use-mark .symbol { font-size: 13px; }
 .bag .part > h3 { grid-column: 1 / -1; }
 .ghost { position: fixed; top: 0; left: 0; z-index: 9; display: flex; align-items: center; gap: 8px; padding: 7px 14px 7px 9px; margin: 12px 0 0 12px; border-radius: 12px; background: var(--surface); box-shadow: var(--shadow), 0 0 0 1px var(--line); font-weight: 600; pointer-events: none; }
 
+/* ----- Arranging ----- */
+
+.arrange { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 8px; }
+.arrange-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.arrange-row > strong { display: inline-flex; align-items: center; gap: 8px; margin-right: 8px; font-size: 15px; }
+.arrange-columns { display: grid; grid-template-columns: var(--columns); gap: 14px; }
+.strips { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; padding: 12px; border-radius: 16px; background: color-mix(in srgb, var(--input) 70%, transparent); }
+.strips > .text-button { justify-self: start; }
+.strips.is-new { place-content: center; justify-items: center; text-align: center; }
+.strips.is-new:not(.can-drop) { background: none; outline: 1.5px dashed var(--line); outline-offset: -1px; }
+.strips-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; min-height: 28px; }
+.strips-head .segments { margin: 0; }
+.strips-head .segments button { padding: 3px 9px; font-size: 12.5px; }
+.strip { position: relative; display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 2px 4px 2px 10px; border-radius: 11px; background: var(--surface); cursor: grab; user-select: none; -webkit-touch-callout: none; }
+.strip:hover { box-shadow: 0 1px 8px light-dark(#0001, #0005); }
+.strip.has-color { background: color-mix(in oklab, var(--accent-soft) 60%, var(--surface)); }
+.strip.has-color .line-main { color: var(--accent); }
+.strip .line-main { margin: 0; padding: 7px 6px; cursor: inherit; }
+.strip .line-main:hover { background: none; }
+.grip { width: 9px; height: 16px; flex: none; opacity: 0.45; background: radial-gradient(circle, currentColor 1.3px, transparent 1.6px) 0 0 / 4.5px 5.4px; }
+/* While something is dragged, each strip is two places: above and below it */
+.strip-half { position: absolute; inset: -5px 0 50%; pointer-events: none; }
+.strip-half.is-below { inset: 50% 0 -5px; }
+.is-dragging .strip-half { pointer-events: auto; }
+.strip-half.can-drop.can-drop { outline: 0; background: none; }
+.strip-half.is-over::after { content: ""; position: absolute; inset: -1px 0 auto; height: 4px; border-radius: 9px; background: var(--accent); }
+.strip-half.is-below.is-over::after { inset: auto 0 -1px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { width: 28px; height: 28px; border-radius: 50%; background: oklch(0.62 calc(var(--strength, 0) * 1.1) var(--hue, 0)); }
+.panel .swatches { gap: 6px; }
+.panel .swatch { width: 26px; height: 26px; }
+.swatch.is-usual { box-shadow: inset 0 0 0 1.5px var(--muted); background: linear-gradient(135deg, transparent 47%, var(--muted) 47% 53%, transparent 53%); }
+.swatch:hover { scale: 1.1; }
+.swatch[aria-pressed="true"] { outline: 2.5px solid var(--text); outline-offset: 2px; }
+.signs { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 3px; max-height: 210px; overflow: auto; padding: 4px; border-radius: 12px; background: var(--input); }
+.signs button { height: 36px; font-size: 16px; color: var(--muted); }
+.signs .sign-none { grid-column: span 2; font-size: 12.5px; font-weight: 600; }
+.signs button:hover { background: var(--input-hover); color: var(--text); }
+.signs [aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.card-text { min-height: 90px; background: none; }
+@supports (field-sizing: content) { .card-text { field-sizing: content; resize: none; } }
+.card-text:hover { background: var(--input-hover); }
+.pin-lists { display: grid; gap: 14px; }
+.line > .line-tools { margin-left: auto; }
+
 /* ----- The round ----- */
 
 .card-roundBar > .card-head { flex-wrap: wrap; gap: 10px 20px; }
@@ -786,13 +841,16 @@ h2 > .use-mark .symbol { font-size: 13px; }
 	.round-number { flex: 1; }
 	.movement { order: 1; flex-basis: 100%; max-width: none; }
 	/* The skills go above the other two columns, side by side */
-	.is-main > .column:has(.card-skills) { grid-column: 1 / -1; order: -1; }
-	.is-main .skill-groups { display: block; columns: 3; column-gap: 24px; }
-	.is-main .skill-groups > * { break-inside: avoid; margin-bottom: 10px; }
-	.is-actions > .column:nth-child(3), .is-round > .column:has(.card-turnReaction) { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; align-items: start; }
+	.is-main > .column:has(> .card-skills:only-child) { grid-column: 1 / -1; order: -1; }
+	.is-main > .column > .card-skills:only-child .skill-groups { display: block; columns: 3; column-gap: 24px; }
+	.is-main > .column > .card-skills:only-child .skill-groups > * { break-inside: avoid; margin-bottom: 10px; }
+	.cards:not(.is-arranged) { &.is-actions > .column:nth-child(3), &.is-round > .column:has(.card-turnReaction) { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; align-items: start; } }
 	.cards.is-spells, .cards.is-items, .cards.is-features { grid-template-columns: minmax(0, 1fr); }
-	.cards.is-spells > .column:last-child { order: -1; }
+	.cards.is-spells > .column:has(> .card-casting) { order: -1; }
 	.cards.is-notes > .column:last-child { grid-column: 1 / -1; }
+	.arrange-columns { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+	/* The last one of an odd number has the row for itself */
+	.cards.is-arranged > .column:last-child:nth-child(odd of .column:not(:has(> .card-skills:only-child))) { grid-column: 1 / -1; }
 	.card-equipment { position: static; }
 	.tabs button { padding: 7px 10px; }
 	.tabs .glyph { display: none; }
@@ -840,8 +898,9 @@ h2 > .use-mark .symbol { font-size: 13px; }
 	.rests { width: 100%; }
 	.rests .button { flex: 1; justify-content: center; padding: 8px 4px; }
 	/* The tabs are at the bottom, within reach of a thumb */
-	.tabs { position: fixed; inset: auto 0 0; z-index: 4; justify-content: space-around; gap: 0; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); background: var(--surface); box-shadow: 0 -1px 0 var(--line); }
-	.tabs button { flex: 1; flex-direction: column; gap: 2px; padding: 6px 0; border-radius: 10px; font-size: 11px; }
+	.tabs { position: fixed; inset: auto 0 0; z-index: 4; gap: 0; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); background: var(--surface); box-shadow: 0 -1px 0 var(--line); }
+	.tabs button { flex: 1 0 45px; flex-direction: column; gap: 2px; padding: 6px 0; border-radius: 10px; font-size: 11px; }
+	.tabs button > span { max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.tabs .glyph { display: block; font-size: 17px; }
 	.sheet .bar { background: var(--page); backdrop-filter: none; } /* a filter would hold the tabs */
 	.short-head { flex: 1; }
@@ -852,12 +911,16 @@ h2 > .use-mark .symbol { font-size: 13px; }
 	/* One column, with what is used most first */
 	.cards.cards { grid-template-columns: minmax(0, 1fr); }
 	.cards > .column.column { display: contents; }
-	.is-main .card-abilities { order: -3; }
-	.is-main .card-attacks { order: -2; }
-	.is-main .card-skills { order: -1; }
-	.is-main .skill-groups { columns: 1; }
-	.is-main :is(.card-items, .card-passives, .card-proficiencies) { order: 1; }
-	.is-spells .card-casting { order: -1; }
+	.cards .card { order: var(--order, 0); }
+	.is-main > .column > .card-skills:only-child .skill-groups { columns: 1; }
+	.arrange-row > strong { flex: 1 1 100%; margin: 0; }
+	.arrange-row > .button { padding: 7px 10px; }
+	.arrange-tools > .card-head { flex-wrap: wrap; }
+	.strip { min-height: 48px; }
+	.swatches { justify-content: space-between; gap: 2px; }
+	.swatch { width: 27px; height: 27px; }
+	.signs { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
+	.signs button { height: 42px; }
 	.panel .fields { grid-template-columns: 1fr; }
 	.browse-bar { flex-wrap: wrap; }
 	.browse-bar select { width: 100%; }
@@ -884,7 +947,7 @@ h2 > .use-mark .symbol { font-size: 13px; }
 	.movement .buttons { grid-area: auto; }
 	.movement .button { flex: 1; padding: 8px 4px; }
 	[data-key="round/reset"] span { display: none; }
-	.cards.is-round .column .card { display: none; }
+	.cards.is-round .column > :is(.card-turnAction, .card-turnBonus, .card-turnReaction, .card-turnFree, .card-turnLog) { display: none; }
 	.is-round[data-part="action"] .column .card-turnAction, .is-round[data-part="bonus"] .column .card-turnBonus, .is-round[data-part="reaction"] .column .card-turnReaction, .is-round[data-part="other"] .column .card-turnFree, .is-round[data-part="log"] .column .card-turnLog { display: grid; }
 	.ways.ways, .log { max-height: none; min-height: 0; overflow: visible; }
 	.ways h3, .log h3 { position: static; }

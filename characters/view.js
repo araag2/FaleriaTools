@@ -12,13 +12,16 @@ export const signed = value => `${value < 0 ? "−" : "+"}${Math.abs(value)}`;
 export function redraw (el, ...children) {
 	const active = el.contains(document.activeElement) ? document.activeElement : null;
 	const key = active?.dataset.key;
+	// The same thing can be on two cards
+	const findAll = () => key ? [...el.querySelectorAll(`[data-key="${CSS.escape(key)}"]`)] : [];
+	const at = findAll().indexOf(active);
 	const cursor = ["search", "text", "textarea"].includes(active?.type) ? active.selectionStart : null;
 	const {scrollY} = window;
 	const scrolled = new Map([...el.querySelectorAll("[data-scroll]")].map(it => [it.dataset.scroll, it.scrollTop]));
 	el.replaceChildren(...children.flat(Infinity).filter(Boolean));
 	for (const it of el.querySelectorAll("[data-scroll]")) it.scrollTop = scrolled.get(it.dataset.scroll) ?? 0;
 	if (window.scrollY !== scrollY) scrollTo(0, scrollY);
-	const next = key && el.querySelector(`[data-key="${CSS.escape(key)}"]`);
+	const next = findAll().at(at) ?? findAll()[0];
 	next?.focus({preventScroll: true});
 	if (cursor != null) next?.setSelectionRange(cursor, cursor);
 }

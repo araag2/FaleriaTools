@@ -150,7 +150,7 @@ function drawLevelHead (session, level) {
 
 const loading = ({books}) => books.isLoaded("spell") ? null : h("p", {class: "hint"}, "Loading the spells...");
 const hasSpells = ({sheet}) => !!sheet.spellcasting.sources.length;
-const allSpells = ({sheet}) => sheet.spellcasting.sources.flatMap(source => source.spells.map(spell => ({spell, source})));
+export const allSpells = ({sheet}) => sheet.spellcasting.sources.flatMap(source => source.spells.map(spell => ({spell, source})));
 
 /* ----- The cards ----- */
 

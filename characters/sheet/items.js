@@ -3,6 +3,7 @@ import {PLACES, SLOTS, canGoIn, equip, slotsFor, tackPlaceOf, unequip} from "../
 import {addItem, changeItem, removeItem, setCoins} from "../model/play.js";
 import {areaField, bonusFields, checkField, entriesField, selectField, textField} from "./forms.js";
 import {bookShort, pageOf} from "../texts.js";
+import {lookFields, ownGlyph, paint} from "../looks.js";
 import {canWear} from "../model/summons.js";
 import {colored} from "../../tools/shared/symbols.js";
 import {drawStepper, drawUses} from "./uses.js";
@@ -40,10 +41,10 @@ export const SLOT_SIGNS = {
 };
 const ICONS = [["shield", isShield], ["vest", isArmor], ["bow-arrow", it => isWeapon(it) && typeOf(it) === "R"], ["sword", isWeapon], ["flask-round-potion", it => typeOf(it) === "P"], ["scroll", it => typeOf(it) === "SC"], ["ring", it => typeOf(it) === "RG"], ["wand", it => typeOf(it) === "WD"], ["staff", it => it.staff || typeOf(it) === "ST"], ["toolbox", it => ["T", "AT", "GS", "INS"].includes(typeOf(it))]];
 const signOf = item => ICONS.find(([, test]) => test(item))?.[0] ?? SLOT_SIGNS[tackPlaceOf(item) ?? slotsFor(item)[0]] ?? (item.wondrous ? "sparkles" : "backpack");
-/** What kind of thing it is, in the color of its rarity. */
+/** What kind of thing it is, in the color of its rarity, unless the player picked others. */
 export function drawIcon (item) {
-	const el = h("span", {class: "item-icon", title: item.rarity && item.rarity !== "none" ? item.rarity : null}, glyph(signOf(item)));
-	return colored(el, "rarity", item.rarity);
+	const el = h("span", {class: "item-icon", title: item.rarity && item.rarity !== "none" ? item.rarity : null}, ownGlyph(item.sign) ?? glyph(signOf(item)));
+	return item.color ? paint(el, item.color) : colored(el, "rarity", item.rarity);
 }
 
 /* ----- What can be done with an item ----- */
@@ -213,6 +214,7 @@ function drawForm (session, item) {
 		bonusFields(session, "item/bonuses", item.bonuses, character => { ownItems(character, session.sheet); return character.items.find(it => it.id === id); }),
 		entriesField(session, "item/entries", "Description", item.entries, put("entries")),
 		areaField(session, "item/note", "Your notes", item.note, put("note"), {rows: 2}),
+		lookFields(session, item, (key, val) => session.change(it => put(key)(it, val)), {none: "As usual"}),
 	);
 }
 
@@ -264,7 +266,7 @@ const noteOf = (session, item, isWithCount = false) => {
 	return [isWithCount && count > 1 && `× ${count}`, infusedWith && `Infused with ${infusedWith}`, ...marksOf(session, item), weight && `${Math.round(weight * count * 100) / 100} lb.`, isAttuned ? "Attuned" : reqAttune && "Needs attunement", note && note.split("\n")[0]].filter(Boolean).join(" · ");
 };
 
-function drawItem (session, item) {
+export function drawItem (session, item) {
 	const uses = session.sheet.resources.find(it => it.id === item.id);
 	const isGear = canBeEquipped(session, item);
 	const wearers = wearersOf(session);
