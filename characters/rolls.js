@@ -1,8 +1,9 @@
 import {colored, symbol} from "../tools/shared/symbols.js";
+import {addResult, isInRound} from "./model/round.js";
+import {glyph, signed} from "./view.js";
 import {h, iconButton} from "../tools/shared/dom.js";
 import {rollDice} from "./model/dice.js";
 import {showNumber} from "./details.js";
-import {signed} from "./view.js";
 
 /** Rolling dice: the result stays at the bottom of the page for a while, with what can follow, such as advantage or the damage. */
 
@@ -40,43 +41,70 @@ function show ({label, total, rolls, plus, type = null, isBest = false, isWorst 
 
 const d20 = () => rollDice("1d20").rolls[0];
 
-/** Roll a check, save or attack. `next(isCritical)` rolls what follows, such as the damage: {label, fn}. `onRoll(value)` gets the number on the die. */
-export function rollCheck (label, bonus, {next = null, onRoll = () => {}} = {}) {
+/**
+ * Roll a check, save or attack, with `plusDice` such as " + 1d4", and with advantage or disadvantage as the `mode`.
+ * `next(isCritical)` rolls what follows, such as the damage: {label, fn}. `onRoll(value)` gets the number on the die, and `onTotal(total)` the result.
+ */
+export function rollCheck (label, bonus, {next = null, plusDice = "", mode: usualMode = null, onRoll = () => {}, onTotal = () => {}} = {}) {
+	const more = rollDice(plusDice);
 	const draw = (dice, mode) => {
 		const kept = dice.reduce((best, it) => (mode === "Disadvantage" ? it.value < best.value : it.value > best.value) ? it : best);
 		const isBest = kept.value === 20;
+		const total = kept.value + bonus + more.total;
 		show({
 			label: mode ? `${label}, ${mode.toLowerCase()}` : label,
-			total: kept.value + bonus,
-			rolls: dice.map(it => ({...it, isDropped: it !== kept})),
+			total,
+			rolls: [...dice.map(it => ({...it, isDropped: it !== kept})), ...more.rolls],
 			plus: bonus,
 			isBest,
 			isWorst: kept.value === 1,
 			actions: [
-				...(mode ? [] : ["Advantage", "Disadvantage"].map(it => [it, () => draw([...dice, d20()], it)])),
+				...(mode ? [[`Without ${mode.toLowerCase()}`, () => draw(dice.slice(0, 1), null)]] : ["Advantage", "Disadvantage"].map(it => [it, () => draw([dice[0], d20()], it)])),
 				next && [isBest ? `Critical ${next.label}` : next.label, () => next.fn(isBest)],
 			],
 		});
+		onTotal(total);
 		return kept.value;
 	};
-	onRoll(draw([d20()], null));
+	onRoll(draw(usualMode ? [d20(), d20()] : [d20()], usualMode));
 }
 
-/** Roll damage, healing or any other dice. */
-export function rollAmount (label, dice, {type = null, isCritical = false} = {}) {
-	const {total, rolls, plus} = rollDice(dice, {isCritical});
-	show({label: isCritical ? `${label}, critical` : label, total: Math.max(0, total), rolls, plus, type, actions: [["Again", () => rollAmount(label, dice, {type, isCritical})]]});
+/** Keep a result in the log of the combat, if this was used in it. */
+function record (session, name, result) {
+	if (isInRound(session.character, name)) session.amend(it => addResult(it, name, result));
+}
+
+/** Roll a number of the sheet (a Total), with the dice and the advantage that come with it. */
+export const rollTotal = (session, label, total, opts = {}) => rollCheck(label, total.value, {plusDice: total.plusDice, mode: total.mode, onTotal: hit => record(session, label, {hit}), ...opts});
+
+/** Roll damage, healing or any other dice. `actions` are what can follow, as [label, fn(total)]. */
+export function rollAmount (session, label, dice, {type = null, isCritical = false, actions = []} = {}) {
+	const {total: sum, rolls, plus} = rollDice(dice, {isCritical});
+	const total = Math.max(0, sum);
+	show({
+		label: isCritical ? `${label}, critical` : label,
+		total,
+		rolls,
+		plus,
+		type,
+		actions: [...actions.map(([txt, fn]) => [txt, () => { close(); fn(total); }]), ["Again", () => rollAmount(session, label, dice, {type, isCritical, actions})]],
+	});
+	if (session) record(session, label, {damage: total, type});
 	return total;
 }
 
-/** A number that rolls when it is tapped, or shows where it comes from if the player doesn't roll in the app. */
-export const checkButton = (session, label, get, {key, ...opts} = {}) => h("button", {
-	"type": "button",
-	"class": "roll-button",
-	"title": session.character.view.isRollOff ? "Where it comes from" : `Roll ${label}`,
-	"data-key": `roll/${label}`,
-	"onclick": () => session.character.view.isRollOff ? showNumber(session, label, get, {key}) : rollCheck(label, get(session.sheet).value, opts),
-}, signed(get(session.sheet).value));
+/** A number that rolls when it is tapped, or shows where it comes from if the player doesn't roll in the app. `roll` does more than rolling. */
+export function checkButton (session, label, get, {key, roll = null, ...opts} = {}) {
+	const {isRollOff} = session.character.view;
+	const total = get(session.sheet);
+	return h("button", {
+		"type": "button",
+		"class": `roll-button ${total.mode ? `is-${total.mode.toLowerCase()}` : ""}`,
+		"title": isRollOff ? "Where it comes from" : `Roll ${label}${total.mode ? ` with ${total.mode.toLowerCase()}` : ""}`,
+		"data-key": `roll/${label}`,
+		"onclick": () => isRollOff ? showNumber(session, label, get, {key}) : roll ? roll() : rollTotal(session, label, get(session.sheet), opts),
+	}, total.mode && glyph(total.mode === "Advantage" ? "angles-up" : "angles-down"), signed(total.value), !!total.plusDice && h("small", {}, total.plusDice));
+}
 
 /** Dice that roll when they are tapped: "1d8 + 3" with the icon and color of the damage. */
 export function diceButton (session, label, dice, {type = null, isHealing = false} = {}) {
@@ -86,7 +114,7 @@ export function diceButton (session, label, dice, {type = null, isHealing = fals
 		"class": `roll-button is-dice ${isHealing ? "is-healing" : ""}`,
 		"title": type ? `${label}: ${type} damage` : label,
 		"data-key": `dice/${label}/${dice}`,
-		"onclick": () => { if (!session.character.view.isRollOff) rollAmount(label, dice, {type}); },
+		"onclick": () => { if (!session.character.view.isRollOff) rollAmount(session, label, dice, {type}); },
 	}, dice, sign);
 	return type ? colored(el, "damage", type) : el;
 }
@@ -99,6 +127,6 @@ export function rollTextDice () {
 		evt.stopPropagation();
 		const {toRoll, displayText, subType} = JSON.parse(el.dataset.packedDice);
 		const dice = subType === "d20" ? toRoll : displayText ?? toRoll;
-		if (/d\d/.test(dice)) rollAmount(dice, dice, {type: el.nextElementSibling?.dataset.type ?? null});
+		if (/d\d/.test(dice)) rollAmount(null, dice, dice, {type: el.nextElementSibling?.dataset.type ?? null});
 	}, true); // before the site, which would open its own dice box
 }

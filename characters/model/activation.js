@@ -1,6 +1,6 @@
 /** How a feature is used in play. The books only say it in the text, so it is read from there; players can correct it. */
 
-export const ACTIVATIONS = [["action", "Action"], ["bonus", "Bonus action"], ["reaction", "Reaction"], ["other", "Other"], ["passive", "Passive"]];
+export const ACTIVATIONS = [["action", "Action"], ["bonus", "Bonus action"], ["reaction", "Reaction"], ["other", "Free action"], ["passive", "Passive"]];
 
 const SIGNS = [
 	["bonus", /\b(?:as|use|using|take|takes|spend|with) (?:a|your|the same) bonus action|\bbonus action (?:to|on your turn)/i],

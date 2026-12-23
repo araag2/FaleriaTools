@@ -1,10 +1,12 @@
 import {applyDeathSave, gainTemporary, heal, hitPointsOf, setDeathSaves, setExhaustion, takeDamage, toggleCondition} from "../model/play.js";
-import {checkButton, rollCheck} from "../rolls.js";
+import {buffChips, setMaximum, showBuffs} from "./buffs.js";
+import {checkButton, rollCheck, rollTotal} from "../rolls.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
 import {glyph, portrait, signed} from "../view.js";
 import {h, icon, iconButton, menuButton, pAsk, toast} from "../../tools/shared/dom.js";
 import {pShowLink, showEntry, showNumber} from "../details.js";
 import {drawPips} from "./uses.js";
+import {endConcentration} from "../model/buffs.js";
 import {restButtons} from "./rests.js";
 import {sentence} from "../model/rules.js";
 
@@ -65,21 +67,24 @@ function damage (session, amount) {
 	session.change(it => takeDamage(it, session.sheet, amount));
 	if (!concentration) return;
 	if (!session.character.state.concentration) return toast(`Concentration on ${concentration} ends.`);
-	toast(`Concentrating on ${concentration}: Constitution save, DC ${Math.max(10, Math.floor(amount / 2))}.`, ["Roll", () => rollCheck("Concentration", session.sheet.saves.con.total.value)]);
+	toast(`Concentrating on ${concentration}: Constitution save, DC ${Math.max(10, Math.floor(amount / 2))}.`, ["Roll", () => rollTotal(session, "Concentration", session.sheet.saves.con.total)]);
 }
 
+/** Four things can happen to hit points; Enter is for damage, which happens most. */
 export async function pChangeHitPoints (session) {
+	const {hp} = session.sheet;
 	const input = h("input", {type: "text", inputMode: "numeric", placeholder: "0", ariaLabel: "How many", class: "big-number", autocomplete: "off"});
 	const how = await pAsk({
 		title: "Hit points",
-		content: h("div", {}, input, h("button", {type: "button", class: "text-button", onclick: () => showNumber(session, "Hit point maximum", it => it.hp, {isPlain: true, key: "hp"})}, `The maximum is ${session.sheet.hp.value}`)),
-		buttons: [["temporary", "Temporary"], ["heal", "Heal", "main"], ["damage", "Damage", "danger"]],
-		check: () => /^\d{1,4}$/.test(input.value.trim()) ? "" : "Enter a number.",
+		class: "question hp-question",
+		content: h("div", {}, input, h("button", {type: "button", class: "text-button", onclick: () => showNumber(session, "Hit point maximum", it => it.hp, {isPlain: true, key: "hp"})}, `The maximum is ${hp.value}`)),
+		buttons: [["damage", [glyph("droplet"), "Damage"], "danger"], ["heal", [glyph("heart"), "Heal"], "heal"], ["temporary", [glyph("shield"), "Temporary"]], ["maximum", [glyph("heart-circle-plus"), "Add to maximum"]]],
+		check: () => /^\s*[+-]?\d{1,4}\s*$/.test(input.value) ? "" : "Enter a number.",
 	});
 	if (!how) return;
 	const amount = Number(input.value);
-	if (how === "damage") damage(session, amount);
-	else session.change(it => how === "heal" ? heal(it, session.sheet, amount) : gainTemporary(it, amount));
+	if (how === "damage") damage(session, Math.abs(amount));
+	else session.change(it => how === "heal" ? heal(it, session.sheet, Math.abs(amount)) : how === "maximum" ? setMaximum(it, amount) : gainTemporary(it, Math.abs(amount)));
 }
 
 function drawDeathSaves (session) {
@@ -114,8 +119,9 @@ function drawState (session) {
 			h("button", {"type": "button", "class": "state-toggle", "ariaPressed": `${state.inspiration}`, "data-key": "inspiration", "onclick": change(it => { it.inspiration = !it.inspiration; })}, glyph("sparkles"), "Inspiration"),
 			state.concentration && h("span", {class: "state-chip is-concentration"},
 				h("button", {type: "button", title: "Read about it", onclick: () => spell && showEntry("spell", spell)}, glyph("brain-circuit"), `Concentrating on ${state.concentration}`),
-				iconButton("close", "Stop concentrating", change(it => { it.concentration = null; })),
+				iconButton("close", "Stop concentrating", change((_, it) => endConcentration(it))),
 			),
+			buffChips(session),
 			state.exhaustion > 0 && stateChip("condition", "exhaustion", `Exhaustion ${state.exhaustion}`, () => showCondition("exhaustion"),
 				iconButton("less", "One level less", change((_, it) => setExhaustion(it, state.exhaustion - 1)), {"data-key": "exhaustion/less"}),
 				iconButton("add", "One level more", change((_, it) => setExhaustion(it, state.exhaustion + 1)), {"data-key": "exhaustion/more"}),
@@ -125,6 +131,7 @@ function drawState (session) {
 				...CONDITIONS.map(name => [[symbol("condition", name), sentence(name)], change((_, it) => toggleCondition(it, name)), {isCurrent: state.conditions.includes(name)}]),
 				[[symbol("condition", "exhaustion"), "Exhaustion"], change((_, it) => setExhaustion(it, state.exhaustion + 1)), {isCurrent: state.exhaustion > 0}],
 			], {class: "text-button"}),
+			h("button", {"type": "button", "class": "text-button", "title": "Haste, Bless, Shield of Faith, temporary hit points and more", "data-key": "add-buff", "onclick": () => showBuffs(session)}, icon("add"), "Buff"),
 		),
 	);
 }

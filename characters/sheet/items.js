@@ -1,22 +1,42 @@
-import {COINS, DAMAGE_TYPES, copyItem, isArmor, isSameSlot, isShield, isWeapon, isWearable, typeOf} from "../model/equipment.js";
-import {addItem, changeItem, ownItems, removeItem, setCoins, toggleWorn} from "../model/play.js";
+import {COINS, DAMAGE_TYPES, MAX_ATTUNED, copyItem, isArmor, isShield, isWeapon, isWearable, typeOf} from "../model/equipment.js";
+import {PLACES, SLOTS, canGoIn, equip, slotsFor, unequip} from "../model/slots.js";
+import {addItem, changeItem, ownItems, removeItem, setCoins} from "../model/play.js";
 import {areaField, bonusFields, checkField, entriesField, selectField, textField} from "./forms.js";
 import {bookShort, pageOf} from "../texts.js";
 import {colored} from "../../tools/shared/symbols.js";
 import {drawStepper, drawUses} from "./uses.js";
 import {entryDetails, entrySubtitle, goBack, showDetails} from "../details.js";
+import {drawBar} from "./use.js";
 import {glyph} from "../view.js";
+import {makeDraggable} from "../drag.js";
 import {h, icon, menuButton, toast} from "../../tools/shared/dom.js";
 import {showBrowser} from "./browse.js";
 
-/** The inventory: what is worn and carried, coins, and adding, changing and making items. */
+/** The inventory: what is carried, coins, and adding, changing and making items. What is worn is in equipment.js. */
 
-const MAX_ATTUNED = 3;
-
-const ICONS = [["shield", isShield], ["shirt", isArmor], ["bow-arrow", it => isWeapon(it) && typeOf(it) === "R"], ["sword", isWeapon], ["flask-round-potion", it => typeOf(it) === "P"], ["scroll", it => typeOf(it) === "SC"], ["ring", it => typeOf(it) === "RG"], ["wand", it => typeOf(it) === "WD"], ["staff", it => it.staff || typeOf(it) === "ST"], ["toolbox", it => ["T", "AT", "GS", "INS"].includes(typeOf(it))], ["sparkles", it => it.wondrous]];
+export const SLOT_SIGNS = {
+	head: "helmet-battle",
+	eyes: "glasses",
+	neck: "medal",
+	back: "hood-cloak",
+	body: "vest",
+	clothes: "shirt",
+	wrists: "watch",
+	hands: "mitten",
+	waist: "grip-lines",
+	feet: "boot",
+	ring1: "ring",
+	ring2: "ring",
+	main: "sword",
+	off: "shield",
+	ready: "swords",
+	other: "sack",
+};
+const ICONS = [["shield", isShield], ["vest", isArmor], ["bow-arrow", it => isWeapon(it) && typeOf(it) === "R"], ["sword", isWeapon], ["flask-round-potion", it => typeOf(it) === "P"], ["scroll", it => typeOf(it) === "SC"], ["ring", it => typeOf(it) === "RG"], ["wand", it => typeOf(it) === "WD"], ["staff", it => it.staff || typeOf(it) === "ST"], ["toolbox", it => ["T", "AT", "GS", "INS"].includes(typeOf(it))]];
+const signOf = item => ICONS.find(([, test]) => test(item))?.[0] ?? SLOT_SIGNS[slotsFor(item)[0]] ?? (item.wondrous ? "sparkles" : "backpack");
 /** What kind of thing it is, in the color of its rarity. */
-function drawIcon (item) {
-	const el = h("span", {class: "item-icon", title: item.rarity && item.rarity !== "none" ? item.rarity : null}, glyph(ICONS.find(([, test]) => test(item))?.[0] ?? "backpack"));
+export function drawIcon (item) {
+	const el = h("span", {class: "item-icon", title: item.rarity && item.rarity !== "none" ? item.rarity : null}, glyph(signOf(item)));
 	return colored(el, "rarity", item.rarity);
 }
 
@@ -37,18 +57,32 @@ function setCount (session, id, count) {
 function duplicate (session, id) {
 	session.change(it => {
 		ownItems(it, session.sheet);
-		it.items.push({...structuredClone(it.items.find(item => item.id === id)), id: crypto.randomUUID(), isWorn: false, isAttuned: false});
+		it.items.push({...structuredClone(it.items.find(item => item.id === id)), id: crypto.randomUUID(), isWorn: false, isAttuned: false, slot: undefined});
 	});
 }
-function attune (session, item) {
+export function attune (session, item) {
 	change(session, item.id, it => { it.isAttuned = !it.isAttuned; });
 	if (!item.isAttuned && session.sheet.load.attuned > MAX_ATTUNED) toast(`That makes ${session.sheet.load.attuned} attuned items. The usual limit is ${MAX_ATTUNED}.`);
 }
 
-function wearButton (session, item) {
-	const label = isWeapon(item) ? item.isWorn ? "In hand" : "Hold" : item.isWorn ? "Worn" : "Wear";
-	return h("button", {"type": "button", "class": "wear", "ariaPressed": `${item.isWorn}`, "data-key": `${item.id}/worn`, "onclick": () => session.change(it => toggleWorn(it, session.sheet, item.id, isSameSlot))}, label);
-}
+/** Without a slot, it goes where it fits. */
+export const putOn = (session, item, slot = null) => session.change(it => equip(it, session.sheet, item.id, slot));
+export const takeOff = (session, item) => session.change(it => unequip(it, session.sheet, item.id));
+
+const canBeEquipped = item => isWearable(item) || !!slotsFor(item).length;
+const equipButton = (session, item) => h("button", {"type": "button", "class": "wear", "data-key": `${item.id}/worn`, "onclick": () => item.isWorn ? takeOff(session, item) : putOn(session, item)}, item.isWorn ? "Unequip" : "Equip");
+
+/** Let the player drag an item to one of the places of equipment.js, to its attunement, or back to the inventory. */
+export const dragItem = (el, session, item) => makeDraggable(el, {
+	getGhost: () => [drawIcon(item), item.name],
+	canDrop: to => to === "bag" ? item.isWorn : to === "attune" ? !!item.reqAttune && !item.isAttuned : canGoIn(item, to) && !session.sheet.equipment[to]?.some(it => it.id === item.id),
+	drop: to => {
+		if (to === "bag") takeOff(session, item);
+		else if (to === "attune") attune(session, item);
+		else putOn(session, item, to);
+	},
+});
+
 const attuneButton = (session, item) => !!item.reqAttune && h("button", {"type": "button", "class": "wear", "ariaPressed": `${item.isAttuned}`, "title": "It only works while the character is attuned to it", "data-key": `${item.id}/attuned`, "onclick": () => attune(session, item)}, item.isAttuned ? "Attuned" : "Attune");
 
 /* ----- An item in full ----- */
@@ -75,7 +109,7 @@ export function showItem (session, id, {isEditing = false} = {}) {
 			const uses = session.sheet.resources.find(it => it.id === id);
 			return [
 				h("div", {class: "buttons item-buttons"},
-					isWearable(item) && wearButton(session, item),
+					canBeEquipped(item) && equipButton(session, item),
 					attuneButton(session, item),
 					drawStepper({value: item.count, key: "item/count", less: () => setCount(session, id, item.count - 1), more: () => setCount(session, id, item.count + 1), labels: ["One less", "One more"]}),
 					uses && drawUses(uses, session),
@@ -128,6 +162,11 @@ function drawForm (session, item) {
 			if (val) it[key] = `+${val}`;
 			else delete it[key];
 		})),
+		selectField(session, "item/place", "Worn on", [["", "Where it fits"], ...PLACES], item.place ?? "", set((it, val) => {
+			if (val) it.place = val;
+			else delete it.place;
+			delete it.slot;
+		})),
 		text("charges", "Charges", {number: true, placeholder: "None"}),
 		!!item.charges && selectField(session, "item/recharge", "They come back", RECHARGES, item.recharge, put("recharge")),
 		h("div", {class: "field"}, checkField(session, "item/reqAttune", "Needs attunement", item.reqAttune, put("reqAttune"))),
@@ -165,20 +204,20 @@ export function addItems (session) {
 
 /* ----- The cards ----- */
 
-const isLoading = ({books, character}) => !books.isLoaded("item") && !character.items;
-const loading = () => h("p", {class: "hint"}, "Loading the items...");
+export const isLoading = ({books, character}) => !books.isLoaded("item") && !character.items;
+export const loading = () => h("p", {class: "hint"}, "Loading the items...");
 const addButton = session => h("button", {type: "button", class: "text-button", onclick: () => addItems(session)}, icon("add"), "Add items");
 
-const noteOf = ({count, weight, note}, isWithCount = false) => [isWithCount && count > 1 && `× ${count}`, weight && `${Math.round(weight * count * 100) / 100} lb.`, note && note.split("\n")[0]].filter(Boolean).join(" · ");
+const noteOf = ({count, weight, note, reqAttune, isAttuned}, isWithCount = false) => [isWithCount && count > 1 && `× ${count}`, weight && `${Math.round(weight * count * 100) / 100} lb.`, isAttuned ? "Attuned" : reqAttune && "Needs attunement", note && note.split("\n")[0]].filter(Boolean).join(" · ");
 
 function drawItem (session, item) {
 	const uses = session.sheet.resources.find(it => it.id === item.id);
-	return h("div", {class: "line item"},
-		h("button", {type: "button", class: "line-main", onclick: () => showItem(session, item.id)}, drawIcon(item), h("span", {class: "line-name"}, item.name, h("small", {}, noteOf(item, isWearable(item))))),
+	const isGear = canBeEquipped(item);
+	return dragItem(h("div", {class: "line item"},
+		h("button", {type: "button", class: "line-main", onclick: () => showItem(session, item.id)}, drawIcon(item), h("span", {class: "line-name"}, item.name, h("small", {}, noteOf(item, isGear)))),
 		uses && drawUses(uses, session),
-		attuneButton(session, item),
-		isWearable(item)
-			? wearButton(session, item)
+		isGear
+			? equipButton(session, item)
 			: drawStepper({value: item.count, key: `${item.id}/count`, less: () => setCount(session, item.id, item.count - 1), more: () => setCount(session, item.id, item.count + 1), labels: ["Use or remove one", "One more"]}),
 		menuButton(icon("more"), () => [
 			["Edit", () => showItem(session, item.id, {isEditing: true})],
@@ -187,60 +226,57 @@ function drawItem (session, item) {
 			null,
 			["Remove", () => remove(session, item.id), {isDanger: true}],
 		], {class: "icon-button", title: "More", ariaLabel: `More for ${item.name}`}),
-	);
+	), session, item);
 }
 
+/** What isn't worn. What is dragged here is taken off. */
 export const inventory = {
 	title: "Inventory",
 	drawActions: addButton,
 	draw: session => {
 		if (isLoading(session)) return loading();
-		const {items} = session.sheet;
-		const group = (title, list) => !!list.length && h("div", {class: "part"}, h("h3", {}, title), list.map(it => drawItem(session, it)));
-		const worn = items.filter(it => it.isWorn && isWearable(it));
-		const rest = items.filter(it => !worn.includes(it));
-		return items.length
-			? [group("Worn and in hand", worn), group("Weapons, armor and magic", rest.filter(isWearable)), group("Everything else", rest.filter(it => !isWearable(it)))]
-			: h("p", {class: "hint"}, "Nothing yet.");
+		const list = session.sheet.items.filter(it => !it.isWorn);
+		const group = (title, test) => {
+			const some = list.filter(test);
+			return !!some.length && h("div", {class: "part"}, h("h3", {}, title), some.map(it => drawItem(session, it)));
+		};
+		const isUsedUp = it => ["P", "SC"].includes(typeOf(it));
+		return h("div", {"class": "bag", "data-drop": "bag"}, list.length
+			? [group("To equip", canBeEquipped), group("Potions and scrolls", isUsedUp), group("Everything else", it => !canBeEquipped(it) && !isUsedUp(it))]
+			: h("p", {class: "hint"}, session.sheet.items.length ? "Everything is equipped." : "Nothing yet."));
 	},
 };
 
-/** For the Main tab: what is worn, and the rest by name. */
+/** For the Main tab: what is worn and where, and the rest by name. */
 export const items = {
 	title: "Items",
 	drawActions: addButton,
 	draw: session => {
 		if (isLoading(session)) return loading();
-		const all = session.sheet.items;
-		const others = all.filter(it => !isWearable(it));
+		const {equipment, items: all} = session.sheet;
+		const names = (title, list) => !!list.length && h("div", {class: "part"}, h("h3", {}, title), h("div", {class: "names"}, list.map(it => h("button", {type: "button", onclick: () => showItem(session, it.id)}, it.name, it.count > 1 && h("small", {}, `× ${it.count}`)))));
 		return [
-			all.filter(isWearable).map(it => h("div", {class: "line"}, h("button", {type: "button", class: "line-main", onclick: () => showItem(session, it.id)}, drawIcon(it), h("span", {class: "line-name"}, it.name, it.count > 1 && h("small", {}, `× ${it.count}`))), attuneButton(session, it), wearButton(session, it))),
-			!!others.length && h("div", {class: "names"}, others.map(it => h("button", {type: "button", onclick: () => showItem(session, it.id)}, it.name, it.count > 1 && h("small", {}, `× ${it.count}`)))),
+			Object.keys(SLOTS).flatMap(slot => (equipment[slot] ?? []).map(it => h("div", {class: "line"},
+				h("button", {type: "button", class: "line-main", onclick: () => showItem(session, it.id)}, drawIcon(it), h("span", {class: "line-name"}, it.name, h("small", {}, SLOTS[slot]))),
+				attuneButton(session, it),
+			))),
+			names("In the inventory", all.filter(it => !it.isWorn)),
 			!all.length && h("p", {class: "hint"}, "Nothing yet."),
 		];
 	},
 };
 
 const COIN_NAMES = {pp: "Platinum", gp: "Gold", ep: "Electrum", sp: "Silver", cp: "Copper"};
-export const coins = {
+/** Coins, and how much the character carries. */
+export const purse = {
 	title: "Coins",
-	draw: session => [
-		h("div", {class: "coin-fields"}, COINS.map(([id]) => h("label", {class: `coin is-${id}`}, h("span", {}, glyph("coins"), COIN_NAMES[id]), h("input", {
-			"type": "text", "value": `${session.sheet.coins[id] ?? 0}`, "data-key": `coins/${id}`, "autocomplete": "off", "onfocus": evt => evt.target.select(), "onchange": evt => session.change(it => setCoins(it, session.sheet, id, evt.target.value)),
-		})))),
-		h("p", {class: "hint"}, "Type +5 or −5 to add or take away."),
-	],
-};
-
-export const load = {
-	title: "Load",
-	draw: ({sheet}) => {
-		const {weight, max, attuned} = sheet.load;
-		const bar = h("div", {class: `load-bar ${weight > max ? "is-over" : ""}`}, h("span"));
-		bar.style.setProperty("--share", Math.min(1, max ? weight / max : 0));
+	draw: session => {
+		const {coins, load: {weight, max}} = session.sheet;
 		return [
-			h("p", {}, h("b", {}, weight), ` of ${max} lb. carried`), bar,
-			h("p", {}, h("b", {}, attuned), ` of ${MAX_ATTUNED} items attuned`),
+			h("div", {class: "coin-fields"}, COINS.map(([id]) => h("label", {class: `coin is-${id}`}, h("span", {}, glyph("coins"), COIN_NAMES[id]), h("input", {
+				"type": "text", "value": `${coins[id] ?? 0}`, "title": "Type +5 or -5 to add or take away", "data-key": `coins/${id}`, "autocomplete": "off", "onfocus": evt => evt.target.select(), "onchange": evt => session.change(it => setCoins(it, session.sheet, id, evt.target.value)),
+			})))),
+			h("div", {class: "load"}, h("p", {}, h("b", {}, weight), ` of ${max} lb. carried`), drawBar(max ? weight / max : 0, weight > max ? "is-over" : "")),
 		];
 	},
 };

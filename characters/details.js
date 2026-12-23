@@ -1,4 +1,5 @@
 import {bookName, entriesOf, factsOf, pFollow, pGetPicture, pageOf, subtitleOf, toText} from "./texts.js";
+import {describeAmount} from "./model/bonuses.js";
 import {factList, linkButton, redraw, signed} from "./view.js";
 import {h, iconButton, labelled, logError, toast} from "../tools/shared/dom.js";
 
@@ -105,7 +106,11 @@ export function showNumber (session, title, get, {isPlain = false, key = null, m
 			const input = h("input", {type: "text", inputMode: "numeric", placeholder: `${total.value}`, onchange: () => { if (/^[+-]?\d{1,4}$/.test(input.value.trim())) setTo(Number(input.value)); }});
 			return [
 				h("div", {class: "number-total"}, format(total.value)),
-				h("ul", {class: "number-parts"}, total.parts.map(([from, val], i) => h("li", {}, h("span", {}, from), h("b", {}, isPlain && !i ? `${val}` : signed(val))))),
+				h("ul", {class: "number-parts"}, [
+					...total.parts.map(([from, val], i) => [from, isPlain && !i ? `${val}` : signed(val)]),
+					...total.dice.map(([from, dice]) => [from, describeAmount({dice})]),
+					...total.modes,
+				].map(([from, val]) => h("li", {}, h("span", {}, from), h("b", {}, val)))),
 				more(session.sheet),
 				!!key && h("div", {class: "set-by-hand"},
 					labelled("Set it by hand", input),

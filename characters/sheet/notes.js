@@ -1,5 +1,5 @@
 import {h, icon, iconButton, toast} from "../../tools/shared/dom.js";
-import {drawAbout} from "../creator/about.js";
+import {drawLooks, drawTexts} from "../creator/about.js";
 
 /** Notes, and the story of the character. */
 
@@ -13,17 +13,28 @@ function drawNote (session, {id, title, text}) {
 				toast("The note was deleted.", ["Undo", () => session.undo()]);
 			}),
 		),
-		h("textarea", {"value": text, "placeholder": "People, places, plans...", "ariaLabel": "Note", "rows": 5, "data-key": `note/${id}/text`, "oninput": typed("text")}),
+		h("textarea", {"value": text, "placeholder": "People, places, plans...", "ariaLabel": "Note", "rows": 6, "data-key": `note/${id}/text`, "oninput": typed("text")}),
 	);
 }
 
+/** The notes next to each other, over the whole width. */
 export const notes = {
 	title: "Notes",
 	drawActions: session => h("button", {type: "button", class: "text-button", onclick: () => session.change(it => { it.notes.unshift({id: crypto.randomUUID(), title: "", text: ""}); })}, icon("add"), "Add a note"),
-	draw: session => session.character.notes.length ? session.character.notes.map(it => drawNote(session, it)) : h("p", {class: "hint"}, "Nothing yet. Write down who you met, what you owe, and what to do next."),
+	draw: session => session.character.notes.length
+		? h("div", {class: "note-grid"}, session.character.notes.map(it => drawNote(session, it)))
+		: h("p", {class: "hint"}, "Nothing yet. Write down who you met, what you owe, and what to do next."),
 };
 
-export const about = {
-	title: "About the character",
-	draw: session => drawAbout(session),
+export const looks = {
+	title: "Who it is",
+	draw: session => [drawLooks(session), drawTexts(session, ["appearance"])],
+};
+export const personality = {
+	title: "Personality",
+	draw: session => drawTexts(session, ["traits", "ideals", "bonds", "flaws"]),
+};
+export const story = {
+	title: "Story",
+	draw: session => drawTexts(session, ["story"], 16),
 };

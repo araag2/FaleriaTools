@@ -388,7 +388,7 @@ const widgets = {
 				const put = (key, val) => { value = value.with(i, {...value[i], [key]: val}); set(value); };
 				return h("div", {class: "bonus"},
 					widgets.choice({label: "What changes", options: spec.targets}, it.to, val => put("to", val)),
-					textInput({label: "By how much", placeholder: "+1"}, it.value, val => put("value", val), {class: "bonus-value"}),
+					textInput({label: "By how much", placeholder: "+1"}, it.value, val => put("value", val), {class: "bonus-value", title: spec.hint}),
 					widgets.choice({label: "When", options: spec.conditions}, it.when, val => put("when", val)),
 					iconButton("remove", "Remove", () => change(value.toSpliced(i, 1))),
 				);

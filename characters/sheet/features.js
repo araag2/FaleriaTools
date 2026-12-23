@@ -8,12 +8,17 @@ import {ACTIVATIONS} from "../model/activation.js";
 import {RESTS} from "../model/bonuses.js";
 import {getOwnRules} from "../model/choices.js";
 import {showBrowser} from "./browse.js";
-import {toggleOn} from "../model/play.js";
+import {useFeature} from "./use.js";
+import {useMark} from "../marks.js";
 
 /** The features: in groups that fold, with their text below the name, and everything the player can change about them. */
 
 /** Those to show. One that only lets the player pick something makes way for what was picked. */
 export const shownFeatures = ({sheet}, {isWithHidden = false} = {}) => sheet.features.filter(it => !it.isPlain && (isWithHidden || !it.isHidden) && !sheet.features.some(other => other.kind === "optionalfeature" && other.from === it.name));
+
+/** Those that are used with an action and the like. */
+export const featuresFor = (session, id) => shownFeatures(session).filter(it => it.activation === id);
+export const canBeUsed = session => shownFeatures(session).some(it => it.activation !== "passive");
 
 /** The page of the site that has a feature: its own, or that of its class, mortal type or background. */
 function pageOfFeature (feature, {sheet}) {
@@ -26,8 +31,6 @@ function pageOfFeature (feature, {sheet}) {
 		default: return pageOf(feature.page ?? feature.kind, {name: feature.name, source: feature.book});
 	}
 }
-
-const labelOf = id => ACTIVATIONS.find(([it]) => it === id)?.[1];
 
 /** Change something about a feature: the player's own ones directly, and the others next to the original. */
 const changeFeature = (session, {id, kind}, fn) => session.change(character => {
@@ -42,6 +45,7 @@ const originOf = ({from, level, book}) => [from, level && `level ${level}`, book
 /** A feature: its name, which unfolds the text, and its uses. `isTagged` shows how it is used. */
 export function drawFeature (feature, session, {isTagged = false, note = ""} = {}) {
 	const {character, sheet} = session;
+	const isMarked = isTagged && feature.activation !== "passive";
 	const {id, name} = feature;
 	const open = session.ui.openFeatures ??= new Set();
 	const uses = sheet.resources.find(it => it.id === id);
@@ -58,13 +62,12 @@ export function drawFeature (feature, session, {isTagged = false, note = ""} = {
 			else el.append(text());
 			open[shown ? "delete" : "add"](id);
 			button.ariaExpanded = `${!shown}`;
-		}}, icon("open"), h("span", {class: "line-name"}, name, notes && h("small", {}, notes)));
+		}}, icon("open"), h("span", {class: "line-name"}, name, (notes || isMarked) && h("small", {class: "use-marks"}, isMarked && useMark(feature.activation), notes)));
 	const change = fn => changeFeature(session, feature, fn);
 	const href = pageOfFeature(feature, session);
 	el.append(h("div", {class: "line"},
 		button,
-		isTagged && feature.activation !== "passive" && h("span", {class: `tag is-${feature.activation}`}, labelOf(feature.activation)),
-		feature.isSwitch && h("input", {"type": "checkbox", "class": "switch", "checked": character.state.on.includes(id), "title": "Turn on or off", "ariaLabel": `${name} is on`, "data-key": `${id}/on`, "onchange": () => session.change(it => toggleOn(it, id))}),
+		feature.isSwitch && h("input", {"type": "checkbox", "class": "switch", "checked": character.state.on.includes(id), "title": "Turn on or off", "ariaLabel": `${name} is on`, "data-key": `${id}/on`, "onchange": () => useFeature(session, feature)}),
 		uses && drawUses(uses, session),
 		menuButton(icon("more"), () => [
 			["Edit", () => showFeatureForm(session, id)],

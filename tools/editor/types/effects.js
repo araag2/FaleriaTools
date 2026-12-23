@@ -1,4 +1,4 @@
-import {CONDITIONS, RESTS, TARGETS, calculate} from "../../../characters/model/bonuses.js";
+import {CONDITIONS, RESTS, TARGETS, calculate, describeAmount, readAmount} from "../../../characters/model/bonuses.js";
 import {ABILITIES, SKILLS} from "../../../characters/model/rules.js";
 import {CUSTOM, FormError, choice, clone, group, hasOnly, isObject, part, setKey, text} from "../fields.js";
 import {section} from "./base.js";
@@ -24,6 +24,7 @@ const TARGET_OPTIONS = [
 	...TARGETS,
 	...ABILITIES.flatMap(([id, name]) => [[id, `${name} score`, "Ability scores"], [`${id}.max`, `Highest ${name} score`, "Ability scores"]]),
 	...ABILITIES.map(([id, name]) => [`save.${id}`, `${name} saves`, "Saving throws"]),
+	...ABILITIES.map(([id, name]) => [`check.${id}`, `${name} checks`, "Ability checks"]),
 	...titled(Object.keys(SKILLS)).map(([id, name]) => [`skill.${id}`, name, "Skills"]),
 ];
 
@@ -40,7 +41,13 @@ const toValue = (txt, label) => {
 	return /^-?\d+$/.test(txt) ? Number(txt) : txt;
 };
 
-/** [{to: "ac", value: "1", when: ""}], with the value as text while it is edited. */
+/** What was typed: a number or formula, dice such as "1d4", "x2", or "advantage". */
+function toAmount (txt) {
+	const {value, ...amount} = readAmount(txt);
+	return Object.keys(amount).length ? amount : {value: toValue(txt, "Bonuses")};
+}
+
+/** [{to: "ac", value: "1", when: ""}], with the amount as text while it is edited. */
 const bonuses = {
 	id: "bonuses",
 	label: "Bonuses",
@@ -50,12 +57,13 @@ const bonuses = {
 	blank: [],
 	targets: TARGET_OPTIONS,
 	conditions: [["", "Always"], ...CONDITIONS],
+	hint: "A number, a formula such as level / 2, dice such as 1d4, x2, or advantage",
 	read: ent => {
 		const {bonuses: val = []} = readRules(ent);
-		const isSimple = it => hasOnly(it, ["to", "value", "when"]) && TARGET_OPTIONS.some(([id]) => id === it.to) && ["string", "number"].includes(typeof it.value) && [undefined, ...CONDITIONS.map(([id]) => id)].includes(it.when);
-		return val.every(isSimple) ? val.map(it => ({to: it.to, value: String(it.value), when: it.when ?? ""})) : CUSTOM;
+		const isSimple = it => hasOnly(it, ["to", "value", "dice", "times", "mode", "when"]) && TARGET_OPTIONS.some(([id]) => id === it.to) && ["string", "number"].includes(typeof (it.value ?? it.dice ?? it.times ?? it.mode)) && [undefined, ...CONDITIONS.map(([id]) => id)].includes(it.when);
+		return val.every(isSimple) ? val.map(it => ({to: it.to, value: it.value === undefined ? describeAmount(it) : String(it.value), when: it.when ?? ""})) : CUSTOM;
 	},
-	write: (out, val) => setRule(out, "bonuses", val.length ? val.map(it => ({to: it.to, value: toValue(it.value, "Bonuses"), ...(it.when ? {when: it.when} : {})})) : null),
+	write: (out, val) => setRule(out, "bonuses", val.length ? val.map(it => ({to: it.to, ...toAmount(it.value), ...(it.when ? {when: it.when} : {})})) : null),
 };
 
 const uses = group("uses", "Uses", [

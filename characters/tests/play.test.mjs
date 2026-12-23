@@ -1,5 +1,9 @@
-import {addItem, applyDeathSave, castSpell, gainTemporary, getUsableSlots, heal, hitDiceLeft, hitPointsOf, removeItem, setCoins, setUsed, spendHitDie, takeDamage, takeRest, toggleOn, toggleWorn} from "../model/play.js";
-import {copyItem, isSameSlot} from "../model/equipment.js";
+import {addItem, applyDeathSave, castSpell, gainTemporary, getUsableSlots, heal, hitDiceLeft, hitPointsOf, removeItem, setCoins, setUsed, spendHitDie, nextRound, takeDamage, takeRest, toggleCondition, toggleOn} from "../model/play.js";
+import {BUFFS, buffsOf, describeBuff, describeRounds, roundsOf, turnOff, turnOn} from "../model/buffs.js";
+import {act, addResult, dash, movementOf, setMoved, setRound, startCombat} from "../model/round.js";
+import {describeAmount, readAmount} from "../model/bonuses.js";
+import {equip, placeItems, slotsFor, unequip} from "../model/slots.js";
+import {copyItem} from "../model/equipment.js";
 import {make, pickAll, sheetOf, worn} from "./help.mjs";
 import {readDice, rollDice} from "../model/dice.js";
 import {activationOf} from "../model/activation.js";
@@ -38,11 +42,11 @@ test("uses and things that are on", () => {
 	assert.deepEqual(character.state.on, ["b"]);
 });
 
-test("one armor and one shield are worn at a time", () => {
+test("one armor is worn at a time, and what is put away joins its likes", () => {
 	const character = make({levels: {"Fighter|PHB": 1}, items: [worn("chain mail|phb"), {...worn("leather armor|phb"), isWorn: false}, worn("shield|phb"), worn("dagger|phb")]});
-	toggleWorn(character, sheetOf(character), character.items[1].id, isSameSlot);
-	assert.deepEqual(character.items.map(it => it.isWorn), [false, true, true, true]);
-	toggleWorn(character, sheetOf(character), character.items[2].id, isSameSlot);
+	equip(character, sheetOf(character), character.items[1].id);
+	assert.deepEqual(character.items.map(it => [it.isWorn, it.slot]), [[false, undefined], [true, "body"], [true, "off"], [true, "main"]]);
+	unequip(character, sheetOf(character), character.items[2].id);
 	assert.deepEqual(character.items.map(it => it.isWorn), [false, true, false, true]);
 });
 
@@ -50,7 +54,7 @@ test("items follow from what was picked until play changes them", () => {
 	const character = make({levels: {"Fighter|PHB": 1}, picks: {"class/Fighter|PHB/equipment": ["items"], "class/Fighter|PHB/equipment/0": ["a"]}});
 	character.items = null;
 	const sheet = sheetOf(character);
-	toggleWorn(character, sheet, sheet.items[0].id, isSameSlot);
+	unequip(character, sheet, sheet.items[0].id);
 	assert.deepEqual([character.items[0].name, character.items[0].isWorn, sheet.items[0].isWorn], ["Chain Mail", false, true]);
 });
 
@@ -172,4 +176,130 @@ test("how a feature is used is read from its text, and can be corrected", () => 
 	assert.equal(secondWind().activation, "bonus");
 	character.changes[secondWind().id] = {activation: "other"};
 	assert.equal(secondWind().activation, "other");
+});
+
+const slotsOf = character => Object.fromEntries(Object.entries(placeItems(character.items)).map(([slot, list]) => [slot, list.map(it => it.name).join(", ")]));
+
+test("items find their place by what they are", () => {
+	const place = ref => slotsFor(copyItem(books.get("item", ref)))[0];
+	const refs = ["boots of speed|dmg", "cloak of protection|dmg", "amulet of health|dmg", "goggles of night|dmg", "gauntlets of ogre power|dmg", "belt of dwarvenkind|dmg", "bracers of defense|dmg", "ring of protection|dmg", "robe of eyes|dmg", "helm of telepathy|dmg", "eyes of charming|dmg", "plate armor|phb", "shield|phb", "common clothes|phb", "wand of web|dmg", "potion of healing|dmg", "backpack|phb"];
+	assert.deepEqual(refs.map(place), ["feet", "back", "neck", "eyes", "hands", "waist", "wrists", "ring1", "clothes", "head", "eyes", "body", "off", "clothes", "off", undefined, undefined]);
+});
+
+test("equipping makes room in the hands and in full slots", () => {
+	const character = make({levels: {"Fighter|PHB": 1}, items: ["longsword|phb", "shield|phb", "greatsword|phb", "ring of protection|dmg", "ring of warmth|dmg", "ring of swimming|dmg"].map(it => copyItem(books.get("item", it)))});
+	const put = (i, slot) => equip(character, sheetOf(character), character.items[i].id, slot);
+	put(0);
+	put(1);
+	assert.deepEqual(slotsOf(character), {main: "Longsword", off: "Shield"});
+	assert.equal(sheetOf(character).ac.value, 12);
+	put(2, "main");
+	assert.deepEqual(slotsOf(character), {main: "Greatsword", ready: "Longsword"});
+	assert.equal(sheetOf(character).ac.value, 10);
+	put(1);
+	assert.deepEqual(slotsOf(character), {ready: "Longsword, Greatsword", off: "Shield"});
+	for (const i of [3, 4, 5]) put(i);
+	assert.deepEqual([slotsOf(character).ring1, slotsOf(character).ring2], ["Ring of Swimming", "Ring of Warmth"]);
+	put(4, "ring1");
+	assert.deepEqual([slotsOf(character).ring1, slotsOf(character).ring2], ["Ring of Warmth", "Ring of Swimming"]);
+});
+
+test("two light weapons give an attack with the off hand", () => {
+	const character = make({scores: [16, 10, 10, 10, 10, 10], levels: {"Fighter|PHB": 1}, items: [{...copyItem(books.get("item", "handaxe|phb")), count: 2}]});
+	const [{id}] = character.items;
+	equip(character, sheetOf(character), id, "main");
+	assert.deepEqual(character.items.map(it => [it.count, it.isWorn]), [[1, false], [1, true]]);
+	equip(character, sheetOf(character), id, "off");
+	const attacks = () => sheetOf(character).attacks.map(it => [it.name, it.unit, it.dice]);
+	assert.deepEqual(attacks(), [["Handaxe", "action", "1d6 + 3"], ["Handaxe", "bonus", "1d6"], ["Unarmed strike", "action", "4"]]);
+	character.picks["class/Fighter|PHB/Fighting Style"] = ["Two-Weapon Fighting|PHB"];
+	assert.equal(attacks()[1][2], "1d6 + 3");
+	for (const it of [...character.items]) unequip(character, sheetOf(character), it.id);
+	assert.deepEqual(character.items.map(it => [it.count, it.isWorn]), [[2, false]]);
+});
+
+const buff = name => BUFFS.find(it => it.name === name);
+
+test("buffs change the numbers, and dice and advantage come with the roll", () => {
+	const character = make({scores: [16, 14, 10, 10, 10, 10], levels: {"Fighter|PHB": 1}, items: [worn("longsword|phb")]});
+	turnOn(character, {...buff("Haste"), left: 10});
+	turnOn(character, buff("Bless"));
+	turnOn(character, buff("Bless"));
+	turnOn(character, buff("Aid"));
+	turnOn(character, buff("Hunter's Mark"));
+	const sheet = sheetOf(character);
+	assert.deepEqual([sheet.ac.value, sheet.speeds.walk.value, sheet.hp.value, sheet.saves.dex.total.mode, sheet.saves.dex.total.plusDice], [14, 60, 15, "Advantage", " + 1d4"]);
+	assert.deepEqual([sheet.attacks[0].hit.value, sheet.attacks[0].hit.plusDice, sheet.attacks[0].dice], [5, " + 1d4", "1d8 + 1d6 + 3"]);
+	toggleCondition(character, "restrained");
+	const held = sheetOf(character);
+	assert.deepEqual([held.speeds.walk.value, held.saves.dex.total.mode, held.attacks[0].hit.mode], [0, null, "Disadvantage"]);
+	character.state.exhaustion = 4;
+	assert.equal(sheetOf(character).hp.value, 7);
+	assert.equal(describeBuff(buff("Haste")), "+2 armor class · ×2 speed · advantage on Dexterity saves");
+	turnOn(character, buff("Barkskin"));
+	assert.equal(sheetOf(character).ac.value, 16);
+	turnOn(character, buff("Warding Bond"));
+	assert.ok(sheetOf(character).grants.some(it => it.kind === "resist" && it.name === "psychic"));
+});
+
+test("every buff changes something or says what it does, and its spell is in the books", () => {
+	const plain = sheetOf(make({levels: {"Fighter|PHB": 1}}));
+	const numbers = sheet => JSON.stringify([sheet.ac, sheet.hp, sheet.speeds, sheet.saves, sheet.checks, sheet.skills, sheet.attacks, sheet.initiative, sheet.grants, sheet.ac.value]);
+	for (const it of BUFFS) {
+		const character = make({levels: {"Fighter|PHB": 1}});
+		turnOn(character, it);
+		assert.ok(it.note || it.temp || it.pick || numbers(sheetOf(character)) !== numbers(plain), it.name);
+		assert.ok(describeBuff(it) || it.note, it.name);
+		if (it.spell !== null) assert.ok(books.list("spell", {isWithHidden: true}).some(spell => spell.name === (it.spell ?? it.name)), it.name);
+	}
+	assert.deepEqual(buffsOf("Enlarge/Reduce").map(it => it.name), ["Enlarge", "Reduce"]);
+	assert.deepEqual(["haste|phb", "shield|phb", "mage armor|phb", "wish|phb"].map(it => describeRounds(roundsOf(books.get("spell", it)))), ["10 rounds", "1 round", "8 hours", ""]);
+});
+
+test("amounts are read as they are written", () => {
+	for (const txt of ["+2", "−2", "+1d4", "−1d4", "×2", "half", "advantage", "disadvantage", "prof", "10 + dex"]) assert.equal(describeAmount(readAmount(txt)), txt);
+	assert.deepEqual(["", "x3", "2", "-1", "d6", "adv"].map(readAmount), [{value: 0}, {times: 3}, {value: 2}, {value: -1}, {dice: "d6"}, {mode: "advantage"}]);
+});
+
+test("a round of combat, its log, and what ends with time", () => {
+	const character = make({levels: {"Wizard|PHB": 1}});
+	const sheet = sheetOf(character);
+	act(character, {unit: "action", name: "Dash"});
+	assert.equal(character.state.combat, null);
+	startCombat(character, 15);
+	const shield = books.get("spell", "shield|phb");
+	const haste = books.get("spell", "haste|phb");
+	castSpell(character, haste);
+	act(character, {unit: "action", name: "Haste"});
+	turnOn(character, {...buff("Haste"), left: roundsOf(haste)}, {isMine: true});
+	act(character, {unit: "reaction", name: "Shield"});
+	turnOn(character, {...buff("Shield"), left: roundsOf(shield)}, {isMine: true});
+	addResult(character, "Haste", {hit: 12});
+	addResult(character, "Nothing", {hit: 1});
+	dash(character);
+	setMoved(character, sheet, 100);
+	setMoved(character, sheet, 45);
+	const {combat} = character.state;
+	assert.deepEqual([combat.spent, combat.moved, movementOf(character, sheet)], [{action: true, reaction: true}, 45, 60]);
+	assert.deepEqual(combat.log.filter(it => it.unit).map(it => [it.name, it.hit ?? it.note]), [["Haste", 12], ["Shield", ""], ["Moved", "45 ft."]]);
+	assert.deepEqual(nextRound(character, sheet), ["Shield"]);
+	assert.deepEqual([combat.round, combat.spent, combat.moved, character.state.buffs.map(it => [it.name, it.left])], [2, {}, 0, [["Haste", 9]]]);
+	setRound(character, 1);
+	assert.deepEqual(combat.spent, {action: true, reaction: true});
+	takeDamage(character, sheet, 100);
+	assert.deepEqual([character.state.concentration, character.state.buffs, combat.log.at(-1).name], [null, [], "Concentration on Haste ends"]);
+	takeRest(character, sheet, "short");
+	assert.equal(character.state.combat, null);
+});
+
+test("rests end what doesn't last that long", () => {
+	const character = make({levels: {"Wizard|PHB": 1}});
+	for (const [name, left] of [["Bless", 10], ["Mage Armor", 4800], ["Heroes' Feast", 14400], ["Half cover", null]]) turnOn(character, {...buff(name), left});
+	const names = () => character.state.buffs.map(it => it.name);
+	takeRest(character, sheetOf(character), "short");
+	assert.deepEqual(names(), ["Mage Armor", "Heroes' Feast", "Half cover"]);
+	takeRest(character, sheetOf(character), "long");
+	assert.deepEqual(names(), ["Heroes' Feast", "Half cover"]);
+	turnOff(character, character.state.buffs[1].id);
+	assert.deepEqual(names(), ["Heroes' Feast"]);
 });

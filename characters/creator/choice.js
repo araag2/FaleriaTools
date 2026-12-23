@@ -3,6 +3,7 @@ import {colored, symbol} from "../../tools/shared/symbols.js";
 import {ABILITY_NAMES, sentence} from "../model/rules.js";
 import {bookShort, entriesOf, factsOf, pageOf, schoolOf, shortSpell, spellLevelName, toText} from "../texts.js";
 import {factList, linkButton, searchInput} from "../view.js";
+import {spellMarks} from "../marks.js";
 
 /**
  * Draws any choice (see model/choices.js): chips for names, rows with a text for features, feats and spells, and dropdowns for items.
@@ -172,10 +173,7 @@ function drawRows (choice, session, options) {
 	return h("div", {class: "option-rows"}, chosen.map(row), search, h("div", {"class": "option-list", "data-scroll": id}, groups, none));
 }
 
-/** The letters for concentration and rituals. */
-export const spellMarks = ({isConcentration, isRitual}) => [isConcentration && h("abbr", {title: "Concentration"}, "C"), isRitual && h("abbr", {title: "Ritual"}, "R")];
-
 function drawSpellInfo (spell) {
 	const school = schoolOf(spell);
-	return [h("span", {class: "damage-types"}, (spell.damageInflict ?? []).slice(0, 3).map(it => symbol("damage", it))), spellMarks(shortSpell(spell)), colored(h("span", {class: "school"}, symbol("school", school), h("span", {}, sentence(school))), "school", school), h("span", {class: "book"}, bookShort(spell.source))];
+	return [h("span", {class: "damage-types"}, (spell.damageInflict ?? []).slice(0, 3).map(it => symbol("damage", it))), h("span", {class: "use-marks"}, spellMarks(shortSpell(spell))), colored(h("span", {class: "school"}, symbol("school", school), h("span", {}, sentence(school))), "school", school), h("span", {class: "book"}, bookShort(spell.source))];
 }

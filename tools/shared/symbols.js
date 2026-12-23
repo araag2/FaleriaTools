@@ -1,7 +1,7 @@
 import {h} from "./dom.js";
 
 /**
- * An icon and a color for each damage type, condition, skill, ability, creature type, school of magic and rarity.
+ * An icon and a color for each damage type, condition, skill, ability, creature type, school of magic, rarity, and way of using something.
  * Icons are from the icon font that the site already uses; a color is a hue (0-360) and how strong it is (0-0.2).
  */
 
@@ -78,6 +78,18 @@ const SYMBOLS = {
 		illusion: ["ghost", 300, 0.13],
 		necromancy: ["skull", 145, 0.12],
 		transmutation: ["arrows-rotate", 82, 0.12],
+	},
+	/** What it takes to use something in combat, each with a shape of its own. */
+	use: {
+		action: ["circle", 150, 0.13],
+		bonus: ["triangle", 52, 0.16],
+		reaction: ["star-of-life", 300, 0.17],
+		other: ["feather", 235, 0.05],
+		passive: ["infinity", 235, 0.02],
+		move: ["shoe-prints", 205, 0.09],
+		time: ["hourglass-half", 235, 0.03],
+		concentration: ["brain-circuit", 225, 0.14],
+		ritual: ["book-sparkles", 340, 0.12],
 	},
 	rarity: {
 		"common": ["gem", 250, 0.02],

@@ -17,7 +17,7 @@ export const abilities = {
 			const {isProficient} = sheet.saves[id];
 			return colored(h("div", {class: "ability"},
 				h("button", {type: "button", class: "ability-name", title: "Where it comes from", onclick: () => showNumber(session, name, it => it.abilities[id].total, {isPlain: true, key: id})}, symbol("ability", name), name),
-				checkButton(session, name, it => ({value: it.abilities[id].mod, parts: it.abilities[id].total.parts})),
+				checkButton(session, `${name} check`, it => it.checks[id], {key: `check.${id}`}),
 				h("small", {}, score),
 				h("div", {class: `ability-save ${isProficient ? "is-proficient" : ""}`},
 					h("button", {type: "button", title: isProficient ? "Proficient" : "Where it comes from", onclick: () => showNumber(session, `${name} saving throw`, it => it.saves[id].total, {key: `save.${id}`})}, "Save"),

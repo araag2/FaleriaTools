@@ -231,12 +231,13 @@ export const pConfirm = async ({title, text, yes = "OK", isDanger = false}) =>
 export const pTell = (title, text) => pAsk({title, text, buttons: [["ok", "OK", "main"]]});
 
 let toastTimer;
-/** A short message at the bottom of the window. `action` is a [label, function] to offer with it. */
-export function toast (text, action = null) {
+/** A short message at the bottom of the window. `actions` are [label, function] to offer with it. */
+export function toast (text, ...actions) {
+	actions = actions.filter(Boolean);
 	const el = document.querySelector(".toast") ?? document.body.appendChild(h("div", {class: "toast", role: "status"}));
 	const hide = () => el.classList.remove("is-shown");
-	el.replaceChildren(text, ...(action ? [h("button", {type: "button", onclick: () => { hide(); action[1](); }}, action[0])] : []));
+	el.replaceChildren(text, ...actions.map(([label, fn]) => h("button", {type: "button", onclick: () => { hide(); fn(); }}, label)));
 	el.classList.add("is-shown");
 	clearTimeout(toastTimer);
-	toastTimer = setTimeout(hide, action ? 8000 : 3500);
+	toastTimer = setTimeout(hide, actions.length ? 8000 : 3500);
 }

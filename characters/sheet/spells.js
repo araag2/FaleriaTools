@@ -1,15 +1,19 @@
 import {bookShort, schoolOf, shortSpell, spellLevelName} from "../texts.js";
-import {castSpell, getUsableSlots, setSlots} from "../model/play.js";
-import {checkButton, diceButton, rollAmount} from "../rolls.js";
+import {buffsOf, roundsOf} from "../model/buffs.js";
+import {castSpell, getUsableSlots, setSlots, startBuff} from "../model/play.js";
+import {checkButton, diceButton, rollAmount, rollTotal} from "../rolls.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
-import {drawChoice, spellMarks, toggle} from "../creator/choice.js";
+import {drawChoice, toggle} from "../creator/choice.js";
 import {goBack, showDetails, showEntry, showNumber} from "../details.js";
 import {h, icon, menuButton, toast} from "../../tools/shared/dom.js";
+import {isInCombat, use} from "./use.js";
 import {ABILITY_NAMES} from "../model/rules.js";
 import {drawPips} from "./uses.js";
 import {readSpellDice} from "../model/spellcasting.js";
 import {refOf} from "../model/character.js";
 import {showBrowser} from "./browse.js";
+import {showBuffs} from "./buffs.js";
+import {spellMarks} from "../marks.js";
 
 /** Spells and spell slots. */
 
@@ -20,7 +24,7 @@ const PACT = "pact";
 /** The ways to cast a spell now: [{label, how}], where `how` is what play.js needs. One in a spellbook that isn't prepared can only be a ritual. */
 function waysToCast ({character, sheet}, {ent, level, use, isPrepared}) {
 	const {isRitual} = shortSpell(ent);
-	const asRitual = {label: "As a ritual, without a slot", how: {}};
+	const asRitual = {label: "As a ritual, without a slot", how: {isRitual: true}};
 	if (isPrepared === false) return isRitual ? [asRitual] : [];
 	if (!level || use?.will) return [{label: level ? "At will" : "Cast", how: {}}];
 	const left = use?.id ? use.max - (character.state.uses[use.id] ?? 0) : 0;
@@ -31,21 +35,40 @@ function waysToCast ({character, sheet}, {ent, level, use, isPrepared}) {
 	].filter(Boolean);
 }
 
-function cast (session, {ent}, {slot, use}) {
-	const before = session.character.state.concentration;
-	const {isConcentration} = shortSpell(ent);
-	session.change(it => castSpell(it, ent, {slot, use}));
-	const spent = slot ? `${slot.isPact ? "Pact" : spellLevelName(slot.level)} slot spent.` : "";
-	const ended = isConcentration && before && before !== ent.name ? `Concentration on ${before} ends.` : "";
-	toast([`You cast ${ent.name}.`, spent, ended].filter(Boolean).join(" "), ["Undo", () => session.undo()]);
+/** The dice of a spell cast by a source, with a slot of a level. */
+export const diceOf = ({sheet}, {ent, level}, source, slotLevel = level) => readSpellDice(ent, sheet.level, sheet.abilities[source.ability].mod, slotLevel);
+
+function cast (session, spell, source, {slot, use: own, isRitual}) {
+	const {ent} = spell;
+	const {state, view} = session.character;
+	const before = state.concentration;
+	const {isConcentration, unit} = shortSpell(ent);
+	const buffs = buffsOf(ent.name).map(it => ({...it, left: roundsOf(ent)}));
+	const isSelf = ent.range?.distance?.type === "self" && buffs.length === 1 && !buffs[0].pick;
+	const start = (it, buff) => startBuff(it, buff, {isMine: true});
+	const spent = slot ? `${slot.isPact ? "Pact" : spellLevelName(slot.level)} slot` : "";
+	use(session, {unit: isRitual ? null : unit, name: ent.name, note: isRitual ? "ritual" : spent}, it => {
+		castSpell(it, ent, {slot, use: own});
+		if (isSelf) start(it, buffs[0]);
+	});
+	const dice = diceOf(session, spell, source, slot?.level);
+	const rollDamage = isCritical => rollAmount(session, ent.name, dice.dice, {type: dice.type, isCritical});
+	toast(
+		[`You cast ${ent.name}.`, spent && `${spent} spent.`, isConcentration && before && before !== ent.name && `Concentration on ${before} ends.`].filter(Boolean).join(" "),
+		["Undo", () => session.undo()],
+		!isSelf && !!buffs.length && ["Buff yourself", () => buffs.length > 1 || buffs[0].pick ? showBuffs(session, {search: buffs[0].spell ?? ent.name, isMine: true}) : session.change(it => start(it, buffs[0]))],
+		!!dice && !ent.spellAttack && !view.isRollOff && [`Roll ${dice.dice}`, () => rollDamage(false)],
+	);
+	if (ent.spellAttack?.length && !view.isRollOff) rollTotal(session, ent.name, source.attack, {next: dice && !dice.isHealing ? {label: "Damage", fn: rollDamage} : null});
 }
 
-function castButton (session, spell) {
-	if (!spell.level && !shortSpell(spell.ent).isConcentration) return null; // nothing to keep track of
+/** Outside of combat, cantrips have nothing to keep track of. */
+export function castButton (session, spell, source, {class: className = "button cast-button", label = "Cast"} = {}) {
+	if (!spell.level && !shortSpell(spell.ent).isConcentration && !isInCombat(session)) return null;
 	const ways = waysToCast(session, spell);
-	const props = {"class": "button cast-button", "data-key": `cast/${spell.ent.name}`};
-	if (ways.length > 1) return menuButton(["Cast", icon("down")], () => ways.map(it => [it.label, () => cast(session, spell, it.how)]), props);
-	return h("button", {type: "button", disabled: !ways.length, title: ways.length ? ways[0].label : "No slots left", onclick: () => cast(session, spell, ways[0].how), ...props}, spell.isPrepared === false ? "Ritual" : "Cast");
+	const props = {"class": className, "data-key": `cast/${spell.ent.name}`};
+	if (ways.length > 1) return menuButton([label, icon("down")], () => ways.map(it => [it.label, () => cast(session, spell, source, it.how)]), props);
+	return h("button", {type: "button", disabled: !ways.length, title: ways.length ? ways[0].label : "No slots left", onclick: () => cast(session, spell, source, ways[0].how), ...props}, spell.isPrepared === false ? "Ritual" : label);
 }
 
 /* ----- A spell ----- */
@@ -53,13 +76,12 @@ function castButton (session, spell) {
 /** `isShort` leaves out what the place already says. `prepared` is the choice of the spells to prepare from a spellbook. */
 export function drawSpellRow (session, spell, source, {isShort = false, prepared = null} = {}) {
 	const {ent, use, mode} = spell;
-	const {sheet} = session;
 	const short = shortSpell(ent);
 	const [save] = ent.savingThrow ?? [];
-	const dice = readSpellDice(ent, sheet.level, sheet.abilities[source.ability].mod);
+	const dice = diceOf(session, spell, source);
 	const isReady = spell.isPrepared !== false;
 	const abilityId = Object.keys(ABILITY_NAMES).find(id => ABILITY_NAMES[id].toLowerCase() === save);
-	const next = dice && !dice.isHealing ? {label: "damage", fn: isCritical => rollAmount(ent.name, dice.dice, {type: dice.type, isCritical})} : null;
+	const next = dice && !dice.isHealing ? {label: "Damage", fn: isCritical => rollAmount(session, ent.name, dice.dice, {type: dice.type, isCritical})} : null;
 	const open = () => showEntry("spell", ent, {before: mode === "added" && h("button", {type: "button",
 		class: "button",
 		onclick: () => {
@@ -70,7 +92,7 @@ export function drawSpellRow (session, spell, source, {isShort = false, prepared
 		!!prepared && h("button", {"type": "button", "class": "prepare", "ariaPressed": `${isReady}`, "title": isReady ? "Prepared" : "Prepare", "ariaLabel": `${ent.name} is prepared`, "data-key": `prepare/${ent.name}`, "onclick": () => toggle(prepared, session, refOf(ent))}, h("span", {class: "mark"}, icon("check"))),
 		h("button", {type: "button", class: "line-main", onclick: open},
 			colored(h("span", {class: "spell-school", title: schoolOf(ent)}, symbol("school", schoolOf(ent))), "school", schoolOf(ent)),
-			h("span", {class: "line-name"}, h("span", {}, ent.name, " ", spellMarks(short)), h("small", {}, [isShort ? spell.level ? spellLevelName(spell.level) : "Cantrip" : short.time, short.range, mode === "added" && "Added by you"].filter(Boolean).join(" · "))),
+			h("span", {class: "line-name"}, ent.name, h("small", {class: "use-marks"}, spellMarks(short, {isWithTime: !isShort}), [isShort && (spell.level ? spellLevelName(spell.level) : "Cantrip"), short.range, mode === "added" && "Added by you"].filter(Boolean).join(" · "))),
 		),
 		h("span", {class: "spell-numbers"},
 			!!ent.spellAttack?.length && checkButton(session, ent.name, it => (it.spellcasting.sources.find(({id}) => id === source.id) ?? source).attack, {next}),
@@ -78,7 +100,7 @@ export function drawSpellRow (session, spell, source, {isShort = false, prepared
 			!!dice && diceButton(session, ent.name, dice.dice, dice),
 		),
 		!!use?.id && drawPips(use.max, session.character.state.uses[use.id] ?? 0, count => session.change(({state}) => { if (count) state.uses[use.id] = count; else delete state.uses[use.id]; }), ent.name),
-		isReady || short.isRitual ? castButton(session, spell) : null,
+		isReady || short.isRitual ? castButton(session, spell, source) : null,
 	);
 }
 
@@ -122,7 +144,7 @@ export const spells = {
 		session.sheet.spellcasting.sources.map(it => drawNumbers(session, it)),
 		levelsOf(session).map(level => h("div", {class: "spell-level"},
 			drawLevelHead(session, level),
-			h("div", {class: "names"}, allSpells(session).filter(({spell}) => spell.level === level && spell.isPrepared !== false).map(({spell: {ent}}) => colored(h("button", {type: "button", class: "is-tinted", title: schoolOf(ent), onclick: () => showEntry("spell", ent)}, symbol("school", schoolOf(ent)), ent.name), "school", schoolOf(ent)))),
+			h("div", {class: "names"}, allSpells(session).filter(({spell}) => spell.level === level && spell.isPrepared !== false).map(({spell: {ent}}) => colored(h("button", {type: "button", class: "is-tinted", title: schoolOf(ent), onclick: () => showEntry("spell", ent)}, symbol("school", schoolOf(ent)), ent.name, h("span", {class: "use-marks"}, spellMarks(shortSpell(ent), {isShort: true}))), "school", schoolOf(ent)))),
 		)),
 	],
 };
@@ -169,7 +191,7 @@ export function addSpells (session) {
 		kind: "spell",
 		getList: opts => books.list("spell", opts),
 		filters: Array.from({length: 10}, (_, level) => [level ? spellLevelName(level) : "Cantrips", it => it.level === level]),
-		drawInfo: ent => [(ent.damageInflict ?? []).slice(0, 3).map(it => symbol("damage", it)), spellMarks(shortSpell(ent)), h("span", {}, ent.level ? spellLevelName(ent.level) : "Cantrip"), h("span", {class: "book"}, bookShort(ent.source))],
+		drawInfo: ent => [(ent.damageInflict ?? []).slice(0, 3).map(it => symbol("damage", it)), h("span", {class: "use-marks"}, spellMarks(shortSpell(ent), {isShort: true})), h("span", {}, ent.level ? spellLevelName(ent.level) : "Cantrip"), h("span", {class: "book"}, bookShort(ent.source))],
 		top: classes.length > 1 && h("label", {class: "field"}, h("span", {class: "label"}, "Cast them as"), h("select", {onchange: evt => { to = evt.target.value; }}, classes.map(it => h("option", {value: it.id}, it.label)))),
 		add: ent => session.change(it => { if (!it.spells.some(own => own.ref === refOf(ent))) it.spells.push({ref: refOf(ent), to}); }),
 	});

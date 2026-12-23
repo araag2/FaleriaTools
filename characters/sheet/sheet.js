@@ -46,6 +46,7 @@ export function showSheet (root, session, {go, id}) {
 		redraw(head, drawHead(session, {go, id}));
 		if (isTyping && cards.contains(document.activeElement)) return; // what is typed in stays as it is
 		cards.className = `cards is-${tab.id}`;
+		cards.dataset.part = character.view.turn ?? "action"; // what a phone shows of the round
 		redraw(cards, drawCards(session, tab));
 	};
 

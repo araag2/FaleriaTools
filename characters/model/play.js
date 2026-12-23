@@ -1,4 +1,7 @@
+import {endConcentration, passRounds, turnOn} from "./buffs.js";
+import {logEvent, setRound} from "./round.js";
 import {rollDice} from "./dice.js";
+import {sentence} from "./rules.js";
 
 /** What happens during play. Each function changes a character; `sheet` is its sheet from before. */
 
@@ -19,16 +22,23 @@ export function takeDamage (character, sheet, amount) {
 	state.temp -= absorbed;
 	state.damage = clamp(state.damage + amount - absorbed, 0, Math.max(0, sheet.hp.value));
 	if (before === 0 && amount > absorbed) state.deathSaves = {...state.deathSaves, failed: Math.min(3, state.deathSaves.failed + 1)};
-	if (hitPointsOf(character, sheet) === 0) state.concentration = null;
+	logEvent(character, `${amount} damage taken`);
+	if (hitPointsOf(character, sheet) === 0) endConcentration(character);
 }
 
-export function heal ({state}, sheet, amount) {
+export function heal (character, sheet, amount) {
+	const {state} = character;
 	state.damage = clamp(Math.min(state.damage, sheet.hp.value) - amount, 0, Math.max(0, sheet.hp.value));
-	if (amount > 0) state.deathSaves = {...NO_SAVES};
+	if (amount <= 0) return;
+	state.deathSaves = {...NO_SAVES};
+	logEvent(character, `${amount} hit points back`);
 }
 
 /** They don't add up: the higher ones count. */
-export function gainTemporary ({state}, amount) { state.temp = Math.max(state.temp, amount); }
+export function gainTemporary (character, amount) {
+	character.state.temp = Math.max(character.state.temp, amount);
+	logEvent(character, `${amount} temporary hit points`);
+}
 
 export function setDeathSaves ({state}, kind, count) { state.deathSaves = {...state.deathSaves, [kind]: clamp(count, 0, 3)}; }
 
@@ -52,7 +62,10 @@ export function setUsed ({state}, {id, max}, count) {
 const toggled = (list, it) => list.includes(it) ? list.filter(other => other !== it) : [...list, it];
 /** Turn something on or off, such as Rage. */
 export function toggleOn ({state}, id) { state.on = toggled(state.on, id); }
-export function toggleCondition ({state}, name) { state.conditions = toggled(state.conditions, name); }
+export function toggleCondition (character, name) {
+	character.state.conditions = toggled(character.state.conditions, name);
+	logEvent(character, character.state.conditions.includes(name) ? sentence(name) : `No longer ${name}`);
+}
 export function setExhaustion ({state}, level) { state.exhaustion = clamp(level, 0, 6); }
 
 /* ----- Spells ----- */
@@ -76,7 +89,24 @@ export function getUsableSlots ({state}, {slots, pact}, spellLevel) {
 export function castSpell (character, spell, {slot = null, use = null} = {}) {
 	if (slot) setSlots(character, slot.isPact ? "pact" : slot.level, slot.max, slot.max - slot.left + 1);
 	if (use) setUsed(character, use, (character.state.uses[use.id] ?? 0) + 1);
-	if (spell.duration?.some(it => it.concentration)) character.state.concentration = spell.name;
+	if (!spell.duration?.some(it => it.concentration)) return;
+	if (character.state.concentration !== spell.name) endConcentration(character);
+	character.state.concentration = spell.name;
+}
+
+/** Turn a buff on, together with the temporary hit points that it gives. */
+export function startBuff (character, buff, opts) {
+	turnOn(character, buff, opts);
+	if (buff.temp) gainTemporary(character, rollDice(buff.temp).total);
+}
+
+/* ----- Rounds ----- */
+
+/** The next round of combat begins: what lasts for a number of rounds gets shorter, and what comes back each turn is back. Gives the names of the buffs that ended. */
+export function nextRound (character, sheet) {
+	setRound(character, character.state.combat.round + 1);
+	for (const it of allUses(sheet)) if (it.per === "turn") setUsed(character, it, 0);
+	return passRounds(character, 1);
 }
 
 /* ----- Rests ----- */
@@ -120,9 +150,11 @@ export function takeRest (character, sheet, kind, roll = txt => rollDice(txt).to
 		back.push(was.damage && "Hit points", was.slots && "Spell slots", was.dice && "Hit dice");
 	}
 	if (kind !== "dawn") {
+		state.combat = null;
 		state.pactSlots = 0;
 		state.on = [];
-		state.concentration = null;
+		endConcentration(character);
+		passRounds(character, kind === "long" ? 8 * 600 : 600);
 		back.push(was.pact && "Pact slots");
 	}
 	for (const it of allUses(sheet)) {
@@ -150,12 +182,6 @@ export function changeItem (character, sheet, id, fn) {
 	ownItems(character, sheet);
 	fn(character.items.find(it => it.id === id), character.items);
 }
-
-/** Wear or hold an item, or put it away. Only one armor and one shield can be worn. */
-export const toggleWorn = (character, sheet, id, isSameKind) => changeItem(character, sheet, id, (item, items) => {
-	item.isWorn = !item.isWorn;
-	if (item.isWorn) for (const it of items) if (it !== item && it.isWorn && isSameKind(it, item)) it.isWorn = false;
-});
 
 /** Add an item. More of the same from the books are counted together, unless the item has something of its own to keep track of. */
 export function addItem (character, sheet, item) {

@@ -29,9 +29,9 @@ export const isWearable = item => isArmor(item) || isShield(item) || isWeapon(it
 /** When the charges of an item come back, in our words (see RESTS). */
 export const RECHARGES = {dawn: "day", dusk: "day", midnight: "day", restLong: "long", restShort: "short"};
 export const weightOf = items => Math.round(items.reduce((sum, it) => sum + (Number(it.weight) || 0) * it.count, 0) * 100) / 100;
-/** Whether two items can't be worn together: two armors, or two shields. */
-export const isSameSlot = (a, b) => (isArmor(a) && isArmor(b)) || (isShield(a) && isShield(b));
 /** Whether an item does what it does: it is worn or held, and attuned to if it has to be. */
+/** How many items a character can be attuned to at once. */
+export const MAX_ATTUNED = 3;
 export const isActive = item => item.isWorn && (!item.reqAttune || item.isAttuned);
 
 export const COINS = [["pp", 1000], ["gp", 100], ["ep", 50], ["sp", 10], ["cp", 1]];

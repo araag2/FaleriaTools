@@ -309,9 +309,9 @@ export class Reader {
 	/** Without a feature, they are of the race or Aspiration as a whole: that becomes a feature then, which `isPlain` leaves out of the cards. */
 	#addBonuses (rules, source, feature = null) {
 		if (!rules) return;
-		const {bonuses, uses, weapons, unarmed, isSwitch, masteries} = rules;
+		const {bonuses, uses, weapons, unarmed, isSwitch, isOffHandFull, masteries} = rules;
 		if (!feature && (bonuses || uses || weapons || unarmed)) this.features.push(feature = {id: source.id, name: source.label, from: source.label, entries: [], isPlain: true, classLevel: source.level, classId: null});
-		if (feature) Object.assign(feature, {bonuses, uses, weapons, unarmed, isSwitch});
+		if (feature) Object.assign(feature, {bonuses, uses, weapons, unarmed, isSwitch, isOffHandFull});
 		if (!masteries) return;
 		const options = () => [...new Set(this.books.list("item").filter(it => it._isBaseItem && it.mastery).map(it => it.name))].map(name => ({value: lower(name), label: name}));
 		for (const name of this.choose({id: `${source.id}/mastery`, step: source.step, from: source.label, label: "Weapon masteries", kind: "proficiency", count: masteries, options})) this.#grant("mastery", name, source.label);

@@ -19,10 +19,15 @@ async function pReadPicture (file) {
 	return canvas.toDataURL("image/webp", 0.85);
 }
 
-export function drawAbout (session) {
+const typed = (session, key, tag, props = {}) => h(tag, {...props, "value": session.character.details[key] ?? "", "data-key": `details/${key}`, "oninput": evt => session.change(it => { it.details[key] = evt.target.value; }, {key: `details/${key}`})});
+
+/** Fields for longer texts, all of them or those with the `keys`. */
+export const drawTexts = (session, keys = null, rows = 3) => LONG.filter(([key]) => !keys || keys.includes(key)).map(([key, label]) => labelled(label, typed(session, key, "textarea", {rows})));
+
+/** The picture, and what the character looks like in a few words. */
+export function drawLooks (session) {
 	const {character} = session;
 	const {details} = character;
-	const typed = (key, tag, props = {}) => h(tag, {...props, value: details[key] ?? "", oninput: evt => session.change(it => { it.details[key] = evt.target.value; }, {key: `details/${key}`})});
 	const file = h("input", {type: "file", accept: "image/*", hidden: true});
 	file.onchange = async () => {
 		try {
@@ -32,7 +37,7 @@ export function drawAbout (session) {
 			toast("This picture can't be read.");
 		}
 	};
-	return h("div", {class: "about-step"},
+	return [
 		h("div", {class: "picture-row"},
 			portrait(details.picture, character.name),
 			h("div", {class: "buttons"},
@@ -41,8 +46,9 @@ export function drawAbout (session) {
 			),
 			file,
 		),
-		h("div", {class: "fields"}, SHORT.map(([key, label]) => labelled(label, typed(key, "input", {type: "text", ...(key === "alignment" ? {list: "alignments"} : {})})))),
+		h("div", {class: "fields"}, SHORT.map(([key, label]) => labelled(label, typed(session, key, "input", {type: "text", ...(key === "alignment" ? {list: "alignments"} : {})})))),
 		h("datalist", {id: "alignments"}, ALIGNMENTS.map(it => h("option", {value: it}))),
-		h("div", {class: "fields is-long"}, LONG.map(([key, label]) => labelled(label, typed(key, "textarea", {rows: 3})))),
-	);
+	];
 }
+
+export const drawAbout = session => h("div", {class: "about-step"}, drawLooks(session), h("div", {class: "fields is-long"}, drawTexts(session)));

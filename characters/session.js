@@ -28,6 +28,12 @@ export class Session {
 		this.#update({isTyping: !!key});
 	}
 
+	/** Add to the last change, such as what the dice said: undo takes back both together. */
+	amend (fn) {
+		fn(this.character);
+		this.#update({isTyping: false});
+	}
+
 	/** Change how the player looks at the sheet, such as which tab is open: `fn(view)`. Undo leaves it as it is. */
 	look (fn) {
 		fn(this.character.view);

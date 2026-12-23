@@ -1,5 +1,4 @@
-import {ABILITIES, SKILLS, sentence} from "../model/rules.js";
-import {CONDITIONS, TARGETS} from "../model/bonuses.js";
+import {ALL_TARGETS, CONDITIONS, describeAmount, readAmount} from "../model/bonuses.js";
 import {entriesToText, textToEntries} from "../../tools/shared/text.js";
 import {h, icon, iconButton, labelled} from "../../tools/shared/dom.js";
 
@@ -28,12 +27,6 @@ function drawSelect (session, key, label, options, value, set) {
 
 export const checkField = (session, key, label, value, set) => h("label", {class: "check"}, h("input", {"type": "checkbox", "checked": !!value, "data-key": key, "onchange": evt => session.change(it => set(it, evt.target.checked))}), label);
 
-const TARGET_OPTIONS = [
-	...TARGETS,
-	...ABILITIES.map(([id, name]) => [id, name]),
-	...ABILITIES.map(([id, name]) => [`save.${id}`, `${name} saves`]),
-	...Object.keys(SKILLS).map(id => [`skill.${id}`, sentence(id)]),
-];
 const CONDITION_OPTIONS = [[undefined, "Always"], ...CONDITIONS.filter(([id]) => id !== "on")];
 
 /** What something adds to the character's numbers. `find(character)` gives what has the `bonuses`. */
@@ -47,8 +40,8 @@ export function bonusFields (session, key, bonuses = [], find) {
 	return h("div", {class: "field is-wide"},
 		h("span", {class: "label"}, "Bonuses"),
 		bonuses.map((it, i) => h("div", {class: "bonus-row"},
-			drawSelect(session, `${key}/${i}/to`, "To", TARGET_OPTIONS, it.to, (character, val) => { find(character).bonuses[i].to = val; }),
-			h("input", {"type": "text", "value": `${it.value}`, "ariaLabel": "How much", "title": "A number, or a formula with level, prof and str, dex, con, int, wis or cha", "data-key": `${key}/${i}/value`, "onchange": evt => change(list => { list[i].value = evt.target.value.trim().replace(/^\+/, "") || 0; })}),
+			drawSelect(session, `${key}/${i}/to`, "To", ALL_TARGETS, it.to, (character, val) => { find(character).bonuses[i].to = val; }),
+			h("input", {"type": "text", "value": describeAmount(it), "ariaLabel": "How much", "title": "A number, dice such as 1d4, x2, half, advantage, disadvantage, or a formula with level, prof and str, dex, con, int, wis or cha", "data-key": `${key}/${i}/value`, "onchange": evt => change(list => { const {to, when, filter} = list[i]; list[i] = {to, ...readAmount(evt.target.value), ...when && {when}, ...filter && {filter}}; })}),
 			drawSelect(session, `${key}/${i}/when`, "When", CONDITION_OPTIONS, it.when, (character, val) => { find(character).bonuses[i].when = val; }),
 			iconButton("remove", "Remove", () => change(list => { list.splice(i, 1); })),
 		)),

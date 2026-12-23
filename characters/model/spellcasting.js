@@ -105,16 +105,25 @@ function collect (reader, id, list, evaluate) {
 }
 
 /**
- * The dice of a spell, from its text: {dice: "8d6", type: "fire", isHealing}, or null. Cantrips grow with the character's level,
- * and healing often adds the ability modifier.
+ * The dice of a spell, from its text: {dice: "8d6", type: "fire", isHealing}, or null. Cantrips grow with the character's level, others with
+ * the level of the slot, and healing often adds the ability modifier.
  */
-export function readSpellDice ({entries, scalingLevelDice, miscTags, damageInflict}, level, mod) {
+export function readSpellDice ({entries, entriesHigherLevel, level: spellLevel, scalingLevelDice, miscTags, damageInflict}, level, mod, slotLevel = spellLevel) {
 	const text = JSON.stringify(entries ?? []);
 	const scaling = [scalingLevelDice].flat()[0]?.scaling;
 	const isHealing = !damageInflict && !!miscTags?.includes("HL");
 	const reached = scaling && Object.keys(scaling).map(Number).filter(it => it <= Math.max(level, 1));
 	const dice = scaling ? scaling[Math.max(...reached)] : (/\{@damage ([^|}]+)/.exec(text) ?? (isHealing ? /\{@dice ([^|}]+)/.exec(text) : null))?.[1];
 	if (!dice) return null;
+	const [, base, more] = /\{@scale(?:damage|dice) ([^|;}]+)\|[^|}]*\|(\d*d\d+)[|}]/.exec(JSON.stringify(entriesHigherLevel ?? [])) ?? [];
+	const grown = base === dice && slotLevel > spellLevel ? growBy(dice, more, slotLevel - spellLevel) : dice;
 	const plus = isHealing && /spellcasting ability modifier/.test(text) ? mod : 0;
-	return {dice: `${dice}${plus ? ` ${plus < 0 ? "−" : "+"} ${Math.abs(plus)}` : ""}`, type: damageInflict?.length === 1 ? damageInflict[0] : null, isHealing};
+	return {dice: `${grown}${plus ? ` ${plus < 0 ? "−" : "+"} ${Math.abs(plus)}` : ""}`, type: damageInflict?.length === 1 ? damageInflict[0] : null, isHealing};
+}
+
+/** "8d6" with "1d6" more, twice: "10d6". Other dice are added at the end. */
+function growBy (dice, more, times) {
+	const [count, faces] = more.split("d").map(it => Number(it || 1));
+	const [, first, rest] = new RegExp(`^(\\d*)d${faces}\\b(.*)$`).exec(dice) ?? [];
+	return first === undefined ? `${dice} + ${count * times}d${faces}` : `${Number(first || 1) + count * times}d${faces}${rest}`;
 }

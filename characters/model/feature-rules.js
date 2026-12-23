@@ -4,6 +4,7 @@
  *   isSwitch   the feature can be on or off, such as Rage; bonuses with `when: "on"` count while it is on
  *   weapons    {abilities, die, filter, when}: other abilities or damage for weapons
  *   unarmed    {abilities, die, when}: a better unarmed strike
+ *   isOffHandFull   the ability modifier also counts for the damage of the off hand
  *   masteries  how many kinds of weapons the character has mastered
  *   whileOn    what else it gives while it is on, such as resistances
  *   atLevel    {5: {...}}: what replaces the above from a level of the class on
@@ -19,6 +20,7 @@ const ONE_HANDED = "property=!two-handed";
 const fightingStyles = {
 	"Archery": {bonuses: [{to: "attack.ranged", value: 2}]},
 	"Defense": {bonuses: [{to: "ac", value: 1, when: "armor"}]},
+	"Two-Weapon Fighting": {isOffHandFull: true},
 	"Dueling": {bonuses: [{to: "damage.melee", value: 2, filter: ONE_HANDED}]},
 	"Unarmed Fighting": {unarmed: {die: 6}},
 };
