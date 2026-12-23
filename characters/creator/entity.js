@@ -1,20 +1,20 @@
 import {h, icon, logError} from "../../tools/shared/dom.js";
 import {refOf} from "../model/character.js";
 import {bookName, bookShort, entriesOf, factsOf, pGetPicture, pageOf, toText} from "../texts.js";
-import {factList, foldable, linkButton, searchInput} from "../view.js";
+import {factList, linkButton, searchInput} from "../view.js";
 import {drawChoices} from "./choice.js";
 
-/** The steps in which something from the books is picked: an Aspiration, a mortal type, a class, a background. */
+/** The steps in which something from the books is picked: an Aspiration, a mortal type, a background. The class has a file of its own. */
 
 const FEW = 10; // options that need no search
 
 /**
  * A list to pick one from, with the one that is picked next to it. On a phone the list makes way for it.
- * `draw(ent)` shows more about it, below its choices.
+ * `intro(ent)` comes right below its name, and `draw(ent)` below its facts. `isOption` leaves some of them out.
  */
-function drawPicker (session, {kind, step = kind, current, pick, draw, empty}) {
+export function drawPicker (session, {kind, current, pick, intro = () => null, draw, isOption = () => true, empty}) {
 	const {books, ui} = session;
-	const options = books.list(kind);
+	const options = books.list(kind).filter(isOption);
 	const ent = books.get(kind, current);
 	const state = ui[`pick/${kind}`] ??= {search: "", isBrowsing: false};
 	if (!options.length && !ent) return h("p", {class: "note"}, empty);
@@ -36,9 +36,9 @@ function drawPicker (session, {kind, step = kind, current, pick, draw, empty}) {
 					h("button", {type: "button", class: "button change", onclick: () => { state.isBrowsing = true; session.onChange({isTyping: false}); }}, "Change"),
 					linkButton(pageOf(kind, ent)),
 				),
+				intro(ent),
 				drawPicture(kind, ent),
 				factList(factsOf(kind, ent)),
-				drawChoices(session, step),
 				draw(ent),
 			]
 			: h("p", {class: "note only-wide"}, icon("back"), "Pick one from the list to read about it.")),
@@ -60,18 +60,18 @@ function drawPicture (kind, ent) {
 	return box;
 }
 
-const about = (title, entries) => h("section", {class: "about"}, title && h("h3", {}, title), toText(entries));
+const about = entries => h("section", {class: "about"}, toText(entries));
 
 /* ----- The steps ----- */
 
 export function drawStart (session) {
-	const {character} = session;
+	const {character, ui} = session;
 	const isLevelZero = !character.levels.length;
 	const card = (isOn, title, text, onclick) => h("button", {type: "button", class: "big-option", ariaPressed: `${isOn}`, onclick}, h("span", {class: "mark"}, icon("check")), h("strong", {}, title), h("span", {}, text));
 	return [
 		h("div", {class: "big-options"},
-			card(isLevelZero, "Level 0", "Before any class. The character only has an Aspiration, and grows into a class during play.", () => session.change(it => { it.levels = []; })),
-			card(!isLevelZero, "Level 1", "The character has a class. It can also have an Aspiration from before.", () => { if (isLevelZero) session.change(it => { it.levels = [{class: null}]; }); }),
+			card(isLevelZero, "Level 0", "Before any class. The character only has an Aspiration, and grows into a class during play.", () => session.change(it => { ui.levels = it.levels; it.levels = []; })),
+			card(!isLevelZero, "Level 1 or higher", "The character has a class, which is where you set its level. It can also have an Aspiration from before.", () => { if (isLevelZero) session.change(it => { it.levels = ui.levels?.length ? ui.levels : [{class: null}]; }); }),
 		),
 		h("section", {class: "sub-step"},
 			h("header", {},
@@ -83,10 +83,9 @@ export function drawStart (session) {
 			h("p", {class: "hint"}, isLevelZero ? "What the character hopes to become. It gives hit points, proficiencies and equipment until level 1." : "What the character was before level 1. It leaves a small bonus."),
 			drawPicker(session, {
 				kind: "aspiration",
-				step: "start",
 				current: character.aspiration,
 				pick: ref => session.change(it => { it.aspiration = ref; }),
-				draw: ent => about("", entriesOf(ent)),
+				draw: ent => [drawChoices(session, "start"), about(entriesOf(ent))],
 				empty: "There are no Aspirations in the books yet.",
 			}),
 		),
@@ -97,7 +96,7 @@ export const drawRace = session => drawPicker(session, {
 	kind: "race",
 	current: session.character.race,
 	pick: ref => session.change(it => { it.race = ref; }),
-	draw: ent => about("", entriesOf(ent)),
+	draw: ent => [drawChoices(session, "race"), about(entriesOf(ent))],
 	empty: "There are no mortal types in the books.",
 });
 
@@ -105,17 +104,6 @@ export const drawBackground = session => drawPicker(session, {
 	kind: "background",
 	current: session.character.background,
 	pick: ref => session.change(it => { it.background = ref; }),
-	draw: ent => [ent.ability && h("p", {class: "warning"}, "In Faleria, the ability scores and the feat of a background aren't used."), about("", entriesOf(ent))],
+	draw: ent => [drawChoices(session, "background"), ent.ability && h("p", {class: "warning"}, "In Faleria, the ability scores and the feat of a background aren't used."), about(entriesOf(ent))],
 	empty: "There are no backgrounds in the books.",
-});
-
-export const drawClass = session => drawPicker(session, {
-	kind: "class",
-	current: session.character.levels[0].class,
-	pick: ref => session.change(it => { for (const row of it.levels) row.class = ref; }),
-	draw: () => {
-		const features = session.sheet.features.filter(it => it.kind === "class");
-		return !!features.length && h("section", {class: "about"}, h("h3", {}, "What you get"), features.map(it => foldable(it.name, {note: it.level > 1 ? `Level ${it.level}` : "", draw: () => toText(it.entries), isOpen: true})));
-	},
-	empty: "There are no classes in the books.",
 });

@@ -4,14 +4,14 @@ import {TURN, dash, endCombat, movementOf, removeEntry, riddenBy, setMoved, setR
 import {attack, drawBar, use} from "./use.js";
 import {canUse, changeItem, heal, leaveForm, leftOf, nextRound, removeItem, startBuff, toggleCondition} from "../model/play.js";
 import {POINTS_ID, costOf} from "../model/spellcasting.js";
-import {sentence} from "../model/rules.js";
+import {sentence, spellLevelName} from "../model/rules.js";
 import {attacksFor, chargedItems, describeAttack, extraBonusActions, showAttack, spellsFor, standardActions} from "./actions.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
 import {drawIcon, showItem} from "./items.js";
 import {glyph, signed} from "../view.js";
 import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js";
 import {rollAmount, rollCheck} from "../rolls.js";
-import {schoolOf, shortSpell, spellLevelName, toPlain, toText} from "../texts.js";
+import {schoolOf, shortSpell, toPlain, toText} from "../texts.js";
 import {showDetails, showEntry} from "../details.js";
 import {spellMarks, useMark} from "../marks.js";
 import {mountsOf, rideOn, summonActs} from "./summons.js";

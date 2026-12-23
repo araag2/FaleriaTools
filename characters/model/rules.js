@@ -51,6 +51,8 @@ export const isBonusPossible = (bonus, others = []) => ["", "1", "2", "1,1"].inc
 
 export const modifier = score => Math.floor((score - 10) / 2);
 export const proficiencyBonus = level => 2 + Math.floor((Math.max(level, 1) - 1) / 4);
+const SPELL_LEVELS = ["Cantrip", "1st level", "2nd level", "3rd level"];
+export const spellLevelName = level => SPELL_LEVELS[level] ?? `${level}th level`;
 /** What a hit die gives when it isn't rolled. */
 export const averageOf = faces => faces / 2 + 1;
 
@@ -85,6 +87,9 @@ export function atLevel (progression, level) {
 	const reached = Object.keys(progression ?? {}).map(Number).filter(it => it <= level);
 	return reached.length ? progression[Math.max(...reached)] : 0;
 }
+
+/** The level at which a book's progression starts to give something. */
+export const firstLevel = progression => Array.isArray(progression) ? progression.findIndex(it => it) + 1 : Math.min(...Object.keys(progression).map(Number));
 
 /** The scores a class needs for multiclassing: one of each group. The 2024 classes need 13 in their primary abilities. */
 export function requirementsOf (ent) {

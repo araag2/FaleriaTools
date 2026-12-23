@@ -1,10 +1,17 @@
 import {TABS, drawCards} from "./cards.js";
 import {drawHead, pChangeHitPoints} from "./head.js";
 import {glyph, redraw} from "../view.js";
-import {h, icon, iconButton, menuButton} from "../../tools/shared/dom.js";
+import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js";
 import {addSpells} from "./spells.js";
 import {hitPointsOf} from "../model/play.js";
+import {levelDown} from "../model/levels.js";
 import {themeButton} from "../../tools/shared/theme.js";
+
+function takeLevelBack (session) {
+	const {level} = session.sheet;
+	session.change(levelDown);
+	toast(`Level ${level} is gone. What you picked for it comes back with it.`, ["Undo", () => session.undo()]);
+}
 
 /** The character sheet: a bar with the tabs, the character's state, and the cards of the open tab. Gives the function that draws it again after a change. */
 export function showSheet (root, session, {go, id}) {
@@ -30,6 +37,7 @@ export function showSheet (root, session, {go, id}) {
 		themeButton(),
 		menuButton(icon("more"), () => [
 			["Edit choices", () => go(id, "create")],
+			!!session.character.levels.length && [`Take back level ${session.character.levels.length}`, () => takeLevelBack(session)],
 			!session.sheet.spellcasting.sources.length && ["Add a spell", () => addSpells(session)],
 			[session.character.view.isRollOff ? "Roll dice by tapping numbers" : "Don't roll dice in the app", () => session.look(view => { view.isRollOff = !view.isRollOff; })],
 			["Export as a file", () => session.store.pExport(id)],

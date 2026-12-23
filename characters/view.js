@@ -43,8 +43,8 @@ export function foldable (name, {note = "", draw, isOpen = false, onToggle = () 
 /** A link to the page of an entry on the site, in a new tab. */
 export const linkButton = href => href && h("a", {class: "icon-button", href, target: "_blank", rel: "noopener", title: "Open in FaleriaTools", ariaLabel: "Open in FaleriaTools"}, icon("site"));
 
-/** One of a few: [[id, label]]. */
-export const segments = (options, current, pick) => h("div", {class: "segments", role: "tablist"}, options.map(([id, label]) => h("button", {"type": "button", "role": "tab", "ariaSelected": `${id === current}`, "data-key": `segment/${id}`, "onclick": () => pick(id)}, label)));
+/** One of a few: [[id, label]]. `key` tells several of them on a page apart. */
+export const segments = (options, current, pick, {key = "segment"} = {}) => h("div", {class: "segments", role: "tablist"}, options.map(([id, label]) => h("button", {"type": "button", "role": "tab", "ariaSelected": `${id === current}`, "data-key": `${key}/${id}`, "onclick": () => pick(id)}, label)));
 
 /** A search above a list. `onSearch` gets what is typed, in lower case. */
 export const searchInput = (placeholder, value, onSearch, props = {}) => h("div", {class: "search"}, icon("search"), h("input", {type: "search", placeholder, ariaLabel: placeholder, value, oninput: evt => onSearch(evt.target.value.trim().toLowerCase()), ...props}));

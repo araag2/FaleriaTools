@@ -6,6 +6,7 @@ import {glyph, portrait, signed} from "../view.js";
 import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js";
 import {DAMAGE, HEAL, drawHitPointBar, pAskAmount} from "./hit-points.js";
 import {pShowLink, showEntry, showNumber} from "../details.js";
+import {MAX_LEVEL} from "../model/levels.js";
 import {drawPips} from "./uses.js";
 import {endConcentration} from "../model/lasting.js";
 import {restButtons} from "./rests.js";
@@ -37,7 +38,10 @@ export function drawHead (session, {go, id}) {
 				h("h1", {}, character.name || "Unnamed character"),
 				h("p", {}, sheet.title),
 				h("p", {class: "hint"}, [sheet.race?.name, sheet.background?.name].filter(Boolean).join(" · ")),
-				!!left && h("button", {type: "button", class: "text-button to-choose", onclick: () => go(id, "create")}, `${left} left to choose`, icon("open")),
+				h("div", {class: "who-links"},
+					sheet.level < MAX_LEVEL && h("button", {"type": "button", "class": "text-button", "data-key": "level-up", "onclick": () => { session.ui.levelUp = null; go(id, "level"); }}, glyph("arrow-up"), "Level up"),
+					!!left && h("button", {type: "button", class: "text-button", onclick: () => go(id, "create")}, `${left} left to choose`, icon("open")),
+				),
 			),
 		),
 		hitPointsOf(character, sheet) || !sheet.hp.value ? drawHitPoints(session) : h("div", {class: "dying"}, drawHitPoints(session), drawDeathSaves(session)),

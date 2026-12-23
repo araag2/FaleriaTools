@@ -1,4 +1,4 @@
-import {bookShort, schoolOf, shortSpell, spellLevelName} from "../texts.js";
+import {bookShort, schoolOf, shortSpell} from "../texts.js";
 import {buffsOf} from "../model/buffs.js";
 import {roundsOf} from "../model/lasting.js";
 import {castSpell, getUsableSlots, leftOf, setSlots, setUsed, startBuff} from "../model/play.js";
@@ -8,7 +8,7 @@ import {drawChoice, toggle} from "../creator/choice.js";
 import {goBack, showDetails, showEntry, showNumber} from "../details.js";
 import {h, icon, menuButton, toast} from "../../tools/shared/dom.js";
 import {describeCost, drawBar, isInCombat, use} from "./use.js";
-import {ABILITY_NAMES} from "../model/rules.js";
+import {ABILITY_NAMES, spellLevelName} from "../model/rules.js";
 import {drawPips, drawStepper, pAskLeft} from "./uses.js";
 import {bonusesOn, costOf, readSpellDice} from "../model/spellcasting.js";
 import {refOf} from "../model/character.js";

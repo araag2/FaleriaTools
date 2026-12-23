@@ -1,4 +1,4 @@
-import {ABILITY_NAMES, requirementsOf, sentence} from "./model/rules.js";
+import {ABILITY_NAMES, requirementsOf, sentence, spellLevelName} from "./model/rules.js";
 import {colored} from "../tools/shared/symbols.js";
 import {DAMAGE_TYPES} from "./model/equipment.js";
 import {h} from "../tools/shared/dom.js";
@@ -137,8 +137,6 @@ const FACTS = {
 export const factsOf = (kind, ent) => (FACTS[kind]?.(ent) ?? []).filter(([, val]) => val);
 
 export const schoolOf = spell => Parser.spSchoolAbvToFull(spell.school).toLowerCase();
-const ORDINALS = ["Cantrip", "1st level", "2nd level", "3rd level"];
-export const spellLevelName = level => ORDINALS[level] ?? `${level}th level`;
 
 export const speedOf = ent => plainOf(Parser.getSpeedString(ent));
 

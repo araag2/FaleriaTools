@@ -1,6 +1,7 @@
 import {h, logError} from "../tools/shared/dom.js";
 import {Books} from "./books.js";
 import {showCreator} from "./creator/creator.js";
+import {showLevelUp} from "./creator/level-up.js";
 import {followLinks, refreshDetails} from "./details.js";
 import {pShowList} from "./list.js";
 import {newCharacter} from "./model/character.js";
@@ -10,7 +11,7 @@ import {showSheet} from "./sheet/sheet.js";
 import {Store} from "./store.js";
 
 /**
- * The character app. The address says what is shown: nothing for the list, #<id> for a sheet, and #<id>/create/<step> for the creator.
+ * The character app. The address says what is shown: nothing for the list, #<id> for a sheet, #<id>/create/<step> for the creator, and #<id>/level to level up.
  */
 
 const root = document.body;
@@ -35,7 +36,7 @@ async function pShow () {
 		if (location.hash.slice(1).split("/")[0] !== id) return; // the user went elsewhere meanwhile
 		session = new Session(character ?? {...newCharacter(), id, levels: [{class: null}]}, {books, store, onChange: () => {}});
 	}
-	const show = view === "create" ? showCreator : showSheet;
+	const show = {create: showCreator, level: showLevelUp}[view] ?? showSheet;
 	const draw = show(root, session, {step, go, id});
 	session.onChange = how => { draw(how); refreshDetails(how); };
 	document.title = `${session.character.name || "New character"} · Faleria Characters`;

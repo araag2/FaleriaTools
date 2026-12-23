@@ -1,11 +1,10 @@
-import {POINT_COSTS} from "../model/rules.js";
+import {POINT_COSTS, spellLevelName} from "../model/rules.js";
 import {POINTS_ID} from "../model/spellcasting.js";
 import {drawStepper} from "./uses.js";
 import {goBack, showDetails} from "../details.js";
 import {h, toast} from "../../tools/shared/dom.js";
 import {leftOf, pointsFromSlot, recoverSlot, slotFromPoints, spend, spentSlots} from "../model/play.js";
 import {describeCost, use, useFeature} from "./use.js";
-import {spellLevelName} from "../texts.js";
 
 /** Getting spell slots back with a feature, and turning points into slots and slots into points. */
 

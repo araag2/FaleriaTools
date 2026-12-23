@@ -1,5 +1,6 @@
 import {drawAbout} from "./about.js";
-import {drawBackground, drawClass, drawRace, drawStart} from "./entity.js";
+import {drawBackground, drawRace, drawStart} from "./entity.js";
+import {drawClass} from "./class.js";
 import {drawEquipment} from "./equipment.js";
 import {drawSpells} from "./spells.js";
 import {drawStats} from "./stats.js";

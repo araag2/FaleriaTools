@@ -1,13 +1,13 @@
 import {h, icon, iconButton, pAskText, toast} from "../../tools/shared/dom.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
-import {ABILITY_NAMES, sentence} from "../model/rules.js";
-import {bookShort, entriesOf, factsOf, pageOf, schoolOf, shortSpell, spellLevelName, toText} from "../texts.js";
-import {factList, linkButton, searchInput} from "../view.js";
+import {ABILITIES, ABILITY_NAMES, sentence, spellLevelName} from "../model/rules.js";
+import {bookShort, entriesOf, factsOf, pageOf, schoolOf, shortSpell, toText} from "../texts.js";
+import {factList, linkButton, searchInput, segments} from "../view.js";
 import {spellMarks} from "../marks.js";
 
 /**
  * Draws any choice (see model/choices.js): chips for names, rows with a text for features, feats and spells, and dropdowns for items.
- * The creator, and later leveling up, only have to say which choices they show.
+ * The creator and leveling up only have to say which choices they show.
  */
 
 const FEW = 8; // options that need no search
@@ -17,8 +17,8 @@ export function drawChoice (choice, session, {isUntitled = false} = {}) {
 	const {label, count, picked, missing, isOptional, kind} = choice;
 	const options = choice.options();
 	const isDone = !missing && !isOptional;
-	const progress = kind === "way" ? "" : isOptional ? "Optional" : count > 1 ? `${picked.length} of ${count}` : missing ? "Choose one" : "";
-	const body = kind === "item" ? drawItems : ["equipment", "way"].includes(kind) ? drawSets : options.some(it => it.ent) || kind === "spell" ? drawRows : options.length > MANY_NAMES ? drawNames : drawChips;
+	const progress = kind === "way" ? "" : kind === "asi" ? (missing ? "+2 to one, +1 to two, or a feat" : "Chosen") : isOptional ? "Optional" : count > 1 ? `${picked.length} of ${count}` : missing ? "Choose one" : "";
+	const body = kind === "item" ? drawItems : ["equipment", "way"].includes(kind) ? drawSets : kind === "asi" ? drawIncrease : options.some(it => it.ent) || kind === "spell" ? drawRows : options.length > MANY_NAMES ? drawNames : drawChips;
 	return h("section", {class: `choice ${missing ? "is-open" : ""}`},
 		(!isUntitled || !!missing) && h("header", {}, !isUntitled && h("h2", {}, label), h("span", {class: `progress ${isDone ? "is-done" : ""}`}, isDone && !!progress && icon("check"), progress)),
 		body(choice, session, options),
@@ -28,11 +28,13 @@ export function drawChoice (choice, session, {isUntitled = false} = {}) {
 /** The choices of a step. */
 export const drawChoices = (session, step, isLike = () => true) => session.sheet.choices.filter(it => it.step === step && isLike(it)).map(it => drawChoice(it, session));
 
+const canToggle = ({count, picked, canExceed}, value) => picked.includes(value) || count === 1 || picked.length < count || canExceed;
+
 /** Pick an option, or take it back. */
-export function toggle ({id, count, picked, canExceed}, session, value) {
+export function toggle (choice, session, value) {
+	const {id, count, picked} = choice;
 	if (picked.includes(value)) session.pick(id, picked.filter(it => it !== value));
-	else if (count === 1) session.pick(id, [value]);
-	else if (picked.length < count || canExceed) session.pick(id, [...picked, value]);
+	else if (canToggle(choice, value)) session.pick(id, count === 1 ? [value] : [...picked, value]);
 	else toast(`You already have ${count} of ${count}. Take one back first.`);
 }
 
@@ -96,6 +98,35 @@ function drawNames (choice, session, options) {
 	];
 }
 
+/* ----- Stats or a feat ----- */
+
+/** +2 to one stat or +1 to two, or a feat. A stat that is picked twice gets +2. */
+function drawIncrease (choice, session, options) {
+	const {id, picked} = choice;
+	const {ui, sheet} = session;
+	const key = `${id}/how`;
+	const isFeat = picked.some(it => it.includes("|")) || (ui[key] === "feat" && !picked.length);
+	const setHow = how => {
+		ui[key] = how;
+		if (picked.length) session.pick(id, []);
+		else session.onChange({isTyping: false});
+	};
+	const stat = ([ability, name]) => {
+		const {score, max} = sheet.abilities[ability];
+		const [given, others] = [picked.filter(it => it === ability), picked.filter(it => it !== ability)];
+		const button = value => {
+			const isOn = given.length === value;
+			const isOff = !isOn && (others.length + value > 2 || score - given.length + value > max);
+			return h("button", {"type": "button", "ariaPressed": `${isOn}`, "disabled": isOff, "data-key": `${id}/${ability}/${value}`, "onclick": () => session.pick(id, isOn ? others : [...others, ...Array(value).fill(ability)])}, `+${value}`);
+		};
+		return h("div", {class: "raise"}, colored(h("span", {class: "raise-name"}, symbol("ability", name), name), "ability", name), h("b", {}, score), h("div", {class: "stat-bonus", role: "group", ariaLabel: name}, button(1), button(2)));
+	};
+	return [
+		segments([["stats", "Raise stats"], ["feat", "Take a feat"]], isFeat ? "feat" : "stats", setHow, {key}),
+		isFeat ? drawRows(choice, session, options) : h("div", {class: "raises"}, ABILITIES.map(stat)),
+	];
+}
+
 /* ----- Dropdowns ----- */
 
 function drawSelects ({id, picked, count, label}, session, options, {isOnce = false} = {}) {
@@ -121,7 +152,8 @@ const PAGE_KINDS = {optionalfeature: "optionalfeature", feat: "feat", spell: "sp
 function drawRows (choice, session, options) {
 	const {id, picked, count, kind} = choice;
 	if (!options.length) return h("p", {class: "hint"}, session.books.isLoaded(kind === "spell" ? "spell" : "class") ? "There is nothing to choose from yet." : "Loading the spells...");
-	const ui = session.ui[id] ??= {search: "", open: new Set(), isBrowsing: false};
+	const ui = session.ui[id] ??= {search: "", open: new Set(), isBrowsing: false, rows: new Map()};
+	ui.choice = choice; // rows are kept, and what is picked changes
 	const isLong = options.length > FEW;
 	const isListShown = !isLong || picked.length < count || ui.isBrowsing;
 
@@ -130,7 +162,7 @@ function drawRows (choice, session, options) {
 		const isPicked = picked.includes(value);
 		const isOpen = ui.open.has(value) || (isPicked && count === 1);
 		const info = kind === "spell" ? drawSpellInfo(ent) : note ?? (isLong && ent.source ? bookShort(ent.source) : "");
-		const main = h("button", {type: "button", class: "option-main", ariaPressed: `${isPicked}`, "data-key": `${id}/${value}`, onclick: () => { ui.isBrowsing = false; toggle(choice, session, value); }}, h("span", {class: "mark"}, icon("check")), h("span", {class: "option-name"}, label), h("span", {class: "option-info"}, info));
+		const main = h("button", {type: "button", class: "option-main", ariaPressed: `${isPicked}`, "data-key": `${id}/${value}`, onclick: () => { ui.isBrowsing &&= !canToggle(ui.choice, value); toggle(ui.choice, session, value); }}, h("span", {class: "mark"}, icon("check")), h("span", {class: "option-name"}, label), h("span", {class: "option-info"}, info));
 		const el = h("div", {class: `option-row ${isPicked ? "is-picked" : ""} ${isUnmet ? "is-unmet" : ""}`, "data-name": label.toLowerCase()}, main);
 		const text = () => h("div", {class: "option-text"}, factList(factsOf(kind, ent)), toText(entriesOf(ent)), ent.entriesHigherLevel && toText(ent.entriesHigherLevel));
 		// A feature that has no page of its own is on the page of its class
@@ -150,6 +182,13 @@ function drawRows (choice, session, options) {
 		return el;
 	};
 
+	/** Lists can be long, so the rows that aren't picked are kept for the next time the page is drawn. */
+	const keptRow = option => {
+		const key = [option.value, option.isUnmet, option.note].join();
+		if (!ui.rows.has(key)) ui.rows.set(key, row(option));
+		return ui.rows.get(key);
+	};
+
 	const chosen = options.filter(it => picked.includes(it.value));
 	if (!isListShown) return h("div", {class: "option-rows"}, chosen.map(row), h("button", {type: "button", class: "text-button", onclick: () => { ui.isBrowsing = true; session.onChange({isTyping: false}); }}, "Change"));
 	if (!isLong) return h("div", {class: "option-rows"}, options.map(row));
@@ -158,7 +197,7 @@ function drawRows (choice, session, options) {
 	const rest = options.filter(it => !picked.includes(it.value));
 	const levels = kind === "spell" ? [...new Set(rest.map(it => it.ent.level))].sort((a, b) => a - b) : [];
 	const groups = (levels.length > 1 ? levels.map(level => [spellLevelName(level), rest.filter(it => it.ent.level === level)]) : [["", rest]])
-		.map(([title, list]) => h("div", {class: "option-group"}, title && h("h3", {}, title), list.map(row)));
+		.map(([title, list]) => h("div", {class: "option-group"}, title && h("h3", {}, title), list.map(keptRow)));
 	const none = h("p", {class: "hint", hidden: true}, "Nothing with that name.");
 	const filter = txt => {
 		ui.search = txt;
@@ -169,7 +208,7 @@ function drawRows (choice, session, options) {
 		none.hidden = groups.some(it => !it.hidden);
 	};
 	const search = searchInput(kind === "spell" ? "Search spells" : "Search", ui.search, filter, {"data-key": `${id}/search`});
-	if (ui.search) filter(ui.search);
+	filter(ui.search);
 	return h("div", {class: "option-rows"}, chosen.map(row), search, h("div", {"class": "option-list", "data-scroll": id}, groups, none));
 }
 

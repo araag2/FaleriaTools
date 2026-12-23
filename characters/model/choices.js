@@ -1,14 +1,15 @@
 import {classesOf, refOf, subclassRef} from "./character.js";
 import {matchesWeapon} from "./equipment.js";
 import {featureRules, rulesAt} from "./feature-rules.js";
-import {ABILITIES, ABILITY_NAMES, SKILLS, TOOLS, atLevel, sentence} from "./rules.js";
+import {ABILITIES, ABILITY_NAMES, SKILLS, TOOLS, atLevel, firstLevel, sentence} from "./rules.js";
 
 /**
  * Reads what a character is made of: the features it has, what those give, and every choice there is to make.
  *
- * A choice: {id, step, from, label, kind, count, options, picked, isOptional, allowsOther}
+ * A choice: {id, step, from, at, label, kind, count, options, picked, isOptional, allowsOther}
  *  id       where its picks are stored in the character. It must stay the same when the character levels up
  *  step     the step of the creator that shows it: start, race, class, background, spells, equipment
+ *  at       the level of the class that it comes with
  *  options  a function, as some are long: [{value, label, note, ent, isUnmet}]. A value of an entry is its ref ("Alert|PHB")
  *  kind     how to show it: "feat" and "spell" have long lists, "asi" is a stat increase or a feat, "way" is one or the other
  *  usual    what counts until something is picked
@@ -70,12 +71,13 @@ export class Reader {
 
 	/* ----- Choices ----- */
 
-	/** Ask for something, and give what is picked so far. Picks beyond the count stay stored: they return with the level they came with. With `canExceed`, they all count. */
-	choose ({id, count = 1, usual = null, ...choice}) {
+	/** Ask for something, and give what is picked so far. Picks beyond the count stay stored: they return with the level they came with. With `canExceed`, they all count.
+	 * `source` is where it comes from, {step, label, at}. */
+	choose ({id, count = 1, usual = null, ...choice}, {step, label: from, at = 1} = {}) {
 		const all = this.character.picks[id] ?? (usual ? [usual] : []);
 		const picked = choice.canExceed ? all : all.slice(0, count);
 		const missing = choice.isOptional ? 0 : Math.max(0, count - picked.length);
-		this.choices.push({count, missing, ...choice, id, picked});
+		this.choices.push({step, from, at, count, missing, ...choice, id, picked});
 		return picked;
 	}
 
@@ -109,7 +111,7 @@ export class Reader {
 		const source = {id: "race", step: "race", label: ent.name, level: this.level};
 		const speeds = typeof ent.speed === "number" ? {walk: ent.speed} : ent.speed ?? {walk: 30};
 		for (const [kind, feet] of Object.entries(speeds)) if (kind !== "choose") this.speeds[kind] = feet === true ? speeds.walk : feet;
-		if (ent.size?.length > 1) this.choose({id: "race/size", step: "race", from: ent.name, label: "Size", options: () => ent.size.map(it => ({value: it, label: {T: "Tiny", S: "Small", M: "Medium", L: "Large"}[it] ?? it}))});
+		if (ent.size?.length > 1) this.choose({id: "race/size", label: "Size", options: () => ent.size.map(it => ({value: it, label: {T: "Tiny", S: "Small", M: "Medium", L: "Large"}[it] ?? it}))}, source);
 		// Its ability score bonuses are left out on purpose: in Faleria, they are the same for everyone
 		this.#readGrants(ent, source);
 		// A subrace is a race of its own here, with what it and its race do
@@ -153,12 +155,10 @@ export class Reader {
 		if (subclassLevel && subclassLevel <= level) {
 			const [picked] = this.choose({
 				id: `${source.id}/subclass`,
-				step: "class",
-				from: ent.name,
 				label: ent.subclassTitle ?? "Subclass",
 				kind: "subclass",
 				options: () => this.books.subclasses(ref).map(it => ({value: subclassRef(it), label: it.name, ent: it})),
-			});
+			}, {...source, at: subclassLevel});
 			cls.subclass = picked ? this.books.subclass(ref, picked) : null;
 			if (picked && !cls.subclass) this.missing.push({kind: "subclass", ref: picked});
 		}
@@ -168,7 +168,7 @@ export class Reader {
 		for (const feature of features) {
 			if (feature.isClassFeatureVariant || (feature.gainSubclassFeature && !feature.gainSubclassFeatureHasContent)) continue;
 			if (/^ability score improvement$/i.test(feature.name)) this.#chooseIncrease(feature.level, source);
-			else this.#addFeature(feature, source, {kind: "class", ent: feature, all: featureRules.class[ref], hasProgression: !!ent.optionalfeatureProgression});
+			else this.#addFeature(feature, {...source, at: feature.level}, {kind: "class", ent: feature, all: featureRules.class[ref], hasProgression: !!ent.optionalfeatureProgression});
 		}
 		if (optional.length) this.#chooseOptionalFeatures(optional, source, ref);
 		this.#readSpells(ent.additionalSpells, source);
@@ -185,7 +185,7 @@ export class Reader {
 			const inner = (group.entries ?? []).filter(it => it.name && it.level);
 			for (const feature of inner.length ? inner : [group]) {
 				if (feature.isClassFeatureVariant) continue;
-				this.#addFeature({...feature, name: feature.name ?? ent.name}, source, {kind: "class", ent: feature, all, hasProgression: !!ent.optionalfeatureProgression});
+				this.#addFeature({...feature, name: feature.name ?? ent.name}, {...source, at: feature.level}, {kind: "class", ent: feature, all, hasProgression: !!ent.optionalfeatureProgression});
 			}
 		}
 		this.#readSpells(ent.additionalSpells, source);
@@ -207,26 +207,25 @@ export class Reader {
 		for (const {name, featureType, progression} of ent.optionalfeatureProgression ?? []) {
 			const count = atLevel(progression, source.level);
 			if (!count) continue;
+			const own = {...source, at: firstLevel(progression)};
 			const isLike = it => [it.featureType].flat().some(type => featureType.includes(type));
 			const id = `${source.id}/${name}`;
 			const picked = this.choose({
 				id,
-				step: "class",
-				from: source.label,
 				label: name,
 				kind: "option",
 				count,
 				options: () => this.books.list("optionalfeature").filter(isLike).flatMap(it => this.#optionsFrom(it)).map(it => ({...it, isUnmet: !this.#isMet(it.ent, source.level) || it.level > source.level})),
-			});
+			}, own);
 			for (const ref of picked) {
 				const option = this.#find("optionalfeature", ref);
-				if (option) this.#addWhole(this.#copyOf(option, ref), {...source, id: `${id}/${ref}`, label: name}, "optionalfeature", ref);
+				if (option) this.#addWhole(this.#copyOf(option, ref), {...own, id: `${id}/${ref}`, label: name}, "optionalfeature", ref);
 			}
 		}
 		for (const {name, category, progression} of ent.featProgression ?? []) {
 			const count = atLevel(progression, source.level);
 			const categories = [category].flat();
-			if (count) this.#chooseFeat({id: `${source.id}/${name}`, label: name, count, options: it => categories.includes(it.category)}, source);
+			if (count) this.#chooseFeat({id: `${source.id}/${name}`, label: name, count, options: it => categories.includes(it.category)}, {...source, at: firstLevel(progression)});
 		}
 	}
 
@@ -248,7 +247,7 @@ export class Reader {
 	#chooseOptionalFeatures (features, source, ref) {
 		const id = `${source.id}/optional`;
 		const options = features.map(it => ({value: `${it.name}|${it.level}`, label: it.name, note: `Level ${it.level}`, ent: it}));
-		const picked = this.choose({id, step: "class", from: source.label, label: "Optional features", kind: "option", count: options.length, isOptional: true, options: () => options});
+		const picked = this.choose({id, label: "Optional features", kind: "option", count: options.length, isOptional: true, options: () => options}, source);
 		for (const {value, ent} of options) if (picked.includes(value)) this.#addFeature(ent, source, {kind: "class", ent, all: featureRules.class[ref]});
 	}
 
@@ -260,15 +259,16 @@ export class Reader {
 		this.choices.push({
 			id,
 			step: "class",
+			at: level,
 			from: source.label,
-			label: `Level ${level}: stats or a feat`,
+			label: "Stats or a feat",
 			kind: "asi",
 			count: isFeat ? 1 : 2,
 			picked: picks,
 			missing: isFeat ? 0 : Math.max(0, 2 - picks.length),
 			options: () => this.#featOptions(),
 		});
-		if (isFeat) this.#readFeat(picks[0], {...source, id});
+		if (isFeat) this.#readFeat(picks[0], {...source, id, at: level});
 		else for (const ability of picks) this.increases.push({ability, value: 1, max: 20, from: `${source.label} ${level}`});
 	}
 
@@ -282,7 +282,7 @@ export class Reader {
 
 	/** `options` are refs, or tell which feats can be picked. */
 	#chooseFeat ({id, label, count = 1, options}, source) {
-		const picked = this.choose({id, step: source.step, from: source.label, label, kind: "feat", count, options: () => this.#featOptions(options)});
+		const picked = this.choose({id, label, kind: "feat", count, options: () => this.#featOptions(options)}, source);
 		for (const ref of picked) this.#readFeat(ref, {...source, id});
 	}
 
@@ -297,7 +297,7 @@ export class Reader {
 		const {from, count = 1, amount = 1} = ability.choose ?? {};
 		for (const [id] of ABILITIES) if (ability[id]) this.increases.push({ability: id, value: ability[id], max, from: ent.name});
 		if (!from) return;
-		const picked = this.choose({id: `${own.id}/ability`, step: source.step, from: ent.name, label: `+${amount} to`, count, options: () => from.map(it => ({value: it, label: ABILITY_NAMES[it]}))});
+		const picked = this.choose({id: `${own.id}/ability`, label: `+${amount} to`, count, options: () => from.map(it => ({value: it, label: ABILITY_NAMES[it]}))}, own);
 		for (const id of picked) this.increases.push({ability: id, value: amount, max, from: ent.name});
 	}
 
@@ -353,7 +353,7 @@ export class Reader {
 		}
 		if (!masteries) return;
 		const options = () => [...new Set(this.books.list("item").filter(it => it._isBaseItem && it.mastery).map(it => it.name))].map(name => ({value: lower(name), label: name}));
-		for (const name of this.choose({id: `${source.id}/mastery`, step: source.step, from: source.label, label: "Weapon masteries", kind: "proficiency", count: masteries, options})) this.#grant("mastery", name, source.label);
+		for (const name of this.choose({id: `${source.id}/mastery`, label: "Weapon masteries", kind: "proficiency", count: masteries, options}, source)) this.#grant("mastery", name, source.label);
 	}
 
 	/** "Choose one of the following" inside the text of a feature. What is picked becomes a feature of its own. */
@@ -373,7 +373,7 @@ export class Reader {
 		if (hasProgression && found.entries.some(it => it.source)) return; // a list of optional features, which the class already lets the player pick
 		const options = found.entries.filter(it => it.name);
 		const id = `${feature.id}/option`;
-		const picked = this.choose({id, step: source.step, from: source.label, label: feature.name, kind: "option", count: found.count, options: () => options.map(it => ({value: it.name, label: it.name, ent: it}))});
+		const picked = this.choose({id, label: feature.name, kind: "option", count: found.count, options: () => options.map(it => ({value: it.name, label: it.name, ent: it}))}, source);
 		for (const option of options) {
 			if (picked.includes(option.name)) this.#addFeature(option, {...source, id: feature.id}, {kind, ent: {...option, level: feature.level, source: feature.book}, rules: featureRules.option[`${feature.name}/${option.name}`]});
 		}
@@ -403,7 +403,7 @@ export class Reader {
 			if (typeof it === "string") this.#grant(kind, it, source.label);
 			else if (it.choose) {
 				const label = {resist: "Resistance", immune: "Immunity"}[kind] ?? sentence(kind);
-				const picked = this.choose({id: `${source.id}/${kind}`, step: source.step, from: source.label, label, count: it.choose.count ?? 1, options: () => it.choose.from.map(name => ({value: name, label: sentence(name)}))});
+				const picked = this.choose({id: `${source.id}/${kind}`, label, count: it.choose.count ?? 1, options: () => it.choose.from.map(name => ({value: name, label: sentence(name)}))}, source);
 				picked.forEach(name => this.#grant(kind, name, source.label));
 			}
 		}
@@ -415,7 +415,7 @@ export class Reader {
 		let [given] = list;
 		if (list.length > 1) {
 			const options = list.map((it, i) => ({value: `${i}`, label: describe(it)}));
-			const [picked] = this.choose({id: `${source.id}/${key}/which`, step: source.step, from: source.label, label: KIND_LABELS[kind] ?? "Proficiencies", options: () => options});
+			const [picked] = this.choose({id: `${source.id}/${key}/which`, label: KIND_LABELS[kind] ?? "Proficiencies", options: () => options}, source);
 			if (picked === undefined) return;
 			given = list[picked] ?? {};
 		}
@@ -431,7 +431,7 @@ export class Reader {
 	#chooseProficiencies ({kind, from, filter, count, id, label = null}, source) {
 		const options = () => filter ? this.books.list("item").filter(it => it._isBaseItem && it.weaponCategory && matchesWeapon(it, filter)).map(it => ({value: `weapon/${lower(it.name)}`, label: it.name})) : from.flatMap(it => this.#proficiencyOptions(kind, it));
 		label ??= ANY_LABELS[from?.[0]] ?? (from?.length > 1 && from.every(it => it.startsWith("any")) ? "Skills or tools" : KIND_LABELS[kind] ?? "Proficiencies");
-		const picked = this.choose({id, step: source.step, from: source.label, label, kind: "proficiency", count, options, allowsOther: kind === "language" || kind === "tool" ? kind : null});
+		const picked = this.choose({id, label, kind: "proficiency", count, options, allowsOther: kind === "language" || kind === "tool" ? kind : null}, source);
 		for (const it of picked) {
 			const at = it.indexOf("/");
 			this.#grant(kind === "expertise" ? "expertise" : it.slice(0, at), it.slice(at + 1), source.label);
@@ -462,12 +462,12 @@ export class Reader {
 		let list = groups;
 		if (groups.length > 1) {
 			const options = groups.map((it, i) => ({value: it.name ?? `${i}`, label: it.name ?? `List ${i + 1}`}));
-			const [picked] = this.choose({id: `${source.id}/spells/which`, step: source.step, from: source.label, label: "Spells of", options: () => options});
+			const [picked] = this.choose({id: `${source.id}/spells/which`, label: "Spells of", options: () => options}, source);
 			list = groups.filter((it, i) => options[i].value === picked);
 		}
 		for (const group of list) {
 			let {ability = null} = group;
-			if (ability?.choose) [ability = null] = this.choose({id: `${source.id}/spells/ability`, step: source.step, from: source.label, label: "Spellcasting ability", options: () => group.ability.choose.map(it => ({value: it, label: ABILITY_NAMES[it]}))});
+			if (ability?.choose) [ability = null] = this.choose({id: `${source.id}/spells/ability`, label: "Spellcasting ability", options: () => group.ability.choose.map(it => ({value: it, label: ABILITY_NAMES[it]}))}, source);
 			for (const mode of ["innate", "known", "prepared", "expanded"]) {
 				for (const [key, val] of Object.entries(group[mode] ?? {})) this.#readSpellList(val, {mode, key, ability: ability === "inherit" ? null : ability, resource: group.resourceName, source});
 			}
@@ -487,7 +487,7 @@ export class Reader {
 			if (typeof it === "string") return grant(it);
 			const {choose, count = choose?.count ?? 1} = it;
 			const id = `${source.id}/spells/${path}${i || ""}`;
-			this.choose({id, step: "spells", from: source.label, label: typeof choose === "string" && /level=0(\||$)/.test(choose) ? "Cantrips" : "Spells", kind: "spell", count, options: () => this.spellOptions(typeof choose === "string" ? {filter: choose} : {refs: choose.from})}).forEach(grant);
+			this.choose({id, label: typeof choose === "string" && /level=0(\||$)/.test(choose) ? "Cantrips" : "Spells", kind: "spell", count, options: () => this.spellOptions(typeof choose === "string" ? {filter: choose} : {refs: choose.from})}, {...source, step: "spells"}).forEach(grant);
 		});
 		if (Array.isArray(val)) return read(val, null, `${mode}/${key}`);
 		for (const [how, inner] of Object.entries(val)) {

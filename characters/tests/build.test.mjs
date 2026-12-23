@@ -108,8 +108,8 @@ test("hit points: rolled ones count, and constitution goes for every level", () 
 test("stat increases and feats", () => {
 	const character = make({scores: [17, 10, 14, 10, 10, 10], levels: {"Fighter|PHB": 8}, picks: {"class/Fighter|PHB/asi/4": ["str", "con"], "class/Fighter|PHB/asi/6": ["Resilient|PHB"]}});
 	let sheet = sheetOf(character);
-	const open = sheet.choices.filter(it => it.missing).map(it => it.label);
-	assert.ok(["+1 to", "Saving throws", "Level 8: stats or a feat"].every(label => open.includes(label)) && !open.some(label => /^Level [46]/.test(label)), open.join());
+	const open = sheet.choices.filter(it => it.missing).map(it => `${it.at} ${it.label}`);
+	assert.ok(["6 +1 to", "8 Stats or a feat", "3 Martial Archetype", "1 Fighting Style"].every(label => open.includes(label)) && !open.includes("4 Stats or a feat"), open.join());
 	character.picks["class/Fighter|PHB/asi/6/Resilient|PHB/ability"] = ["wis"];
 	sheet = sheetOf(character);
 	assert.deepEqual(Object.values(sheet.abilities).map(it => it.score), [18, 10, 15, 10, 11, 10]);

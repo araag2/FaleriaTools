@@ -22,7 +22,7 @@ export function build (character, books) {
 	const {level, classes, features} = reader;
 	const isLevelZero = level === 0;
 	const prof = isLevelZero ? reader.aspiration?.proficiencyBonus ?? 1 : proficiencyBonus(level);
-	const start = readStartingEquipment(reader);
+	const start = character.items ? null : readStartingEquipment(reader); // once play has started, there is nothing to choose any more
 	const {state} = character;
 	const {summons} = state;
 	const form = formOf(character);
@@ -223,7 +223,7 @@ export function build (character, books) {
 		gear: Object.fromEntries(summons.map(it => [it.id, readGear(it, everything.filter(({wearer}) => wearer === it.id), books)])),
 		load: {weight: weightOf(items), max: 15 * sheet.abilities.str.score, attuned, maxAttuned: most("attunement", null, MAX_ATTUNED)},
 		statBonuses: reader.statBonuses,
-		coins: character.items ? character.coins : start.coins,
+		coins: start?.coins ?? character.coins,
 		conditions,
 		choices: reader.choices,
 		missing: reader.missing,
