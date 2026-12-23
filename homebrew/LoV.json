@@ -15,5 +15,22 @@
 		"dateAdded": 1796339506,
 		"dateLastModified": 1796908122,
 		"edition": "classic"
-	}
+	},
+	"feat": [
+		{
+			"name": "Athlete (Aspiration)",
+			"source": "LoV",
+			"entries": [
+				"You have undergone extensive physical training to gain the following benefits:",
+				{
+					"type": "list",
+					"items": [
+						"When you are prone, standing up uses only 1.5 meters of your movement.",
+						"Climbing doesn't cost you extra movement.",
+						"You can make a running long jump or a running high jump after moving only 1.5 meters on foot, rather than 3 meters."
+					]
+				}
+			]
+		}
+	]
 }

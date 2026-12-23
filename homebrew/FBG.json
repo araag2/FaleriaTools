@@ -95,6 +95,19 @@
 							"to": "con.max",
 							"value": 22
 						}
+					],
+					"expertise": [
+						{
+							"choose": {
+								"from": [
+									"smith's tools",
+									"mason's tools",
+									"brewer's supplies",
+									"cook's utensils"
+								],
+								"count": 1
+							}
+						}
 					]
 				}
 			}
@@ -196,6 +209,13 @@
 						}
 					}
 				]
+			},
+			"foundryFlags": {
+				"faleria": {
+					"resist": [
+						"fire"
+					]
+				}
 			}
 		},
 		{
@@ -245,6 +265,21 @@
 						}
 					}
 				]
+			},
+			"foundryFlags": {
+				"faleria": {
+					"bonuses": [
+						{
+							"to": "hp",
+							"value": "level"
+						}
+					],
+					"statBonuses": [
+						{
+							"con": 3
+						}
+					]
+				}
 			}
 		}
 	],
@@ -494,6 +529,205 @@
 					]
 				}
 			]
+		}
+	],
+	"charoption": [
+		{
+			"name": "Brawler",
+			"source": "FBG",
+			"optionType": [
+				"Aspiration"
+			],
+			"entries": [
+				"Brawlers are people who push their bodies into becoming deadly weapons. Some choose to be as swift as a coursing river, others choose to be as strong as a great typhoon.",
+				{
+					"type": "list",
+					"style": "list-hang-notitle",
+					"items": [
+						{
+							"type": "item",
+							"name": "Hit Dice:",
+							"entry": "1d6"
+						},
+						{
+							"type": "item",
+							"name": "Hit Points at Level 0:",
+							"entry": "6 + your Constitution modifier"
+						},
+						{
+							"type": "item",
+							"name": "Proficiency Bonus:",
+							"entry": "+1"
+						},
+						{
+							"type": "item",
+							"name": "Saving Throws:",
+							"entry": "Strength or Dexterity"
+						},
+						{
+							"type": "item",
+							"name": "Skills:",
+							"entry": "{@skill Athletics} or {@skill Acrobatics}"
+						},
+						{
+							"type": "item",
+							"name": "Equipment:",
+							"entry": "{@item common clothes|PHB}, 2 × {@item rations (1 day)|PHB}, {@item waterskin|PHB}, trinket, 5 gp, in addition to that of your background"
+						}
+					]
+				},
+				{
+					"type": "entries",
+					"name": "At Level 0",
+					"entries": [
+						"You have this only until you reach level 1.",
+						{
+							"type": "entries",
+							"name": "Young Blood",
+							"entries": [
+								"Only at level 0, you gain a +1 bonus to your hit point maximum and your unarmed strikes deal {@damage 1d4} bludgeoning damage plus your Strength or Dexterity modifier."
+							]
+						}
+					]
+				},
+				{
+					"type": "entries",
+					"name": "From Level 1 On",
+					"entries": [
+						{
+							"type": "entries",
+							"name": "From Whence You Came",
+							"entries": [
+								"Upon reaching level 1, you may choose a feat."
+							]
+						},
+						{
+							"type": "entries",
+							"name": "Feat",
+							"entries": [
+								"Upon reaching level 1, choose one of these feats: {@feat Athlete (Aspiration)|LoV} or {@feat Tavern Brawler (Aspiration)|FBG}."
+							]
+						}
+					]
+				}
+			],
+			"foundryFlags": {
+				"faleria": {
+					"aspiration": {
+						"about": [
+							"Brawlers are people who push their bodies into becoming deadly weapons. Some choose to be as swift as a coursing river, others choose to be as strong as a great typhoon."
+						],
+						"hd": {
+							"number": 1,
+							"faces": 6
+						},
+						"savingThrowProficiencies": [
+							{
+								"choose": {
+									"from": [
+										"str",
+										"dex"
+									]
+								}
+							}
+						],
+						"skillProficiencies": [
+							{
+								"choose": {
+									"from": [
+										"athletics",
+										"acrobatics"
+									],
+									"count": 1
+								}
+							}
+						],
+						"startingEquipment": [
+							{
+								"_": [
+									{
+										"item": "common clothes|PHB"
+									},
+									{
+										"item": "rations (1 day)|PHB",
+										"quantity": 2
+									},
+									{
+										"item": "waterskin|PHB"
+									},
+									{
+										"special": "trinket"
+									},
+									{
+										"value": 500
+									}
+								]
+							}
+						],
+						"features": [
+							{
+								"name": "Young Blood",
+								"entries": [
+									"Only at level 0, you gain a +1 bonus to your hit point maximum and your unarmed strikes deal {@damage 1d4} bludgeoning damage plus your Strength or Dexterity modifier."
+								]
+							}
+						],
+						"keeps": [
+							{
+								"name": "From Whence You Came",
+								"entries": [
+									"Upon reaching level 1, you may choose a feat."
+								]
+							}
+						],
+						"feats": [
+							"Athlete (Aspiration)|LoV",
+							"Tavern Brawler (Aspiration)|FBG"
+						]
+					},
+					"bonuses": [
+						{
+							"to": "hp",
+							"value": 1
+						}
+					],
+					"unarmed": {
+						"die": 4,
+						"abilities": [
+							"dex"
+						]
+					}
+				}
+			}
+		}
+	],
+	"feat": [
+		{
+			"name": "Tavern Brawler (Aspiration)",
+			"source": "FBG",
+			"entries": [
+				"Accustomed to rough-and-tumble fighting using whatever weapons happen to be at hand, you gain the following benefits:",
+				{
+					"type": "list",
+					"items": [
+						"You are proficient with improvised weapons.",
+						"Your unarmed strike uses a {@dice d4} for damage.",
+						"When you hit a creature with an unarmed strike or an improvised weapon on your turn, you can use a bonus action to attempt to {@action grapple} the target."
+					]
+				}
+			],
+			"weaponProficiencies": [
+				{
+					"improvised": true
+				}
+			],
+			"foundryFlags": {
+				"faleria": {
+					"unarmed": {
+						"die": 4
+					}
+				}
+			}
 		}
 	]
 }
