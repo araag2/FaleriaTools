@@ -5,7 +5,7 @@ import {sentence} from "./rules.js";
 /**
  * What works on the character for a while: spells, cover, conditions. A buff that is on is in `character.state.buffs`:
  *   {id, name, spell, bonuses, resist, immune, conditionImmune, darkvision, note, left, isMine}
- * `left` is how many rounds it still lasts, or null until the player ends it. `isMine` is one that ends with the character's own concentration.
+ * How long it lasts, and what ends it, is in lasting.js.
  * The player's own ones are kept in `character.buffs`, to turn on again.
  */
 
@@ -83,7 +83,6 @@ export const BUFFS = [
 
 /** The buffs that a spell can give, as some have a choice. */
 export const buffsOf = spellName => BUFFS.filter(it => (it.spell ?? (it.spell === null ? null : it.name)) === spellName);
-export const spellNameOf = ({name, spell}) => spell === null ? null : spell ?? name;
 
 /** What conditions do to the character's own numbers. The rest is in their text. */
 const CONDITION_RULES = {
@@ -109,22 +108,6 @@ export const effectsOn = ({buffs, conditions, exhaustion}) => [
 	...exhaustion > 0 ? [{id: "exhaustion", name: "Exhaustion", bonuses: EXHAUSTION.slice(0, exhaustion).flat()}] : [],
 ];
 
-/* ----- How long ----- */
-
-const ROUNDS = {round: 1, turn: 1, minute: 10, hour: 600, day: 14400};
-/** How many rounds a spell lasts, or null if the books don't say. */
-export function roundsOf (spell) {
-	const [{duration} = {}] = spell?.duration ?? [];
-	return duration ? (ROUNDS[duration.type] ?? 0) * (duration.amount ?? 1) || null : null;
-}
-const count = (value, unit) => `${value} ${unit}${value === 1 ? "" : "s"}`;
-/** "10 rounds", "10 minutes", "8 hours" */
-export function describeRounds (rounds) {
-	if (rounds == null) return "";
-	if (rounds <= 10) return count(rounds, "round");
-	return rounds < 600 ? count(Math.ceil(rounds / 10), "minute") : count(Math.ceil(rounds / 600), "hour");
-}
-
 /** "Dexterity saves", but "armor class" */
 const nameInText = target => target.startsWith("save.") ? targetName(target) : targetName(target).replace(/^All /, "").toLowerCase();
 
@@ -145,38 +128,9 @@ export function describeBuff ({bonuses = [], resist, immune, conditionImmune, da
 	].filter(Boolean).map((it, i) => i ? it : sentence(it)).join(" · ");
 }
 
-/* ----- On and off ----- */
-
 /** Turn a buff on. The same one doesn't count twice: the new one takes its place. */
 export function turnOn (character, buff, {isMine = false} = {}) {
 	const {state} = character;
 	state.buffs = [...state.buffs.filter(it => it.name !== buff.name), {...structuredClone(buff), id: crypto.randomUUID(), left: buff.left ?? null, isMine}];
 	logEvent(character, `${buff.name} starts`);
-}
-
-export function turnOff (character, id) {
-	const {state} = character;
-	const buff = state.buffs.find(it => it.id === id);
-	if (!buff) return;
-	state.buffs = state.buffs.filter(it => it !== buff);
-	if (buff.isMine && state.concentration === spellNameOf(buff)) state.concentration = null;
-	logEvent(character, `${buff.name} ends`);
-}
-
-/** Stop concentrating, which also ends what the character cast on itself with it. */
-export function endConcentration (character) {
-	const {state} = character;
-	const {concentration} = state;
-	if (!concentration) return;
-	state.concentration = null;
-	state.buffs = state.buffs.filter(it => !it.isMine || spellNameOf(it) !== concentration);
-	logEvent(character, `Concentration on ${concentration} ends`);
-}
-
-/** Time passes, in rounds. Gives the names of the buffs that ended. */
-export function passRounds (character, rounds) {
-	const over = character.state.buffs.filter(it => it.left != null && it.left <= rounds);
-	for (const it of over) turnOff(character, it.id);
-	for (const it of character.state.buffs) if (it.left != null) it.left -= rounds;
-	return over.map(it => it.name);
 }

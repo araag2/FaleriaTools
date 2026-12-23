@@ -94,6 +94,7 @@ export const bookShort = source => Parser.sourceJsonToAbv(source);
 
 const SIZES = {T: "Tiny", S: "Small", M: "Medium", L: "Large", V: "Varies"};
 const joined = list => sentence(list.filter(Boolean).map(it => toPlain(it.full ?? it.proficiency ?? it)).join(", "));
+const damageOf = list => list ? plainOf(Parser.getFullImmRes(list)) : "";
 const plainOf = html => toNodes(html).textContent.replace(/\s+/g, " ").trim();
 
 const FACTS = {
@@ -115,6 +116,14 @@ const FACTS = {
 		["Components", plainOf(Parser.spComponentsToFull(ent.components ?? {}, ent.level))],
 		["Duration", plainOf(Parser.spDurationToFull(ent.duration ?? []))],
 	],
+	monster: ent => [
+		["Senses", joined([...ent.senses ?? [], ent.passive && `passive Perception ${ent.passive}`])],
+		["Resistances", damageOf(ent.resist)],
+		["Immunities", [damageOf(ent.immune), ent.conditionImmune && plainOf(Parser.getFullCondImm(ent.conditionImmune))].filter(Boolean).join("; ")],
+		["Vulnerabilities", damageOf(ent.vulnerable)],
+		["Languages", joined(ent.languages ?? [])],
+		["Challenge", ent.cr && `${ent.cr.cr ?? ent.cr}`],
+	],
 	item: ent => [
 		["Damage", ent.dmg1 && `${ent.dmg1} ${Parser.dmgTypeToFull(ent.dmgType) ?? ""}`],
 		["Armor class", ent.ac && `${ent.ac}`],
@@ -131,7 +140,10 @@ export const schoolOf = spell => Parser.spSchoolAbvToFull(spell.school).toLowerC
 const ORDINALS = ["Cantrip", "1st level", "2nd level", "3rd level"];
 export const spellLevelName = level => ORDINALS[level] ?? `${level}th level`;
 
+export const speedOf = ent => plainOf(Parser.getSpeedString(ent));
+
 const SUBTITLES = {
+	monster: ent => plainOf(Renderer.monster.getTypeAlignmentPart(ent)),
 	spell: ent => `${spellLevelName(ent.level)} · ${sentence(schoolOf(ent))}`,
 	item: ent => {
 		const {typeRarityHtml, subTypeHtml, tierHtml} = Renderer.item.getTypeRarityAndAttunementHtmlParts(ent);
@@ -161,12 +173,12 @@ export const entriesOf = ent => ent._fullEntries ?? ent.entries ?? [];
 
 /* ----- What links and pictures lead to ----- */
 
-const PAGES = {spell: UrlUtil.PG_SPELLS, item: UrlUtil.PG_ITEMS, race: UrlUtil.PG_RACES, class: UrlUtil.PG_CLASSES, background: UrlUtil.PG_BACKGROUNDS, feat: UrlUtil.PG_FEATS, optionalfeature: UrlUtil.PG_OPT_FEATURES, aspiration: UrlUtil.PG_CHAR_CREATION_OPTIONS, action: UrlUtil.PG_ACTIONS};
+const PAGES = {spell: UrlUtil.PG_SPELLS, item: UrlUtil.PG_ITEMS, race: UrlUtil.PG_RACES, class: UrlUtil.PG_CLASSES, background: UrlUtil.PG_BACKGROUNDS, feat: UrlUtil.PG_FEATS, optionalfeature: UrlUtil.PG_OPT_FEATURES, aspiration: UrlUtil.PG_CHAR_CREATION_OPTIONS, monster: UrlUtil.PG_BESTIARY, action: UrlUtil.PG_ACTIONS};
 /** The address of an entry on the site, or null if it has none. A character's copy of an item leads to the original, and a subclass opens on the page of its class. */
 export function pageOf (kind, ent, {subclass = null} = {}) {
 	if (kind === "subclass") return pageOf("class", {name: ent.className, source: ent.classSource}, {subclass: ent});
 	const page = PAGES[kind];
-	const [name, source] = "ref" in (ent ?? {}) ? ent.ref?.split("|") ?? [] : [ent?.name, ent?.source];
+	const [name, source] = "ref" in (ent ?? {}) ? ent.ref?.split("|") ?? [] : [ent?._versionBase_name ?? ent?.name, ent?._versionBase_source ?? ent?.source];
 	if (!page || !source) return null;
 	const state = subclass ? `${globalThis.HASH_PART_SEP}${UrlUtil.getClassesPageStatePart({subclass})}` : "";
 	return `${page}#${UrlUtil.URL_TO_HASH_BUILDER[page]({...ent, name, source})}${state}`;
@@ -179,8 +191,24 @@ export async function pFollow ({page, source, hash}) {
 	const ent = await DataLoader.pCacheAndGet(page, source, hash);
 	if (!ent) return null;
 	if (ent.entries) return {kind: KINDS[page] ?? "", ent};
+	const content = toBlock(page, ent);
+	return content && {kind: "", ent, content};
+}
+function toBlock (page, ent) {
 	const draw = Renderer.hover.getFnRenderCompact(page, {isStatic: true});
-	return draw ? {kind: "", ent, content: h("div", {class: "text"}, h("table", {class: "is-block"}, toNodes(`<table>${draw(ent)}</table>`).firstChild.childNodes))} : null;
+	return draw ? h("div", {class: "text"}, h("table", {class: "is-block"}, [...toNodes(`<table>${draw(ent)}</table>`).firstChild.childNodes])) : null;
+}
+/** The whole of a creature, as the books print it. */
+export const statBlock = ent => toBlock(UrlUtil.PG_BESTIARY, ent);
+/** Where a link to a creature leads: see pFollow. */
+export function linkToCreature (ref) {
+	const [name, source] = ref.split("|");
+	return {page: UrlUtil.PG_BESTIARY, source, hash: UrlUtil.URL_TO_HASH_BUILDER[UrlUtil.PG_BESTIARY]({name, source})};
+}
+/** The address of a creature's picture for the table, or null. The forms of one share it. */
+export function tokenOf (ent) {
+	const own = ent._versionBase_isVersion && !Renderer.monster.hasToken(ent) ? {name: ent._versionBase_name, source: ent._versionBase_source, hasToken: ent._versionBase_hasToken} : ent;
+	return Renderer.monster.hasToken(own) ? Renderer.monster.getTokenUrl(own) : null;
 }
 
 /** The address of an entry's first picture, or null. */

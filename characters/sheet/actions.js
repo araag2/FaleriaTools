@@ -28,7 +28,7 @@ export function showAttack (session, {id, name}) {
 		}});
 }
 
-export const describeAttack = ({range, mastery, twoHanded}) => [range, mastery, twoHanded && `${twoHanded} with two hands`].filter(Boolean).join(" · ");
+export const describeAttack = ({range, mastery, twoHanded, needsBothHands}) => [range, mastery, needsBothHands && "both hands", twoHanded && `${twoHanded} with two hands`].filter(Boolean).join(" · ");
 
 function drawAttack (session, it, {isMarked = true} = {}) {
 	const {id, name, dice, damageType, unit} = it;

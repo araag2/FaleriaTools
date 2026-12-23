@@ -1,7 +1,8 @@
-import {endConcentration, passRounds, turnOn} from "./buffs.js";
+import {endConcentration, passRounds} from "./lasting.js";
 import {logEvent, setRound} from "./round.js";
 import {rollDice} from "./dice.js";
 import {sentence} from "./rules.js";
+import {turnOn} from "./buffs.js";
 
 /** What happens during play. Each function changes a character; `sheet` is its sheet from before. */
 
@@ -68,6 +69,13 @@ export function toggleCondition (character, name) {
 }
 export function setExhaustion ({state}, level) { state.exhaustion = clamp(level, 0, 6); }
 
+/** Hero dice are given by the DM, and each is added to one roll. */
+export function setHeroDice ({state}, left, faces = state.heroDice.faces) { state.heroDice = {left: clamp(left, 0, 99), faces}; }
+export function spendHeroDie (character) {
+	setHeroDice(character, character.state.heroDice.left - 1);
+	logEvent(character, "A hero die spent");
+}
+
 /* ----- Spells ----- */
 
 /** Set how many slots of a level are spent, or of the pact slots with the level "pact". */
@@ -90,7 +98,7 @@ export function castSpell (character, spell, {slot = null, use = null} = {}) {
 	if (slot) setSlots(character, slot.isPact ? "pact" : slot.level, slot.max, slot.max - slot.left + 1);
 	if (use) setUsed(character, use, (character.state.uses[use.id] ?? 0) + 1);
 	if (!spell.duration?.some(it => it.concentration)) return;
-	if (character.state.concentration !== spell.name) endConcentration(character);
+	endConcentration(character); // also on the same spell: the new one takes its place
 	character.state.concentration = spell.name;
 }
 
@@ -102,7 +110,7 @@ export function startBuff (character, buff, opts) {
 
 /* ----- Rounds ----- */
 
-/** The next round of combat begins: what lasts for a number of rounds gets shorter, and what comes back each turn is back. Gives the names of the buffs that ended. */
+/** The next round of combat begins: what lasts for a number of rounds gets shorter, and what comes back each turn is back. Gives the names of the buffs and creatures that are gone. */
 export function nextRound (character, sheet) {
 	setRound(character, character.state.combat.round + 1);
 	for (const it of allUses(sheet)) if (it.per === "turn") setUsed(character, it, 0);
@@ -147,6 +155,7 @@ export function takeRest (character, sheet, kind, roll = txt => rollDice(txt).to
 		state.slots = {};
 		returnHitDice(character, sheet);
 		setExhaustion(character, state.exhaustion - 1);
+		for (const it of state.summons.flatMap(it => it.members)) it.damage = 0;
 		back.push(was.damage && "Hit points", was.slots && "Spell slots", was.dice && "Hit dice");
 	}
 	if (kind !== "dawn") {

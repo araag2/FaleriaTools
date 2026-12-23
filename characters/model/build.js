@@ -5,7 +5,7 @@ import {Reader} from "./choices.js";
 import {DAMAGE_TYPES, RECHARGES, hasProperty, isActive, isArmor, isProficientWith, isShield, isWeapon, kindOf, matchesWeapon, readStartingEquipment, typeOf, weightOf} from "./equipment.js";
 import {ABILITIES, ABILITY_NAMES, POINTS, SKILLS, averageOf, isBonusComplete, isStandardArray, modifier, pointsSpent, proficiencyBonus, requirementsOf, sentence} from "./rules.js";
 import {effectsOn} from "./buffs.js";
-import {placeItems} from "./slots.js";
+import {isTwoHanded, placeItems} from "./slots.js";
 import {readSpellcasting} from "./spellcasting.js";
 
 /**
@@ -266,6 +266,7 @@ function getAttack (item, context) {
 		damage,
 		dice: diceWith(die(item.dmg1), damage),
 		twoHanded: item.dmg2 && hasProperty(item, "V") && !context.isOffHand ? diceWith(die(item.dmg2), damage) : null,
+		needsBothHands: isTwoHanded(item),
 		damageType: DAMAGE_TYPES[item.dmgType] ?? item.dmgType ?? "",
 		mastery,
 		range: item.range ? `${item.range} ft.` : hasProperty(item, "R") ? "10 ft." : "5 ft.",

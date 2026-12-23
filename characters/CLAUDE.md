@@ -25,16 +25,16 @@ The books only describe in words what most features do. For official ones, `mode
 | `app.js` | Starts, and shows what the address says: the list, `#<id>` a sheet, `#<id>/create/<step>` the creator. |
 | `session.js` | The open character. Everything changes through `session.change(fn)`: it builds, saves, draws again, and can be undone. `session.amend(fn)` adds to the last change, such as what the dice said. `session.look(fn)` is for how the player looks at it (`character.view`: open tab, folded groups, dice off), which undo leaves alone. |
 | `store.js` | The only file that saves (in the browser, IndexedDB; a change that is too late for it when the page closes waits in `localStorage`). Online saving would go here. |
-| `books.js`, `texts.js` | The only files that use the site's code: entries, and their texts, facts and pictures. |
-| `model/` | The rules. Nothing here touches the page, so the tests run it in Node. `play.js` has everything that happens in play (damage, rests, slots, items), `slots.js` where equipment is worn, `buffs.js` the list of buffs and what conditions do, `round.js` combat and its log, `activation.js` reads from a feature's text whether it takes an action, `dice.js` rolls. |
+| `books.js`, `texts.js` | The only files that use the site's code: entries, and their texts, facts and pictures. Creatures are many, so `books.js` loads them per book, when they are first needed. |
+| `model/` | The rules. Nothing here touches the page, so the tests run it in Node. `play.js` has everything that happens in play (damage, rests, slots, items), `slots.js` where equipment is worn, `buffs.js` the list of buffs and what conditions do, `summons.js` which creatures a spell brings and their numbers, `lasting.js` how buffs and creatures end, `round.js` combat and its log, `activation.js` reads from a feature's text whether it takes an action, `dice.js` rolls. |
 | `creator/` | `steps.js` lists the steps; one file for each kind of step. |
-| `sheet/` | `head.js` is the header, `cards.js` lists the tabs (`TABS`) and their cards (`CARDS`), and there is one file for each kind of card. `browse.js` adds things from the books, `forms.js` has the fields for the player's own things, `uses.js` the points to tick off. `use.js` is for doing something in play (`use`, `attack`): in combat, that also marks the action as used and writes the log. |
+| `sheet/` | `head.js` is the header, `cards.js` lists the tabs (`TABS`) and their cards (`CARDS`), and there is one file for each kind of card. `summons.js` is the Summons tab, and the panel that brings creatures. `hit-points.js` is shared by the character and its creatures. `browse.js` adds things from the books, `forms.js` has the fields for the player's own things, `uses.js` the points to tick off. `use.js` is for doing something in play (`use`, `attack`): in combat, that also marks the action as used and writes the log. |
 | `details.js` | The panel that shows a text, or where a number comes from (`showNumber`, where it can also be set by hand). With `draw` instead of `content`, it is drawn again after a change. |
 | `marks.js` | Action, bonus action, reaction, free, concentration, ritual: the same shape, color and word everywhere. The shapes and colors are in `tools/shared/symbols.js`, kind `use`. |
 | `drag.js` | Dragging with the mouse, or with a finger after holding it. A place has `data-drop`. |
 | `rolls.js` | Rolling, and the box with the result. `checkButton` and `diceButton` are numbers that roll; dice in the books' texts roll too. |
 | `view.js`, `../tools/shared/` | Small parts of the page; the latter are shared with the editor. |
-| `tests/` | `build.test.mjs` has numbers checked by hand against the books. `classes.test.mjs` builds every class and subclass at every level. |
+| `tests/` | `build.test.mjs` has numbers checked by hand against the books. `summons.test.mjs` checks that every summoning spell finds its creatures, and that no creature is without its numbers. `classes.test.mjs` builds every class and subclass at every level. |
 
 ## Good to know
 
@@ -42,6 +42,10 @@ The books only describe in words what most features do. For official ones, `mode
 - Rules warn, they never block: the table decides.
 - **Equipment:** an item that is worn has `isWorn` and a `slot`. The books don't say where a wondrous item goes, so `slots.js` reads it from the name; the player can set it ("Worn on", `item.place`). Only what is worn counts, and if it needs attunement, only once attuned. Weapons that are held or at the ready are attacks; a light one in the off hand attacks with a bonus action.
 - **Buffs** are in `state.buffs` with how many rounds are left. "Next round" makes them shorter, a short rest is 600 rounds and a long rest 4800. Those the character cast itself end with its concentration. The bonuses of `BUFFS` are only on the character's own numbers; the rest is said in `note`.
+- **Hero dice** (`state.heroDice`) are a Faleria rule: the player says how many there are. A check, save or attack roll can add one, which spends it.
+- **Summoned creatures** are in `state.summons`, each with all its numbers worked out for the caster at that moment. Several of one kind are one entry with `members`. Those of a spell end like buffs do. The Summons tab is only there while there are any. One that the player made or changed is kept in `character.creatures`, to bring back.
+- Which creatures a spell brings is read from its text (`creaturesIn`): the ones it links to, and its links to a list, such as "beasts of challenge rating 1/4". Kinds of creatures come from the manual of the spell's edition (`manualFor`) and the books that the site shows. In a book of ours, use `{@creature}` or `{@filter}` in the text and it works by itself.
+- **Folding:** the title of a card folds it (`view.folded["card/<id>"]`). A column where everything is folded gets narrow: `cards.js` sets `--columns`, and the widths of a tab are `--column-1` and so on in `style.css`.
 - **Combat** is `state.combat`, or null. It starts by itself with the first thing used on the Round tab, and ends with "Reset" or a rest.
 - Refs are "Name|SOURCE", and subclasses go by their short name. An entry that is hidden or gone still opens the character, with a note in `sheet.missing`.
 - Everything is drawn again after a change (`redraw` in `view.js`). Give what can have the focus a `data-key`, and keep what the page must remember in `session.ui`.
@@ -53,4 +57,4 @@ The books only describe in words what most features do. For official ones, `mode
 
 ## Planned
 
-Levels 2–20 with rules for all classes and subclasses; arranging and recoloring cards, own cards; offline use and installing. Later: summoned creatures and companions with their own hit points and actions on the sheet; an encounter tracker that uses `books.js` and `build`.
+Levels 2–20 with rules for all classes and subclasses; arranging and recoloring cards, own cards; offline use and installing. Later: an encounter tracker that uses `books.js`, `build` and the creatures of `model/summons.js`.

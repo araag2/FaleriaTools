@@ -1,5 +1,6 @@
 import {colored, symbol} from "../tools/shared/symbols.js";
 import {addResult, isInRound} from "./model/round.js";
+import {spendHeroDie} from "./model/play.js";
 import {glyph, signed} from "./view.js";
 import {h, iconButton} from "../tools/shared/dom.js";
 import {rollDice} from "./model/dice.js";
@@ -21,14 +22,14 @@ function hideLater () {
 	timer = setTimeout(close, SHOWN_FOR);
 }
 
-/** `rolls` are {faces, value, isDropped}, and `actions` are [label, function]. */
+/** `rolls` are {faces, value, isDropped, isHero}, and `actions` are [label, function]. */
 function show ({label, total, rolls, plus, type = null, isBest = false, isWorst = false, actions = []}) {
 	close();
 	box = h("div", {class: `rolled ${isBest ? "is-best" : ""} ${isWorst ? "is-worst" : ""}`, popover: "manual", role: "status", onpointerenter: () => clearTimeout(timer), onpointerleave: hideLater},
 		h("b", {class: "rolled-total"}, total),
 		h("div", {class: "rolled-main"},
 			h("strong", {}, label, type && [" ", symbol("damage", type)]),
-			h("span", {class: "rolled-dice"}, rolls.map(it => h("span", {class: `die ${it.isDropped ? "is-dropped" : ""}`, title: `d${it.faces}`}, Math.abs(it.value))), !!plus && h("span", {}, signed(plus))),
+			h("span", {class: "rolled-dice"}, rolls.map(it => h("span", {class: `die ${it.isDropped ? "is-dropped" : ""} ${it.isHero ? "is-hero" : ""}`, title: `d${it.faces}`}, Math.abs(it.value))), !!plus && h("span", {}, signed(plus))),
 		),
 		h("div", {class: "rolled-actions"}, actions.filter(Boolean).map(([txt, onclick]) => h("button", {type: "button", class: "text-button", onclick}, txt))),
 		iconButton("close", "Close", close),
@@ -44,22 +45,30 @@ const d20 = () => rollDice("1d20").rolls[0];
 /**
  * Roll a check, save or attack, with `plusDice` such as " + 1d4", and with advantage or disadvantage as the `mode`.
  * `next(isCritical)` rolls what follows, such as the damage: {label, fn}. `onRoll(value)` gets the number on the die, and `onTotal(total)` the result.
+ * With a `session`, a hero die can be added after seeing the result.
  */
-export function rollCheck (label, bonus, {next = null, plusDice = "", mode: usualMode = null, onRoll = () => {}, onTotal = () => {}} = {}) {
+export function rollCheck (label, bonus, {next = null, plusDice = "", mode: usualMode = null, session = null, onRoll = () => {}, onTotal = () => {}} = {}) {
 	const more = rollDice(plusDice);
+	let hero = null;
 	const draw = (dice, mode) => {
 		const kept = dice.reduce((best, it) => (mode === "Disadvantage" ? it.value < best.value : it.value > best.value) ? it : best);
 		const isBest = kept.value === 20;
-		const total = kept.value + bonus + more.total;
+		const total = kept.value + bonus + more.total + (hero?.total ?? 0);
+		const {left = 0, faces} = session?.character.state.heroDice ?? {};
 		show({
 			label: mode ? `${label}, ${mode.toLowerCase()}` : label,
 			total,
-			rolls: [...dice.map(it => ({...it, isDropped: it !== kept})), ...more.rolls],
+			rolls: [...dice.map(it => ({...it, isDropped: it !== kept})), ...more.rolls, ...(hero?.rolls ?? []).map(it => ({...it, isHero: true}))],
 			plus: bonus,
 			isBest,
 			isWorst: kept.value === 1,
 			actions: [
 				...(mode ? [[`Without ${mode.toLowerCase()}`, () => draw(dice.slice(0, 1), null)]] : ["Advantage", "Disadvantage"].map(it => [it, () => draw([dice[0], d20()], it)])),
+				left > 0 && !hero && [`Hero die (d${faces})`, () => {
+					hero = rollDice(`1d${faces}`);
+					session.change(spendHeroDie);
+					draw(dice, mode);
+				}],
 				next && [isBest ? `Critical ${next.label}` : next.label, () => next.fn(isBest)],
 			],
 		});
@@ -75,7 +84,7 @@ function record (session, name, result) {
 }
 
 /** Roll a number of the sheet (a Total), with the dice and the advantage that come with it. */
-export const rollTotal = (session, label, total, opts = {}) => rollCheck(label, total.value, {plusDice: total.plusDice, mode: total.mode, onTotal: hit => record(session, label, {hit}), ...opts});
+export const rollTotal = (session, label, total, opts = {}) => rollCheck(label, total.value, {session, plusDice: total.plusDice, mode: total.mode, onTotal: hit => record(session, label, {hit}), ...opts});
 
 /** Roll damage, healing or any other dice. `actions` are what can follow, as [label, fn(total)]. */
 export function rollAmount (session, label, dice, {type = null, isCritical = false, actions = []} = {}) {

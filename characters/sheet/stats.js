@@ -46,9 +46,9 @@ export const skills = {
 		const isGrouped = (session.character.view.skills ?? "stat") === "stat";
 		const names = Object.keys(SKILLS);
 		return [
-			isGrouped
+			h("div", {class: "skill-groups"}, isGrouped
 				? ABILITIES.map(([id, name]) => [id, name, names.filter(it => SKILLS[it] === id)]).filter(([,, list]) => list.length).map(([, name, list]) => colored(h("div", {class: "skill-group"}, h("h3", {}, name), list.map(it => drawSkill(session, it, {isGrouped}))), "ability", name))
-				: h("div", {class: "skill-group"}, names.map(it => drawSkill(session, it, {isGrouped}))),
+				: h("div", {class: "skill-group"}, names.map(it => drawSkill(session, it, {isGrouped})))),
 			h("div", {class: "passives"}, Object.entries(session.sheet.passives).map(([name, total]) => h("button", {type: "button", onclick: () => showNumber(session, `Passive ${name}`, it => it.passives[name], {isPlain: true, key: `passive.${name}`})}, h("b", {}, total.value), h("span", {}, `Passive ${name}`)))),
 		];
 	},

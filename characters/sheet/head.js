@@ -1,14 +1,16 @@
-import {applyDeathSave, gainTemporary, heal, hitPointsOf, setDeathSaves, setExhaustion, takeDamage, toggleCondition} from "../model/play.js";
+import {applyDeathSave, gainTemporary, heal, hitPointsOf, setDeathSaves, setExhaustion, setHeroDice, spendHeroDie, takeDamage, toggleCondition} from "../model/play.js";
 import {buffChips, setMaximum, showBuffs} from "./buffs.js";
-import {checkButton, rollCheck, rollTotal} from "../rolls.js";
+import {checkButton, rollAmount, rollCheck, rollTotal} from "../rolls.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
 import {glyph, portrait, signed} from "../view.js";
-import {h, icon, iconButton, menuButton, pAsk, toast} from "../../tools/shared/dom.js";
+import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js";
+import {DAMAGE, HEAL, drawHitPointBar, pAskAmount} from "./hit-points.js";
 import {pShowLink, showEntry, showNumber} from "../details.js";
 import {drawPips} from "./uses.js";
-import {endConcentration} from "../model/buffs.js";
+import {endConcentration} from "../model/lasting.js";
 import {restButtons} from "./rests.js";
 import {sentence} from "../model/rules.js";
+import {showSummons} from "./summons.js";
 
 /** The top of the sheet: who it is, hit points, the main numbers, and the state the character is in. */
 
@@ -47,15 +49,12 @@ function drawHitPoints (session) {
 	const {temp} = character.state;
 	const max = Math.max(0, sheet.hp.value);
 	const now = hitPointsOf(character, sheet);
-	const share = max ? now / max : 0;
-	const bar = h("div", {class: `hp-bar ${share <= 0.25 ? "is-low" : share <= 0.5 ? "is-half" : ""}`}, h("span"));
-	bar.style.setProperty("--share", share);
 	return h("div", {class: "hp"},
 		iconButton("less", "1 damage", () => damage(session, 1), {"disabled": !now && !temp, "data-key": "hp-less"}),
 		h("button", {type: "button", class: "hp-main", title: "Damage, healing and temporary hit points", onclick: () => pChangeHitPoints(session)},
 			h("span", {class: "hp-label"}, glyph("heart"), "Hit points"),
 			h("span", {class: "hp-value"}, h("b", {}, now), h("span", {}, ` / ${max}`), !!temp && h("em", {}, `+${temp} temporary`)),
-			bar,
+			drawHitPointBar(now, max),
 		),
 		iconButton("add", "Heal 1", () => session.change(it => heal(it, sheet, 1)), {"disabled": now === max, "data-key": "hp-more"}),
 	);
@@ -70,19 +69,12 @@ function damage (session, amount) {
 	toast(`Concentrating on ${concentration}: Constitution save, DC ${Math.max(10, Math.floor(amount / 2))}.`, ["Roll", () => rollTotal(session, "Concentration", session.sheet.saves.con.total)]);
 }
 
-/** Four things can happen to hit points; Enter is for damage, which happens most. */
+/** Four things can happen to hit points. */
 export async function pChangeHitPoints (session) {
 	const {hp} = session.sheet;
-	const input = h("input", {type: "text", inputMode: "numeric", placeholder: "0", ariaLabel: "How many", class: "big-number", autocomplete: "off"});
-	const how = await pAsk({
-		title: "Hit points",
-		class: "question hp-question",
-		content: h("div", {}, input, h("button", {type: "button", class: "text-button", onclick: () => showNumber(session, "Hit point maximum", it => it.hp, {isPlain: true, key: "hp"})}, `The maximum is ${hp.value}`)),
-		buttons: [["damage", [glyph("droplet"), "Damage"], "danger"], ["heal", [glyph("heart"), "Heal"], "heal"], ["temporary", [glyph("shield"), "Temporary"]], ["maximum", [glyph("heart-circle-plus"), "Add to maximum"]]],
-		check: () => /^\s*[+-]?\d{1,4}\s*$/.test(input.value) ? "" : "Enter a number.",
-	});
+	const showMaximum = h("button", {type: "button", class: "text-button", onclick: () => showNumber(session, "Hit point maximum", it => it.hp, {isPlain: true, key: "hp"})}, `The maximum is ${hp.value}`);
+	const [how, amount] = await pAskAmount("Hit points", [DAMAGE, HEAL, ["temporary", [glyph("shield"), "Temporary"]], ["maximum", [glyph("heart-circle-plus"), "Add to maximum"]]], showMaximum) ?? [];
 	if (!how) return;
-	const amount = Number(input.value);
 	if (how === "damage") damage(session, Math.abs(amount));
 	else session.change(it => how === "heal" ? heal(it, session.sheet, Math.abs(amount)) : how === "maximum" ? setMaximum(it, amount) : gainTemporary(it, Math.abs(amount)));
 }
@@ -109,6 +101,23 @@ const stateChip = (kind, name, label, onRead, ...more) => {
 	return colored(el, kind, name);
 };
 
+/** Dice from the DM, to add to a roll: the box with the result offers it, and they can also be spent here. */
+function drawHeroDice (session) {
+	const {character: {state: {heroDice: {left, faces}}, view}} = session;
+	const set = (...to) => () => session.change(it => setHeroDice(it, ...to));
+	return h("span", {class: `state-chip is-hero ${left > 0 ? "" : "is-none"}`},
+		menuButton([glyph("dice-d6"), "Hero dice", h("b", {}, left)], () => [
+			left > 0 && [`Spend one (d${faces})`, () => {
+				session.change(spendHeroDie);
+				if (!view.isRollOff) rollAmount(session, "Hero die", `1d${faces}`);
+			}],
+			["Which die", [4, 6, 8, 10, 12].map(it => [`d${it}`, set(left, it), {isCurrent: it === faces}])],
+		], {"title": "Hero dice", "data-key": "hero"}),
+		iconButton("less", "One hero die less", set(left - 1), {"disabled": !(left > 0), "data-key": "hero/less"}),
+		iconButton("add", "One hero die more", set(left + 1), {"data-key": "hero/more"}),
+	);
+}
+
 function drawState (session) {
 	const {character: {state}, books} = session;
 	const change = fn => () => session.change(it => fn(it.state, it));
@@ -117,6 +126,7 @@ function drawState (session) {
 		h("div", {class: "buttons rests"}, restButtons(session)),
 		h("div", {class: "state-chips"},
 			h("button", {"type": "button", "class": "state-toggle", "ariaPressed": `${state.inspiration}`, "data-key": "inspiration", "onclick": change(it => { it.inspiration = !it.inspiration; })}, glyph("sparkles"), "Inspiration"),
+			drawHeroDice(session),
 			state.concentration && h("span", {class: "state-chip is-concentration"},
 				h("button", {type: "button", title: "Read about it", onclick: () => spell && showEntry("spell", spell)}, glyph("brain-circuit"), `Concentrating on ${state.concentration}`),
 				iconButton("close", "Stop concentrating", change((_, it) => endConcentration(it))),
@@ -132,6 +142,7 @@ function drawState (session) {
 				[[symbol("condition", "exhaustion"), "Exhaustion"], change((_, it) => setExhaustion(it, state.exhaustion + 1)), {isCurrent: state.exhaustion > 0}],
 			], {class: "text-button"}),
 			h("button", {"type": "button", "class": "text-button", "title": "Haste, Bless, Shield of Faith, temporary hit points and more", "data-key": "add-buff", "onclick": () => showBuffs(session)}, icon("add"), "Buff"),
+			h("button", {"type": "button", "class": "text-button", "title": "A creature that fights or works for you", "data-key": "add-summon", "onclick": () => showSummons(session)}, icon("add"), "Summon"),
 		),
 	);
 }

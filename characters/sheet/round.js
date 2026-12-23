@@ -1,4 +1,5 @@
-import {BUFFS, endConcentration} from "../model/buffs.js";
+import {BUFFS} from "../model/buffs.js";
+import {endConcentration} from "../model/lasting.js";
 import {TURN, dash, endCombat, movementOf, removeEntry, setMoved, setRound, setSpent, startCombat} from "../model/round.js";
 import {attack, drawBar, use, useFeature} from "./use.js";
 import {changeItem, heal, nextRound, removeItem, startBuff, toggleCondition} from "../model/play.js";
@@ -12,6 +13,7 @@ import {rollAmount, rollCheck} from "../rolls.js";
 import {schoolOf, shortSpell, spellLevelName, toPlain, toText} from "../texts.js";
 import {showDetails, showEntry} from "../details.js";
 import {spellMarks, useMark} from "../marks.js";
+import {summonActs} from "./summons.js";
 import {castButton, diceOf} from "./spells.js";
 import {featuresFor} from "./features.js";
 import {typeOf} from "../model/equipment.js";
@@ -43,7 +45,7 @@ const attackWays = (session, unit) => session.sheet.attacks
 	.map(it => ({
 		sign: it.item ? drawIcon(it.item) : h("span", {class: "item-icon"}, glyph("hand-fist")),
 		name: it.name,
-		note: joined(drawHit(it.hit), drawDamage(it.dice, it.damageType), describeAttack({range: it.range, mastery: it.mastery})),
+		note: joined(drawHit(it.hit), drawDamage(it.dice, it.damageType), describeAttack({...it, twoHanded: null})),
 		open: () => showAttack(session, it),
 		button: ["Attack", () => attack(session, it.id, {unit})],
 	}));
@@ -143,9 +145,17 @@ const freeWays = session => {
 	].filter(Boolean);
 };
 
+const summonWays = session => summonActs(session).map(({creature, part, open, fn}) => ({
+	sign: colored(h("span", {class: "item-icon"}, symbol("creature", creature.type ?? "") ?? glyph("sparkles")), "creature", creature.type),
+	name: part.name,
+	note: joined(creature.name, part.hit != null && drawHit({value: part.hit, plusDice: ""}), part.damage?.map(it => it.type ? drawDamage(it.dice, it.type) : it.dice)),
+	open,
+	button: ["Use", () => fn(session)],
+}));
+
 /** Everything that can be done with one part of the turn: [title, ways] */
 function groupsFor (session, unit) {
-	if (unit === "other") return [["Features", featuresFor(session, unit).map(it => featureWay(session, it))], ["Everyone can", freeWays(session)]];
+	if (unit === "other") return [["Summoned creatures", summonWays(session)], ["Features", featuresFor(session, unit).map(it => featureWay(session, it))], ["Everyone can", freeWays(session)]];
 	const spells = spellsFor(session, unit);
 	const levels = [...new Set(spells.map(it => it.spell.level))].sort((a, b) => a - b);
 	const {slots} = session.sheet.spellcasting;
@@ -221,7 +231,7 @@ export const roundBar = {
 						if (session.character.view.isRollOff) begin(session);
 						else {
 							begin(session);
-							rollCheck("Initiative", initiative.value, {plusDice: initiative.plusDice, mode: initiative.mode, onTotal: total => session.amend(it => { if (it.state.combat) it.state.combat.initiative = total; })});
+							rollCheck("Initiative", initiative.value, {session, plusDice: initiative.plusDice, mode: initiative.mode, onTotal: total => session.amend(it => { if (it.state.combat) it.state.combat.initiative = total; })});
 						}
 					}}, glyph("dice-d20"), session.character.view.isRollOff ? "Start combat" : "Roll initiative"),
 			),

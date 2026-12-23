@@ -1,5 +1,6 @@
 import {addItem, applyDeathSave, castSpell, gainTemporary, getUsableSlots, heal, hitDiceLeft, hitPointsOf, removeItem, setCoins, setUsed, spendHitDie, nextRound, takeDamage, takeRest, toggleCondition, toggleOn} from "../model/play.js";
-import {BUFFS, buffsOf, describeBuff, describeRounds, roundsOf, turnOff, turnOn} from "../model/buffs.js";
+import {BUFFS, buffsOf, describeBuff, turnOn} from "../model/buffs.js";
+import {describeRounds, end, roundsOf} from "../model/lasting.js";
 import {act, addResult, dash, movementOf, setMoved, setRound, startCombat} from "../model/round.js";
 import {describeAmount, readAmount} from "../model/bonuses.js";
 import {equip, placeItems, slotsFor, unequip} from "../model/slots.js";
@@ -300,6 +301,6 @@ test("rests end what doesn't last that long", () => {
 	assert.deepEqual(names(), ["Mage Armor", "Heroes' Feast", "Half cover"]);
 	takeRest(character, sheetOf(character), "long");
 	assert.deepEqual(names(), ["Heroes' Feast", "Half cover"]);
-	turnOff(character, character.state.buffs[1].id);
+	end(character, character.state.buffs[1].id);
 	assert.deepEqual(names(), ["Heroes' Feast"]);
 });

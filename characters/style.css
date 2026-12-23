@@ -351,18 +351,28 @@ button.tile-label:hover { color: var(--text); }
 .state-toggle:hover { background: var(--input); }
 .state-toggle[aria-pressed="true"] { background: light-dark(#fbf0d2, #453a1d); color: light-dark(#7d5a08, #f0cf80); }
 .state-chip small { opacity: 0.8; font-weight: 500; }
+.state-chip.is-hero { background: light-dark(#fbe6dc, #4a2f24); color: light-dark(#a0441c, #f3b091); }
+.state-chip.is-hero.is-none { background: none; color: var(--muted); }
+.state-chip.is-hero.is-none:hover { background: var(--input); }
+.state-chip.is-hero > button:first-child { padding-right: 2px; }
 .state-chip.is-buff { background: light-dark(#e8ecfa, #2c3350); color: light-dark(#3a4fa3, #b3c1f5); }
 .state-chip .icon-button { padding: 7px; color: inherit; border-radius: 99px; }
 .state-chip .icon-button .icon { width: 14px; height: 14px; stroke-width: 2.4; }
 
-.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; align-items: start; }
-.cards.is-spells, .cards.is-features { grid-template-columns: minmax(0, 1fr) 360px; }
-.cards.is-items { grid-template-columns: 500px minmax(0, 1fr); }
-.cards.is-round { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 0.8fr); }
-.cards > .card { grid-column: 1 / -1; }
+/* The sheet puts the columns of the open tab in --columns, and a tab can say here how wide they are */
+.cards { display: grid; grid-template-columns: var(--columns); gap: 14px; margin-top: 14px; align-items: start; }
+.cards.is-spells, .cards.is-features { --column-2: 360px; }
+.cards.is-items { --column-1: 500px; }
+.cards.is-round { --column-4: minmax(0, 0.8fr); }
+.cards:not(.is-summons) > .card { grid-column: 1 / -1; }
 .column { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 18px; border-radius: 16px; background: var(--surface); }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+.card-title { display: flex; align-items: center; gap: 5px; padding: 2px 6px 2px 8px; margin: -2px 0 -2px -8px; color: inherit; font: inherit; text-align: left; }
+.card-title:hover { background: var(--input); }
+.card-title > .icon { width: 16px; height: 16px; flex: none; color: var(--muted); transition: rotate 0.12s; }
+.card-title[aria-expanded="false"] > .icon { rotate: -90deg; }
+.card.is-folded { padding-block: 10px; }
 .card-actions { display: flex; align-items: center; gap: 6px; }
 .card-actions .segments { margin: 0; flex-wrap: nowrap; }
 .card-actions .segments button { padding: 3px 9px; font-size: 12.5px; }
@@ -390,6 +400,7 @@ button.tile-label:hover { color: var(--text); }
 .rolled-main { display: grid; gap: 4px; min-width: 0; flex: 1; }
 .rolled-dice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--muted); font-weight: 600; }
 .die { display: inline-grid; place-content: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 6px; background: var(--input); color: var(--text); font-size: 13px; }
+.die.is-hero { background: light-dark(#fbe6dc, #4a2f24); color: light-dark(#a0441c, #f3b091); }
 .die.is-dropped { opacity: 0.45; text-decoration: line-through; }
 .rolled-actions { display: grid; justify-items: start; }
 .rolled-actions .text-button { padding: 2px 8px; }
@@ -406,6 +417,7 @@ button.tile-label:hover { color: var(--text); }
 .ability-save.is-proficient .roll-button { color: inherit; }
 .ability .roll-button:hover { background: var(--surface); color: var(--ink); }
 
+.skill-groups { display: grid; gap: 10px; }
 .skill-group { display: grid; gap: 1px; margin: 0 -8px; padding: 0 8px; }
 .skill-group > h3 { color: var(--ink); font-size: 12px; font-weight: 700; }
 .skill-group.is-colored { padding-left: 14px; border-left: 3px solid var(--ink); border-radius: 2px; margin: 0; padding-right: 0; }
@@ -536,6 +548,15 @@ h2 > .use-mark .symbol { font-size: 13px; }
 .doll-ac b { font-size: 21px; font-weight: 700; color: var(--accent); }
 .doll-hands { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
 
+/* A weapon that takes both hands: one frame around both places */
+.doll-hands.is-both { position: relative; padding: 8px; margin-top: 12px; border: 2px solid color-mix(in srgb, var(--ink, var(--accent)) 55%, transparent); border-radius: 14px; background: var(--tint, var(--accent-soft)); }
+.is-both .slot { background: none; }
+.is-both .slot-box { background: var(--surface); }
+.is-both .slot:not(.is-taken) .slot-text small { color: var(--ink, var(--accent)); font-weight: 700; }
+.is-taken .slot-box { opacity: 0.6; }
+.is-taken strong { color: var(--muted); font-weight: 500; }
+.both-link { position: absolute; top: 50%; left: 50%; translate: -50% -50%; display: grid; place-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--surface); color: var(--ink, var(--accent)); font-size: 11px; }
+
 /* A place: a box with the item in the color of its rarity, and the names next to it */
 .slot { border-radius: 12px; }
 .slot-main { display: flex; align-items: center; gap: 9px; width: 100%; padding: 3px; text-align: left; border-radius: inherit; }
@@ -630,6 +651,44 @@ h2 > .use-mark .symbol { font-size: 13px; }
 .log li:is(:hover, :focus-within) .icon-button { opacity: 1; }
 @media (hover: none) { .log .icon-button { opacity: 0.6; } }
 
+/* ----- Summoned creatures ----- */
+
+.cards.is-summons { grid-template-columns: repeat(auto-fill, minmax(min(370px, 100%), 1fr)); }
+.summon { border-top: 4px solid color-mix(in srgb, var(--ink, var(--accent)) 60%, transparent); }
+.summon-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.summon-head h2 small { color: var(--muted); }
+.summon-head .icon-button { align-self: start; }
+.summon-head .use-marks { margin-top: 2px; color: var(--muted); }
+.summon-token { display: grid; place-content: center; width: 60px; height: 60px; border-radius: 50%; background: var(--tint, var(--accent-soft)); color: var(--ink, var(--accent)); font-size: 24px; }
+.summon-token .portrait { width: 60px; border-radius: 50%; font-size: 20px; }
+.members { display: grid; gap: 6px; }
+.member { display: flex; align-items: center; gap: 4px; }
+.member > .icon-button { padding: 8px; }
+.member > .icon-button:not(:last-child), .member:not(:has(:nth-child(4))) > .icon-button { background: var(--input); color: var(--text); border-radius: 10px; }
+.member-main { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 3px 8px; padding: 4px 8px; text-align: left; }
+.member-main:hover { background: var(--input); }
+.member .hp-value { font-size: 14px; }
+.member .hp-value b { font-size: 20px; }
+.member .hp-value em { color: var(--danger); }
+.member .hp-bar { grid-column: 1 / -1; height: 6px; }
+.member.is-down .hp-label { text-decoration: line-through; }
+.summon-numbers { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--muted); }
+.summon-numbers b { color: var(--text); font-size: 17px; }
+.summon-numbers .glyph { margin-right: 6px; font-size: 12px; }
+.summon-abilities { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.summon-abilities .ability > .roll-button { padding: 0 4px; font-size: 18px; }
+.summon-abilities .ability-name { padding-top: 5px; font-size: 11.5px; }
+.summon-abilities .ability-save { gap: 0; padding: 1px 0; font-size: 11px; }
+.summon-abilities .ability-save .roll-button { min-width: 0; padding: 2px 3px; font-size: 12.5px; }
+.summon-skills { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.summon-skills span { display: inline-flex; align-items: center; gap: 4px; }
+.summon-skills .roll-button { min-width: 0; padding: 2px 6px; font-size: 13.5px; }
+.summon .facts { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px 14px; font-size: 13px; }
+.summon-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.summon-count, .summon-own { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 600; }
+.creature-type { color: var(--ink); }
+.part-row { display: grid; grid-template-columns: minmax(0, 1.5fr) 64px minmax(0, 1fr) minmax(0, 1.1fr) auto; gap: 6px; align-items: center; }
+
 /* ----- Smaller windows ----- */
 
 @media (max-width: 1240px) {
@@ -640,14 +699,18 @@ h2 > .use-mark .symbol { font-size: 13px; }
 	.cards.is-round { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 	.is-round > .column:has(.card-turnLog) { grid-column: 1 / -1; }
 	.log { max-height: 50dvh; }
-	.cards.is-items { grid-template-columns: 440px minmax(0, 1fr); }
+	.cards.is-items { --column-1: 440px; }
 }
 @media (max-width: 1040px) {
 	.cards { grid-template-columns: 1fr 1fr; }
 	.cards.is-round { grid-template-columns: 1fr 1fr; }
 	.round-number { flex: 1; }
 	.movement { order: 1; flex-basis: 100%; max-width: none; }
-	.cards:is(.is-main, .is-actions) > .column:nth-child(3), .is-round > .column:has(.card-turnReaction) { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; align-items: start; }
+	/* The skills go above the other two columns, side by side */
+	.is-main > .column:has(.card-skills) { grid-column: 1 / -1; order: -1; }
+	.is-main .skill-groups { display: block; columns: 3; column-gap: 24px; }
+	.is-main .skill-groups > * { break-inside: avoid; margin-bottom: 10px; }
+	.is-actions > .column:nth-child(3), .is-round > .column:has(.card-turnReaction) { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; align-items: start; }
 	.cards.is-spells, .cards.is-items, .cards.is-features { grid-template-columns: minmax(0, 1fr); }
 	.cards.is-spells > .column:last-child { order: -1; }
 	.cards.is-notes > .column:last-child { grid-column: 1 / -1; }
@@ -704,11 +767,11 @@ h2 > .use-mark .symbol { font-size: 13px; }
 	/* One column, with what is used most first */
 	.cards.cards { grid-template-columns: minmax(0, 1fr); }
 	.cards > .column.column { display: contents; }
-	.is-main .card-skills { order: 1; }
-	.is-main .card-defenses { order: 2; }
-	.is-main .card-items { order: 3; }
-	.is-main .card-passives { order: 4; }
-	.is-main .card-proficiencies { order: 5; }
+	.is-main .card-abilities { order: -3; }
+	.is-main .card-attacks { order: -2; }
+	.is-main .card-skills { order: -1; }
+	.is-main .skill-groups { columns: 1; }
+	.is-main :is(.card-items, .card-passives, .card-proficiencies) { order: 1; }
 	.is-spells .card-casting { order: -1; }
 	.panel .fields { grid-template-columns: 1fr; }
 	.browse-bar { flex-wrap: wrap; }

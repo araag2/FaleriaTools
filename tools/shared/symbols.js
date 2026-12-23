@@ -87,6 +87,7 @@ const SYMBOLS = {
 		other: ["feather", 235, 0.05],
 		passive: ["infinity", 235, 0.02],
 		move: ["shoe-prints", 205, 0.09],
+		summon: ["paw", 60, 0.08],
 		time: ["hourglass-half", 235, 0.03],
 		concentration: ["brain-circuit", 225, 0.14],
 		ritual: ["book-sparkles", 340, 0.12],

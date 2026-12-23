@@ -13,6 +13,13 @@ export function readDice (txt) {
 	return out;
 }
 
+/** "1d8 + 4 + 3" as "1d8 + 7" */
+export function shortDice (txt) {
+	const {dice, plus} = readDice(txt);
+	const all = dice.map(({count, faces, sign}, i) => `${sign < 0 ? "- " : i ? "+ " : ""}${count}d${faces}`);
+	return [...all, plus && (all.length ? `${plus < 0 ? "-" : "+"} ${Math.abs(plus)}` : `${plus}`)].filter(Boolean).join(" ") || "0";
+}
+
 /** Roll them: {total, rolls: [{faces, value}], plus}. With `isCritical`, every die is rolled twice. `random` gives a number from 0 up to 1. */
 export function rollDice (txt, {isCritical = false, random = Math.random} = {}) {
 	const {dice, plus} = readDice(txt);

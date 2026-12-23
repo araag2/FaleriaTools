@@ -1,4 +1,5 @@
-import {BUFFS, describeBuff, describeRounds, roundsOf, spellNameOf, turnOff} from "../model/buffs.js";
+import {BUFFS, describeBuff} from "../model/buffs.js";
+import {describeRounds, end, roundsOf, spellNameOf} from "../model/lasting.js";
 import {areaField, bonusFields, textField} from "./forms.js";
 import {entriesOf, factsOf, toText} from "../texts.js";
 import {factList, glyph, searchInput} from "../view.js";
@@ -24,7 +25,7 @@ const spellOf = ({books}, buff) => {
 export function setMaximum (character, amount) {
 	if (amount) return startBuff(character, {name: MAX_NAME, spell: null, bonuses: [{to: "hp", value: amount}], left: LONG_REST});
 	const buff = character.state.buffs.find(it => it.name === MAX_NAME);
-	if (buff) turnOff(character, buff.id);
+	if (buff) end(character, buff.id);
 }
 
 function drawHitPoints (session) {
@@ -66,7 +67,7 @@ export function showBuff (session, id) {
 						: [drawStepper({value: buff.left, note: buff.left > 10 ? `rounds, ${describeRounds(buff.left)}` : "rounds left", key: "buff/left", less: buff.left > 1 ? step(-1) : null, more: step(1)}), h("button", {type: "button", class: "text-button", onclick: () => change(it => { it.left = null; })}, "Until I end it")],
 				),
 				h("div", {class: "fields"}, bonusFields(session, "buff/bonuses", buff.bonuses, find)),
-				h("div", {class: "buttons item-buttons"}, h("button", {type: "button", class: "button danger", onclick: () => session.change(it => turnOff(it, id))}, "End it")),
+				h("div", {class: "buttons item-buttons"}, h("button", {type: "button", class: "button danger", onclick: () => session.change(it => end(it, id))}, "End it")),
 				spell && h("div", {class: "about"}, h("h3", {}, "The spell"), factList(factsOf("spell", spell)), toText(entriesOf(spell))),
 			];
 		},
@@ -76,7 +77,7 @@ export function showBuff (session, id) {
 /** The buffs that are on, for the top of the sheet. */
 export const buffChips = session => session.character.state.buffs.map(it => h("span", {class: "state-chip is-buff"},
 	h("button", {type: "button", title: describeBuff(it) || it.note, onclick: () => showBuff(session, it.id)}, glyph("wand-magic-sparkles"), it.name, it.left != null && h("small", {}, describeRounds(it.left))),
-	iconButton("close", `End ${it.name}`, () => session.change(character => turnOff(character, it.id))),
+	iconButton("close", `End ${it.name}`, () => session.change(character => end(character, it.id))),
 ));
 
 /* ----- The list ----- */
@@ -136,7 +137,7 @@ export function showBuffs (session, {search = "", isMine = false} = {}) {
 				h("span", {class: "line-name option-name"}, name, h("small", {}, [describeBuff(buff) || buff.note, describeRounds(left)].filter(Boolean).join(" · "))),
 			),
 			on
-				? h("button", {type: "button", ...props, onclick: () => session.change(it => turnOff(it, on.id))}, "End")
+				? h("button", {type: "button", ...props, onclick: () => session.change(it => end(it, on.id))}, "End")
 				: pick
 					? menuButton(["Turn on", icon("down")], () => pick.map(type => [[symbol("damage", type), type], start({name, resist: [type]})]), props)
 					: h("button", {type: "button", ...props, onclick: start()}, "Turn on"),

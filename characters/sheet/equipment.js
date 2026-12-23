@@ -1,4 +1,4 @@
-import {SLOTS, slotsFor} from "../model/slots.js";
+import {SLOTS, isTwoHanded, slotsFor} from "../model/slots.js";
 import {SLOT_SIGNS, addItems, attune, dragItem, drawIcon, isLoading, loading, putOn, showItem, takeOff} from "./items.js";
 import {foldable, glyph, portrait} from "../view.js";
 import {h, icon, menuButton} from "../../tools/shared/dom.js";
@@ -31,14 +31,29 @@ function menuOf (session, slot, item) {
 const nameOf = slot => slot === "ring2" ? "Other ring" : SLOTS[slot];
 
 /** A place for one item. `side` is where the name is. */
-function drawSlot (session, slot, {item = session.sheet.equipment[slot]?.[0], side = "right", isLarge = false} = {}) {
+function drawSlot (session, slot, {item = session.sheet.equipment[slot]?.[0], side = "right", isLarge = false, label = SLOTS[slot]} = {}) {
 	const box = h("span", {class: `slot-box ${item ? "" : "is-empty"}`}, item ? drawIcon(item) : glyph(SLOT_SIGNS[slot]));
 	const el = h("div", {"class": `slot is-${side} ${isLarge ? "is-large" : ""} ${item && isIdle(item) ? "is-idle" : ""}`, "data-drop": slot},
-		menuButton([box, h("span", {class: "slot-text"}, h("small", {}, SLOTS[slot]), item && h("strong", {}, item.name), item && isIdle(item) && h("small", {class: "is-problem"}, "Not attuned"))], () => menuOf(session, slot, item), {"class": "slot-main", "title": item ? item.name : `${SLOTS[slot]}: empty`, "data-key": `slot/${slot}/${item?.id ?? ""}`}),
+		menuButton([box, h("span", {class: "slot-text"}, h("small", {}, label), item && h("strong", {}, item.name), item && isIdle(item) && h("small", {class: "is-problem"}, "Not attuned"))], () => menuOf(session, slot, item), {"class": "slot-main", "title": item ? item.name : `${SLOTS[slot]}: empty`, "data-key": `slot/${slot}/${item?.id ?? ""}`}),
 	);
 	if (!item) return el;
 	colored(el, "rarity", item.rarity);
 	return dragItem(el, session, item);
+}
+
+/** Main hand and off hand. A weapon that takes both fills both places, held together by a frame. */
+function drawHands (session) {
+	const both = session.sheet.equipment.main?.find(isTwoHanded);
+	if (!both) return h("div", {class: "doll-hands"}, drawSlot(session, "main", {isLarge: true}), drawSlot(session, "off", {isLarge: true}));
+	return colored(h("div", {class: "doll-hands is-both"},
+		drawSlot(session, "main", {isLarge: true, label: "Both hands"}),
+		h("span", {class: "both-link", title: "A two-handed weapon"}, glyph("link")),
+		h("div", {"class": "slot is-large is-taken", "data-drop": "off"}, menuButton(
+			[h("span", {class: "slot-box"}, drawIcon(both)), h("span", {class: "slot-text"}, h("small", {}, SLOTS.off), h("strong", {}, "In use"))],
+			() => menuOf(session, "off", null),
+			{"class": "slot-main", "title": `${both.name} takes both hands`, "data-key": "slot/off/taken"},
+		)),
+	), "rarity", both.rarity);
 }
 
 /** The three things a character can be attuned to; more than that are shown as too many. */
@@ -76,7 +91,7 @@ export const equipment = {
 				),
 				column("left", RIGHT),
 			),
-			h("div", {class: "doll-hands"}, drawSlot(session, "main", {isLarge: true}), drawSlot(session, "off", {isLarge: true})),
+			drawHands(session),
 			h("div", {"class": "slot-group", "data-drop": "ready"}, h("h3", {}, SLOTS.ready), ready.length ? drawMany(session, "ready", ready) : h("p", {class: "hint"}, "More weapons to fight with, without unpacking them first.")),
 			h("div", {"class": "slot-group", "data-drop": "other"}, foldable(SLOTS.other, {
 				note: other.length ? `${other.length}` : "What has no place of its own",

@@ -4,7 +4,7 @@
  */
 import {subclassRef} from "./model/character.js";
 
-const {BrewUtil2, DataUtil, ExcludeUtil, Renderer, UrlUtil} = globalThis;
+const {BrewUtil2, DataUtil, ExcludeUtil, Renderer, SourceUtil, UrlUtil} = globalThis;
 
 /** The official entries of a kind, and those of the custom books. */
 async function pLoadProp (prop, util = DataUtil[prop]) {
@@ -31,6 +31,10 @@ const LOADERS = {
 };
 /** What most of the app needs. Spells and items are larger, and load when they are first needed. */
 const BASICS = ["class", "subclass", "race", "background", "feat", "optionalfeature", "aspiration", "language", "action"];
+
+/** The books that spells mean when they name a creature or a kind of them, for the older and the newer ones. */
+const MANUALS = {classic: "MM", modern: "XMM"};
+export const manualFor = source => MANUALS[SourceUtil.isClassicSource(source) ? "classic" : "modern"];
 
 const lower = txt => `${txt ?? ""}`.toLowerCase();
 const subclassKey = (cls, ref) => lower(`${cls}/${ref}`);
@@ -82,6 +86,50 @@ export class Books {
 	#makeLookup (kind) {
 		return new Map(this.#lists[kind].flatMap(it => [it.name, ...(it.alias ?? [])].map(name => [lower(`${name}|${it.source}`), it])).reverse());
 	}
+
+	/* ----- Creatures: there are many, so each book is loaded when it is needed ----- */
+
+	#creatures = {};
+	/** Load the creatures of some books, or without any, of all that the website shows and of the manuals. */
+	async pLoadCreatures (sources = null) {
+		const files = Object.keys(await DataUtil.monster.pLoadIndex());
+		const own = (await BrewUtil2.pGetBrewProcessed()).monster ?? [];
+		const wanted = sources?.map(lower) ?? [...files.filter(it => Object.values(MANUALS).includes(it) || !this.#isBookHidden(it)), ...own.map(it => it.source)].map(lower);
+		await Promise.all([...new Set(wanted)].map(source => this.#loading[`monster/${source}`] ??= (async () => {
+			const file = files.find(it => lower(it) === source);
+			const all = file ? (await DataUtil.monster.pLoadSingleSource(file)).monster : own.filter(it => lower(it.source) === source);
+			// Of what a spell brings, each form is a creature of its own
+			const list = all.flatMap(it => {
+				const forms = it.summonedBySpell ? DataUtil.monster.getVersions(it) : [];
+				return forms.length ? forms : [it];
+			});
+			this.#creatures = {...this.#creatures, [source]: list};
+			this.#allCreatures = null;
+		})()));
+	}
+
+	#allCreatures = null;
+	/** Those that are loaded, by name. Without `isWithHidden`, those of books that are switched off on the site are left out. */
+	creatures ({isWithHidden = false} = {}) {
+		const all = this.#allCreatures ??= Object.values(this.#creatures).flat().sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source));
+		return isWithHidden ? all : all.filter(it => !this.#isBookHidden(it.source));
+	}
+
+	/** The forms of a creature, by the name that a text has for it: "bestial spirit|tce" */
+	creaturesNamed (ref) {
+		const [name, source] = lower(ref).split("|");
+		return (this.#creatures[source] ?? []).filter(it => lower(it.name) === name || lower(it._versionBase_name) === name);
+	}
+
+	/** As strong as the spell or the class that brings it makes it. */
+	async pScaleCreature (ent, {spellLevel = 0, classLevel = 1} = {}) {
+		const {ScaleClassSummonedCreature, ScaleSpellSummonedCreature} = globalThis;
+		if (ent.summonedBySpellLevel != null) return ScaleSpellSummonedCreature.scale(ent, Math.max(spellLevel, ent.summonedBySpellLevel));
+		if (ent.summonedByClass || ent.summonedScaleByPlayerLevel) return ScaleClassSummonedCreature.scale(ent, Math.max(classLevel, 1));
+		return ent;
+	}
+
+	#isBookHidden (source) { return ExcludeUtil.isExcluded("", "monster", source); }
 
 	#subclassesByClass = null;
 	/** The subclasses of a class that players can choose from. */

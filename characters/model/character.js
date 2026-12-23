@@ -11,6 +11,7 @@
  *   grants   proficiencies, defenses and senses the player added: {kind, name}
  *   notes    {id, title, text}
  *   buffs    buffs the player made, to turn on again (see buffs.js)
+ *   creatures  creatures the player made or changed, to bring back (see summons.js)
  *   layout   tabs and cards, once the player has arranged them
  *   view     how the player looks at the sheet, such as which tab is open. It isn't part of undo
  */
@@ -41,13 +42,14 @@ export const newCharacter = () => ({
 	grants: [],
 	notes: [],
 	buffs: [],
+	creatures: [],
 	layout: null,
 	view: {},
 	details: {},
 });
 
 /** What changes during play. Everything that is used up counts what is spent, so that a higher maximum needs no correction. */
-export const newState = () => ({damage: 0, temp: 0, deathSaves: {passed: 0, failed: 0}, hitDice: {}, slots: {}, pactSlots: 0, uses: {}, on: [], conditions: [], exhaustion: 0, concentration: null, inspiration: false, buffs: [], combat: null});
+export const newState = () => ({damage: 0, temp: 0, deathSaves: {passed: 0, failed: 0}, hitDice: {}, slots: {}, pactSlots: 0, uses: {}, on: [], conditions: [], exhaustion: 0, concentration: null, inspiration: false, heroDice: {left: 0, faces: 6}, buffs: [], summons: [], combat: null});
 
 /** Changes that bring the file of an older version up to the next one, by the version they start from. */
 const UPGRADES = {};

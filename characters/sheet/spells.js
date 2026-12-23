@@ -1,5 +1,6 @@
 import {bookShort, schoolOf, shortSpell, spellLevelName} from "../texts.js";
-import {buffsOf, roundsOf} from "../model/buffs.js";
+import {buffsOf} from "../model/buffs.js";
+import {roundsOf} from "../model/lasting.js";
 import {castSpell, getUsableSlots, setSlots, startBuff} from "../model/play.js";
 import {checkButton, diceButton, rollAmount, rollTotal} from "../rolls.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
@@ -14,6 +15,7 @@ import {refOf} from "../model/character.js";
 import {showBrowser} from "./browse.js";
 import {showBuffs} from "./buffs.js";
 import {spellMarks} from "../marks.js";
+import {summonWith} from "./summons.js";
 
 /** Spells and spell slots. */
 
@@ -53,13 +55,16 @@ function cast (session, spell, source, {slot, use: own, isRitual}) {
 	});
 	const dice = diceOf(session, spell, source, slot?.level);
 	const rollDamage = isCritical => rollAmount(session, ent.name, dice.dice, {type: dice.type, isCritical});
+	const summons = summonWith(session, {ent, source, level: slot?.level ?? spell.level});
 	toast(
 		[`You cast ${ent.name}.`, spent && `${spent} spent.`, isConcentration && before && before !== ent.name && `Concentration on ${before} ends.`].filter(Boolean).join(" "),
 		["Undo", () => session.undo()],
 		!isSelf && !!buffs.length && ["Buff yourself", () => buffs.length > 1 || buffs[0].pick ? showBuffs(session, {search: buffs[0].spell ?? ent.name, isMine: true}) : session.change(it => start(it, buffs[0]))],
+		!!summons && !summons.isMain && ["Summon", summons.open],
 		!!dice && !ent.spellAttack && !view.isRollOff && [`Roll ${dice.dice}`, () => rollDamage(false)],
 	);
 	if (ent.spellAttack?.length && !view.isRollOff) rollTotal(session, ent.name, source.attack, {next: dice && !dice.isHealing ? {label: "Damage", fn: rollDamage} : null});
+	if (summons?.isMain) summons.open();
 }
 
 /** Outside of combat, cantrips have nothing to keep track of. */

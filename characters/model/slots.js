@@ -41,7 +41,7 @@ const NAMES = [
 export const PLACES = [...NAMES.map(([id]) => [id, SLOTS[id] ?? "Ring"]), ["body", "Armor"], ["hand", "In a hand"], ["other", "Other"]];
 
 const HANDS = ["main", "off", "ready"];
-const isTwoHanded = item => isWeapon(item) && hasProperty(item, "2H");
+export const isTwoHanded = item => isWeapon(item) && hasProperty(item, "2H");
 
 /** The slots an item fits in, the usual one first. None at all means that nobody knows: the player decides. */
 export function slotsFor (item) {

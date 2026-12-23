@@ -7,12 +7,15 @@ import {showDetails} from "../details.js";
 
 const SHOWN = 60;
 
+const drawEntry = (kind, ent) => [factList(factsOf(kind, ent)), toText(entriesOf(ent)), ent.entriesHigherLevel && toText(ent.entriesHigherLevel)];
+
 /**
  * `getList({isWithHidden})` gives entries, `filters` are [label, test], and `drawInfo(ent)` gives what to show next to a name.
- * `add(ent)` adds one, and `top` is anything to show above the search.
+ * `add(ent)` adds one, with `label` on its button, and `top` is anything to show above the search. `filter` is the label of the one to start with.
+ * While `isLoading()`, the list isn't complete. Gives a function that draws the list again.
  */
-export function showBrowser ({title, kind, getList, filters = [], drawInfo = ent => bookShort(ent.source), add, top = null}) {
-	const state = {search: "", filter: "", shown: SHOWN, isWithHidden: false};
+export function showBrowser ({title, kind, getList, filters = [], filter = "", drawInfo = ent => bookShort(ent.source), drawText = ent => drawEntry(kind, ent), add, label = "Add", hidden = "Also from books that are switched off on the site", top = null, isLoading = () => false}) {
+	const state = {search: "", filter, shown: SHOWN, isWithHidden: false};
 	const rows = h("div", {class: "option-rows"});
 
 	const drawRow = ent => {
@@ -20,9 +23,9 @@ export function showBrowser ({title, kind, getList, filters = [], drawInfo = ent
 		const toggle = () => {
 			const text = row.querySelector(".option-text");
 			if (text) text.remove();
-			else row.append(h("div", {class: "option-text"}, factList(factsOf(kind, ent)), toText(entriesOf(ent)), ent.entriesHigherLevel && toText(ent.entriesHigherLevel)));
+			else row.append(h("div", {class: "option-text"}, drawText(ent)));
 		};
-		const button = h("button", {type: "button", class: "button add-button", onclick: () => { add(ent); button.replaceChildren(icon("check"), "Added"); }}, icon("add"), "Add");
+		const button = h("button", {type: "button", class: "button add-button", onclick: () => { button.replaceChildren(icon("check"), "Added"); add(ent); }}, icon("add"), label);
 		row.append(h("button", {type: "button", class: "option-main", onclick: toggle}, h("span", {class: "option-name"}, ent.name), h("span", {class: "option-info"}, drawInfo(ent))), linkButton(pageOf(kind, ent)) || "", button);
 		return row;
 	};
@@ -34,7 +37,7 @@ export function showBrowser ({title, kind, getList, filters = [], drawInfo = ent
 		rows.replaceChildren(
 			...found.slice(0, state.shown).map(drawRow),
 			...(found.length > state.shown ? [h("button", {type: "button", class: "text-button", onclick: () => { state.shown += SHOWN; draw(); }}, `Show more of the ${found.length}`)] : []),
-			...(found.length ? [] : [h("p", {class: "hint"}, "Nothing with that name.")]),
+			...(isLoading() ? [h("p", {class: "hint"}, "Loading the books...")] : found.length ? [] : [h("p", {class: "hint"}, "Nothing with that name.")]),
 		);
 	};
 	const change = more => { Object.assign(state, {shown: SHOWN}, more); draw(); };
@@ -46,10 +49,11 @@ export function showBrowser ({title, kind, getList, filters = [], drawInfo = ent
 			top,
 			h("div", {class: "browse-bar"},
 				searchInput("Search", "", search => change({search})),
-				!!filters.length && h("select", {ariaLabel: "Which kind", onchange: evt => change({filter: evt.target.value})}, h("option", {value: ""}, "Everything"), filters.map(([label]) => h("option", {value: label}, label))),
+				!!filters.length && h("select", {ariaLabel: "Which kind", onchange: evt => change({filter: evt.target.value})}, h("option", {value: ""}, "Everything"), filters.map(([label]) => h("option", {value: label, selected: label === filter}, label))),
 			),
-			h("label", {class: "check"}, h("input", {type: "checkbox", onchange: evt => change({isWithHidden: evt.target.checked})}), "Also from books that are switched off on the site"),
+			h("label", {class: "check"}, h("input", {type: "checkbox", onchange: evt => change({isWithHidden: evt.target.checked})}), hidden),
 			rows,
 		],
 	});
+	return draw;
 }
