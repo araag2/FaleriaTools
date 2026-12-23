@@ -62,7 +62,7 @@ A new kind of input is one function in `widgets` in `widgets.js`. A section that
 | `app.js`, `book-actions.js` | The window, and what users can do with entries and with books. |
 | `list.js`, `sources.js`, `preview-pane.js`, `widgets.js`, `spell-lists.js`, `pickers.js`, `book-details.js` | The parts of the window, and the dialogs. |
 | `style.css` | The editor's own styles. |
-| `../shared/`: `dom.js`, `symbols.js`, `text.js`, `base.css` | Shared with the character app (`characters/`): helpers for elements, menus and questions; icons and colors of skills, damage types and the like; text ↔ `entries`; colors and controls. |
+| `../shared/`: `dom.js`, `symbols.js`, `text.js`, `theme.js`, `base.css` | Shared with the character app (`characters/`): helpers for elements, menus and questions; icons and colors of skills, damage types and the like; text ↔ `entries`; the light and dark button, remembered for both apps; colors and controls. |
 | `preview.html`, `preview.js` | A frame with the site's own code, which also builds copies, names books and links entries. Pass data to it as JSON: it doesn't recognise lists made in another window. |
 
 `fields.js`, `books.js`, `config.js`, `../shared/text.js` and everything in `types/` never touch the page, so tests run them in Node. `tests/site.mjs` loads the site's code there.

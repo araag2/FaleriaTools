@@ -14,6 +14,7 @@ import {getBookActions} from "./book-actions.js";
 import {getType} from "./types/index.js";
 import {h, icon, iconButton, logError, menuButton, pAsk, pConfirm, pTell, toast} from "../shared/dom.js";
 import {pAskBook, pAskCopy, pPickSource} from "./pickers.js";
+import {themeButton} from "../shared/theme.js";
 
 /** The window: tabs, list, form and preview, and everything the user can do with books and entries. */
 
@@ -284,6 +285,7 @@ function drawApp () {
 			iconButton("list", "Show the list", toggle("is-list-open"), {class: "icon-button only-small"}),
 			h("span", {class: "brand"}, "Faleria"),
 			ui.tabs,
+			themeButton(() => sitePreview.setTheme()),
 			iconButton("pane", "Show or hide the preview", toggle("is-preview-toggled"), {class: "icon-button only-books"}),
 		),
 		ui.panes,

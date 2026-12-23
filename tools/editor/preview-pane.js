@@ -1,5 +1,6 @@
 import {FormError} from "./fields.js";
 import {h, logError} from "../shared/dom.js";
+import {isDark} from "../shared/theme.js";
 
 /** The right side: how the site shows an entry. The site's own code draws it, in a frame of its own (preview.html). */
 
@@ -19,6 +20,14 @@ export class Preview {
 				resolve(win);
 			};
 		});
+		this.setTheme();
+	}
+
+	/** Light or dark, like the editor. */
+	async setTheme () {
+		const win = await this.pWindow;
+		win.document.documentElement.style.colorScheme = isDark() ? "dark" : "light";
+		win.styleSwitcher.setTemporaryTheme(isDark() ? "night" : "day");
 	}
 
 	/** Show what `pGet` gives, a moment later: {prop, ent, properties, note}, or null to leave it as it is. Only the last call counts. */

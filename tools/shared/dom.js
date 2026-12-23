@@ -36,6 +36,10 @@ const ICONS = {
 	filter: "M4 6h16M7 12h10M10 18h4",
 	file: "M6 3h8l4 4v14H6zM14 3v4h4",
 	star: "M12 4l2.4 5.1 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.8l5.6-.7z",
+	sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3L7 7M17 17l1.7 1.7M5.3 18.7L7 17M17 7l1.7-1.7",
+	moon: "M20 14.5A8.5 8.5 0 1 1 9.5 4 6.8 6.8 0 0 0 20 14.5z",
+	site: "M14 4h6v6M20 4l-9 9M10 5H5v14h14v-5",
+	edit: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",
 	undo: "M9 7L4 12l5 5M4 12h10a5 5 0 0 1 0 10h-1",
 };
 
@@ -60,7 +64,7 @@ function placeMenu (menu, anchor) {
 		const at = anchor.getBoundingClientRect();
 		const isBelow = at.bottom + Math.min(menu.offsetHeight, 300) + 8 < innerHeight || at.top < innerHeight / 2;
 		menu.style.maxHeight = `${(isBelow ? innerHeight - at.bottom : at.top) - 16}px`;
-		menu.style.left = `${Math.max(8, Math.min(at.left, innerWidth - menu.offsetWidth - 8))}px`;
+		menu.style.left = `${Math.max(8, Math.min(at.left, document.documentElement.clientWidth - menu.offsetWidth - 8))}px`;
 		menu.style.top = isBelow ? `${at.bottom + 4}px` : `${at.top - menu.offsetHeight - 4}px`;
 	};
 	place();
