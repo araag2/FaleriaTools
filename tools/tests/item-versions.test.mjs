@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {Book} from "../editor/books.js";
 import {getOutdated, getVersions, makeVersion} from "../editor/types/item-versions.js";
+import {readJson} from "./site.mjs";
 
 const makeBook = (...items) => new Book("homebrew/A.json", {data: {_meta: {sources: [{json: "A"}]}, item: items.map(it => ({source: "A", ...it}))}});
 const flail = {name: "Flail", source: "A", type: "M", rarity: "none", value: 1000, weaponCategory: "martial", dmg1: "1d8"};
@@ -25,6 +26,15 @@ test("a version has the bonus, a higher rarity and a sentence that says so", () 
 test("a bonus that is already there is raised, not added again", () => {
 	const sword = {name: "Sword +1", type: "M", rarity: "uncommon", bonusWeapon: "+1", entries: ["You have a +1 bonus to attack and damage rolls. Its +1 friend is happy."]};
 	assert.deepEqual(makeVersion(sword, 2), {...sword, name: "Sword +2", rarity: "rare", bonusWeapon: "+2", entries: ["You have a +2 bonus to attack and damage rolls. Its +1 friend is happy."]});
+});
+
+test("official +1 items turn into their official +2 ones", () => {
+	const {item} = readJson("data/items.json");
+	for (const [name, source] of [["Rod of the Pact Keeper", "XDMG"], ["Moon Sickle", "TCE"], ["Wand of the War Mage", "DMG"], ["Wraps of Unarmed Power", "XDMG"]]) {
+		const [plus1, plus2] = [1, 2].map(num => item.find(it => it.name === `+${num} ${name}` && it.source === source));
+		const made = makeVersion(plus1, 2);
+		for (const k of ["name", "rarity", "entries", ...Object.keys(plus2).filter(it => it.startsWith("bonus"))]) assert.deepEqual(made[k], plus2[k], `${name}: ${k}`);
+	}
 });
 
 test("the versions that an item has, and those that need to follow a change", () => {

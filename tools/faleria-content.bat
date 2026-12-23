@@ -1,3 +1,2 @@
-@echo off
-rem FaleriaTools content editor: browse and edit the spells, items, creatures, ... of the custom books.
-start "" pyw "%~dp0faleria_content.py"
+@rem The Content Editor is now part of the Faleria Editor. This opens it.
+@"%~dp0faleria-editor.bat" --tab books %*

@@ -90,3 +90,10 @@ test("links to entries", async () => {
 	assert.equal(link("Goblin King", "Own"), "{@creature Goblin King|Own}");
 	assert.equal(link("Prone", "XPHB", "prone"), "{@condition prone|XPHB}");
 });
+
+test("every official book is listed, by kind", async () => {
+	const books = new Map((await database.pGetOfficialBooks()).map(it => [it.id, it]));
+	assert.deepEqual([...books.keys()].sort(), (await database.pGetOfficialIds()).sort());
+	for (const [id, kind] of [["PHB", "Core rules"], ["XGE", "Supplements"], ["ERLW", "Settings"], ["CoS", "Adventures"], ["TftYP", "Adventures"], ["Screen", "Other"]]) assert.equal(books.get(id).kind, kind, id);
+	assert.equal(books.get("XGE").published.slice(0, 4), "2017");
+});

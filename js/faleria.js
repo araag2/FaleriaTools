@@ -3,11 +3,11 @@
 /**
  * FaleriaTools site configuration (not part of upstream 5etools).
  *
- * Reads `faleria-config.json` from the site root, which is edited with `tools/faleria_manager.py`:
+ * Reads `faleria-config.json` from the site root, which the Faleria Editor writes (`tools/editor/config.js`):
  *   {
  *     "disabledSources": ["XGE", ...],   // sources hidden site-wide, for every visitor
  *     "faleriaSources": ["FalBG", ...],  // sources shown under the "Faleria" group in source filters
- *     "disabledEntries": [               // parts of books hidden site-wide (edited with `tools/faleria_content.py`)
+ *     "disabledEntries": [               // parts of books hidden site-wide
  *       {"category": "spell", "source": "XGE"},                       // a whole section of a book
  *       {"category": "spell", "source": "PHB", "name": "Fireball"},   // one entry (plus any extra fields its hash needs)
  *     ],

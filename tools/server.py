@@ -243,7 +243,7 @@ def is_running(port, books):
 
 def main():
     parser = argparse.ArgumentParser(description="FaleriaTools editor")
-    parser.add_argument("--tab", default="", help="the tab to open: books, official or sources")
+    parser.add_argument("--tab", default="", help="the tab to open: books or sources")
     parser.add_argument("--port", type=int, default=PORT, help=f"default {PORT}; 0 picks a free one")
     parser.add_argument("--no-window", action="store_true", help="only run the server")
     parser.add_argument("--books", type=Path, default=REPO, help="folder with homebrew/ and faleria-config.json (default: this repository)")
