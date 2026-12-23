@@ -24,9 +24,9 @@ const getSpecial = (key, {special, evaluate, holds}, isLike = () => true) => spe
 	.map(it => ({abilities: it[key].abilities ?? [], faces: it[key].die ? evaluate(it[key].die, it) : 0}));
 
 /** When it can also be made with a bonus action. */
-const asBonus = (item, {features, holds}) => features.find(({id, bonusAttack: it}) => it && holds(it.when, id) && (item ? it.with !== "unarmed" : it.with === "unarmed"))?.bonusAttack.note ?? null;
+const asBonus = (item, {features, holds}) => features.find(({id, bonusAttack: it}) => it && holds(it.when, id) && (item ? it.with !== "unarmed" && (!it.filter || matchesWeapon(item, it.filter)) : it.with === "unarmed"))?.bonusAttack.note ?? null;
 /** The features whose dice come on top of a hit. */
-const extrasFor = (name, item, {features, holds}) => features.filter(({id, roll}) => roll?.is === "extra" && holds(roll.when, id) && (!roll.with || roll.with === name) && (!roll.filter || (item && matchesWeapon(item, roll.filter)))).map(it => it.id);
+export const extrasFor = (name, item, {features, holds}) => features.filter(({id, roll}) => roll?.is === "extra" && holds(roll.when, id) && (!roll.with || roll.with === name) && (!roll.filter || (item && matchesWeapon(item, roll.filter)))).map(it => it.id);
 
 const criticalOf = (item, kind, dice, {least, most}) => ({from: least("critical.from", item, 20), dice: timesDie(dice, most(`critical.${kind}`, item, 0))});
 
@@ -109,7 +109,7 @@ function getUnarmedStrike (context) {
 }
 
 /** The attacks of the form that the character has taken: they come with their numbers. */
-export const attacksOf = ({name, parts}) => parts.filter(it => it.hit != null).map(it => {
+export const attacksOf = ({name, parts}, extras = []) => parts.filter(it => it.hit != null).map(it => {
 	const [first, ...others] = it.damage ?? [];
 	return {
 		id: it.id,
@@ -125,7 +125,7 @@ export const attacksOf = ({name, parts}) => parts.filter(it => it.hit != null).m
 		range: "",
 		times: 1,
 		asBonus: null,
-		extras: [],
+		extras,
 		critical: {from: 20, dice: null},
 		entries: it.entries,
 	};

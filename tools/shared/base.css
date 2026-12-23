@@ -123,6 +123,7 @@ dialog::backdrop { background: #0006; }
 dialog form { display: grid; gap: 14px; }
 dialog p { color: var(--muted); white-space: pre-line; }
 dialog .buttons { justify-content: flex-end; }
+dialog.is-list .buttons { display: grid; justify-content: stretch; }
 dialog.is-wide { width: min(600px, calc(100vw - 32px)); }
 dialog .is-problem { color: var(--danger); }
 .more > summary { display: inline-flex; align-items: center; gap: 4px; list-style: none; cursor: pointer; color: var(--muted); font-weight: 550; }

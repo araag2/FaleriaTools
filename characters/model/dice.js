@@ -13,6 +13,13 @@ export function readDice (txt) {
 	return out;
 }
 
+/** The dice of a feature as text: {count: 2, faces: 8, plus: 3} is "2d8 + 3". With an `amount`, as many times: what goes with one point, for all that are spent. */
+export function writeDice ({count, faces, plus}, amount = 1) {
+	const dice = count * faces ? `${count * amount}d${faces}` : "";
+	const more = plus * amount;
+	return !dice ? `${Math.max(0, more)}` : more ? `${dice} ${more < 0 ? "−" : "+"} ${Math.abs(more)}` : dice;
+}
+
 /** "1d8 + 4 + 3" as "1d8 + 7" */
 export function shortDice (txt) {
 	const {dice, plus} = readDice(txt);

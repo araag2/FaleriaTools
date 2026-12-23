@@ -74,7 +74,7 @@ function readPoints (casters, total, reader, sum) {
 	const usual = real.find(it => castingOf(it)?.isWithPoints);
 	const name = usual ? "Sorcery points" : "Spell points";
 	const own = reader.features.filter(it => it.uses && it.pool?.includes("Sorcery Point"));
-	const parts = own.map(it => [it.name, it.classLevel]);
+	const parts = own.map(it => [it.name, typeof it.uses.max === "number" ? it.uses.max : it.classLevel]);
 	const highest = SLOTS[total].length;
 	const [how] = reader.choose({
 		id: "spellcasting/with",
@@ -173,7 +173,7 @@ export function readSpellDice ({entries, entriesHigherLevel, level: spellLevel, 
 	const [, base, more] = /\{@scale(?:damage|dice) ([^|;}]+)\|[^|}]*\|(\d*d\d+)[|}]/.exec(JSON.stringify(entriesHigherLevel ?? [])) ?? [];
 	const grown = base === dice && slotLevel > spellLevel ? growBy(dice, more, slotLevel - spellLevel) : dice;
 	const added = bonuses.filter(it => it.to === (isHealing ? "spell.healing" : "spell.damage"));
-	const plus = (isHealing && /spellcasting ability modifier/.test(text) ? mod : 0) + added.reduce((sum, it) => sum + it.value, 0);
+	const plus = (isHealing && /spellcasting ability modifier/.test(text) ? mod : 0) + added.reduce((sum, it) => sum + it.value + (it.perLevel ?? 0) * slotLevel, 0);
 	const extra = added.filter(it => it.dice).map(it => ` + ${it.dice}`).join("");
 	const times = /more than one beam/.test(text) ? 1 + BEAMS.filter(it => it <= level).length : 1;
 	const all = `${grown}${extra}${plus ? ` ${plus < 0 ? "-" : "+"} ${Math.abs(plus)}` : ""}`;

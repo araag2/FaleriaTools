@@ -1,13 +1,14 @@
 import {Total, calculate} from "./bonuses.js";
 import {activationOf} from "./activation.js";
 import {classesOf} from "./character.js";
-import {Reader} from "./choices.js";
+import {Reader, isRaging} from "./choices.js";
 import {MAX_ATTUNED, RECHARGES, bonusesOf, isActive, isArmor, isShield, isWeapon, kindOf, matchesWeapon, readStartingEquipment, typeOf, weightOf} from "./equipment.js";
 import {addMarks, readMarks} from "./marks.js";
-import {attacksOf, getAttacks} from "./attacks.js";
+import {attacksOf, extrasFor, getAttacks} from "./attacks.js";
 import {formOf, readForm, speedsOf} from "./shape.js";
 import {ABILITIES, ABILITY_NAMES, POINTS, SKILLS, averageOf, isBonusComplete, isStandardArray, modifier, pointsSpent, proficiencyBonus, requirementsOf, sentence} from "./rules.js";
 import {effectsOn} from "./buffs.js";
+import {writeDice} from "./dice.js";
 import {placeItems} from "./slots.js";
 import {readGear} from "./gear.js";
 import {readSpellcasting} from "./spellcasting.js";
@@ -47,6 +48,9 @@ export function build (character, books) {
 	const marks = readMarks(features);
 	addMarks(items, [...hands.main, ...hands.off, ...hands.ready].filter(isWeapon), marks, state.marks, {kinds: reader.weaponKinds, kindOf: it => kindOf(it, books)});
 	const effects = effectsOn(state);
+	// Only the character's own sight gets better, not what an item or a spell gives
+	const extension = Math.max(0, ...features.map(it => it.extendsDarkvision ?? 0));
+	if (extension) reader.grants.push({kind: "darkvision", name: `${Math.max(60, ...reader.grants.filter(it => it.kind === "darkvision").map(it => Number(it.name) + extension))}`, from: features.find(it => it.extendsDarkvision === extension).name});
 	for (const it of [...worn, ...effects]) {
 		for (const kind of ["resist", "immune", "conditionImmune"]) for (const name of it[kind] ?? []) if (typeof name === "string") reader.grants.push({kind, name, from: it.name});
 		if (it.darkvision) reader.grants.push({kind: "darkvision", name: `${it.darkvision}`, from: it.name});
@@ -55,13 +59,23 @@ export function build (character, books) {
 		"armor": !!armor,
 		"no armor": !armor,
 		"no heavy armor": !armor || typeOf(armor) !== "HA",
+		"heavy armor": !!armor && typeOf(armor) === "HA",
 		"light or no armor": !armor || typeOf(armor) === "LA",
 		"shield": !!shield,
 		"no shield": !shield,
 		"form": !!form,
-		"one weapon": !(hands.main.some(isWeapon) && hands.off.some(isWeapon)),
+		"raging": isRaging(character),
+		"concentrating": !!state.concentration,
+		"two weapons": hands.main.some(isWeapon) && hands.off.some(isWeapon),
 	};
-	const holds = (when, id) => [when ?? []].flat().every(it => it === "on" ? state.on.includes(id) : conditions[it]);
+	conditions["one weapon"] = !conditions["two weapons"];
+	/** "with ..." is for a creature that is there, and "holding ..." for a weapon in hand, as a filter. */
+	const holds = (when, id) => [when ?? []].flat().every(it => {
+		if (it === "on") return state.on.includes(id);
+		if (it.startsWith("with ")) return summons.some(({name}) => name.toLowerCase() === it.slice(5));
+		if (it.startsWith("holding ")) return [...hands.main, ...hands.off].some(own => isWeapon(own) && matchesWeapon(own, it.slice(8)));
+		return conditions[it];
+	});
 	const attuned = items.filter(it => it.reqAttune && it.isAttuned).length;
 	const sheet = {abilities: {}, prof};
 	const lookup = source => name => {
@@ -70,6 +84,8 @@ export function build (character, books) {
 		if (name === "level") return level;
 		if (name === "class") return source.classLevel ?? level;
 		if (name === "attuned") return attuned;
+		if (name === "hp") return sheet.hp?.value ?? 0;
+		if (name === "pact") return sheet.spellcasting?.pact?.level ?? 0;
 		if (name === "speed") return sheet.speeds?.walk.value ?? 0;
 		if (name.startsWith("'")) return getColumn(classes.find(it => source.classId?.startsWith(it.id)), name.slice(1));
 		return undefined;
@@ -120,23 +136,25 @@ export function build (character, books) {
 	const modOf = id => [ABILITY_NAMES[id], sheet.abilities[id].mod];
 	/** What a creature is better at than the character counts for as long as it has its form. */
 	const inForm = (total, value) => { if (value > total.value) total.add(form.name, value - total.value); return total; };
-	sheet.checks = Object.fromEntries(ABILITIES.map(([id]) => [id, sum([`check.${id}`, "check", "check.other"], modOf(id))]));
+	/** What counts for checks without proficiency. A proficiency bonus is never added twice, so only the best one does. */
+	const withoutProficiency = ability => ["check.other", `check.other.${ability}`].flatMap(it => bonusesTo(it)).reduce((best, it) => it[1] > best[1] ? it : best, ["", 0]);
+	sheet.checks = Object.fromEntries(ABILITIES.map(([id]) => [id, sum([`check.${id}`, "check"], modOf(id), withoutProficiency(id))]));
 	sheet.saves = Object.fromEntries(ABILITIES.map(([id]) => {
 		const isProficient = has(reader, "save", id);
 		return [id, {isProficient, total: inForm(sum([`save.${id}`, "save"], modOf(id), ["Proficiency", isProficient ? prof : 0]), form?.saves[id])}];
 	}));
 	sheet.concentration = sum(["concentration", "save.con", "save"], modOf("con"), ["Proficiency", sheet.saves.con.isProficient ? prof : 0]);
-	const isReliable = features.some(it => it.isReliable);
+	const isReliable = (name, rank) => features.some(it => (!it.isSwitch || state.on.includes(it.id)) && (it.isReliable === true ? rank > 0 : it.isReliable?.includes(name)));
+	if (isReliable("concentration", 0)) sheet.concentration.least = 10;
 	sheet.skills = Object.fromEntries(Object.entries(SKILLS).map(([name, ability]) => {
 		const rank = has(reader, "expertise", name) ? 2 : has(reader, "skill", name) ? 1 : 0;
-		const others = rank ? [] : ["skill.other", `skill.other.${ability}`, "check.other"];
-		const total = sum([`skill.${name}`, "skill", `check.${ability}`, "check", ...others], modOf(ability), [rank === 2 ? "Expertise" : "Proficiency", rank * prof]);
-		if (rank && isReliable) total.least = 10;
+		const total = sum([`skill.${name}`, "skill", `check.${ability}`, "check"], modOf(ability), rank ? [rank === 2 ? "Expertise" : "Proficiency", rank * prof] : withoutProficiency(ability));
+		if (isReliable(name, rank)) total.least = 10;
 		return [name, {ability, rank, total: inForm(total, form?.skills[name])}];
 	}));
 	const passive = name => sum(`passive.${name}`, ["Base", 10], [sentence(name), sheet.skills[name].total.value]);
 	sheet.passives = {perception: passive("perception"), investigation: passive("investigation"), insight: passive("insight")};
-	sheet.initiative = sum(["initiative", "check.dex", "check", "check.other"], modOf("dex"));
+	sheet.initiative = sum(["initiative", "check.dex", "check"], modOf("dex"), withoutProficiency("dex"));
 
 	/* ----- Hit points, armor class and speed ----- */
 
@@ -157,7 +175,7 @@ export function build (character, books) {
 
 	const dex = sheet.abilities.dex.mod;
 	const options = form ? [new Total([form.name, form.ac])] : armor
-		? [new Total([armor.name, armor.ac], ["Dexterity", {LA: dex, MA: Math.min(dex, armor.dexterityMax ?? 2)}[typeOf(armor)] ?? 0])]
+		? [new Total([armor.name, armor.ac], ["Dexterity", {LA: dex, MA: Math.min(dex, most("ac.medium", null, armor.dexterityMax ?? 2))}[typeOf(armor)] ?? 0])]
 		: [new Total(["Base", 10], ["Dexterity", dex]), ...bonusesTo("ac.base").map(([from, value]) => new Total([from, value]))];
 	const ac = options.reduce((best, it) => it.value > best.value ? it : best);
 	if (shield) ac.add(shield.name, shield.ac ?? 2);
@@ -182,12 +200,11 @@ export function build (character, books) {
 		...features.flatMap(it => (it.attacks ?? []).filter(own => holds(own.when, it.id)).map(own => ({...own, id: `${it.id}/${own.name}`, from: it.name, ...own.dmg1.startsWith("'") && {dmg1: `1d${evaluate(own.dmg1, lookup(it))}`}}))),
 		...worn.filter(it => it.attack).map(it => ({...it.attack, id: `${it.id}/${it.attack.name}`, from: it.name})),
 	].map(it => ({weaponCategory: "simple", property: [], ...it, isBrought: true}));
-	sheet.attacks = form ? attacksOf(form) : getAttacks(hands, {
+	sheet.attacks = form ? attacksOf(form, extrasFor("", null, {features: features.filter(it => [it.roll?.when].flat().includes("form")), holds})) : getAttacks(hands, {
 		sheet, features, books, prof, holds, sum, most, least, brought, grants: reader.grants, special: [...features, ...effects], evaluate: (formula, source) => evaluate(formula, lookup(source)), has: (kind, name) => has(reader, kind, name),
 	});
-	const readUses = it => ({id: it.id, name: it.name, ...it.uses, max: evaluate(it.uses.max, lookup(it)), pool: it.pool ?? null, classId: it.classId ?? null});
+	const readUses = it => ({id: it.id, name: it.name, ...it.uses, max: evaluate(it.uses.max, lookup(it)), ...it.uses.most && {most: evaluate(it.uses.most, lookup(it))}, pool: it.pool ?? null, classId: it.classId ?? null});
 	for (const it of features) {
-		if (it.roll) it.dice = readRoll(it.roll, formula => evaluate(formula, lookup(it)));
 		if (it.form) it.becomes = readForm(it, features.filter(other => other.formMore), (formula, of) => evaluate(formula, lookup(of)));
 		if (it.recover) it.recovers = {...it.recover, levels: Math.floor(evaluate(it.recover.levels, lookup(it)))};
 	}
@@ -199,7 +216,12 @@ export function build (character, books) {
 		.filter(it => it.uses)
 		.map(readUses)
 		.filter(it => it.max > 0)];
-	for (const it of features) if (it.cost) it.spends = findPool(it, sheet.resources);
+	for (const it of features) {
+		if (it.cost) it.spends = findPool(it, sheet.resources);
+		if (it.again) it.renews = it.again.slot ? it.again : findPool({...it, cost: it.again}, sheet.resources);
+		const {die} = sheet.resources.find(own => own.id === it.spends?.id) ?? {};
+		if (it.roll || die) it.dice = readRoll(it.roll ?? {die: "pool"}, formula => evaluate(formula, lookup(it)), die);
+	}
 	// With one pool of points for everything, there is nothing left to turn into each other
 	for (const it of features) if (points?.replaces.includes(it.id)) Object.assign(it, {gives: null, activation: character.changes[it.id]?.activation ?? "passive"});
 
@@ -235,14 +257,15 @@ const has = (reader, kind, name) => reader.grants.some(it => it.kind === kind &&
 
 const SPELL_AMOUNTS = ["spell.damage", "spell.healing"];
 
-/** The dice of a feature with its numbers: {dice: "1d10 + 5", is, type} */
-function readRoll ({count, die, plus = 0, is = null, type = null}, read) {
-	const [dice, more] = [count ? `${read(count)}d${read(die)}` : "", read(plus)];
-	return {dice: !dice ? `${Math.max(0, more)}` : more ? `${dice} ${more < 0 ? "−" : "+"} ${Math.abs(more)}` : dice, is, type};
+/** The dice of a feature with its numbers: {dice: "1d10 + 5", is, type, count, faces, plus}. They can be those of the pool that it spends from. */
+function readRoll ({count = 1, die, plus = 0, is = null, type = null, isPerCost = false}, read, poolDie) {
+	const numbers = {count: read(count), faces: die === "pool" ? Number(poolDie?.split("d")[1] ?? 0) : read(die), plus: read(plus)};
+	return {dice: writeDice(numbers), is, type, isPerCost, ...numbers};
 }
 
-/** What a feature spends, if the character has it: {id, name, amount, most}, where the player picks the amount if there is a `most`. Several classes can call theirs the same, so its own class comes first. */
+/** What a feature spends, if the character has it: {id, name, amount, most}, where the player picks the amount if there is a `most`, or {slot} for a spell slot. Several classes can call theirs the same, so its own class comes first. */
 function findPool ({cost, classId}, resources) {
+	if (cost.slot) return cost;
 	const all = resources.filter(it => it.pool?.includes(cost.name));
 	const pool = all.find(it => it.classId && classId?.startsWith(it.classId)) ?? all[0];
 	return pool ? {id: pool.id, name: cost.name, amount: cost.amount ?? cost.amountMin ?? 1, most: cost.amountMax ?? null} : null;

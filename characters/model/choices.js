@@ -29,15 +29,19 @@ const DEFENSES = ["resist", "immune", "vulnerable", "conditionImmune"];
 const SENSES = ["darkvision", "blindsight", "tremorsense", "truesight"];
 
 /** The rules of a feature that the rest of the app reads from it (see feature-rules.js). */
-const KEPT_RULES = ["bonuses", "uses", "weapons", "unarmed", "isSwitch", "lasts", "group", "isOffHandFull", "pool", "roll", "attacks", "bonusAttack", "marks", "infusion", "infuses", "infusesMore", "gives", "recover", "freeCast", "asBonus", "masters", "form", "formMore", "isReliable", "asks"];
+const KEPT_RULES = ["bonuses", "uses", "weapons", "unarmed", "isSwitch", "lasts", "group", "isOffHandFull", "pool", "roll", "attacks", "bonusAttack", "marks", "infusion", "infuses", "infusesMore", "gives", "recover", "freeCast", "asBonus", "masters", "form", "formMore", "isReliable", "asks", "again", "atInitiative", "extendsDarkvision", "swapsFreely"];
 /** "Brutal Critical (2 dice)" is "Brutal Critical", only better. */
 const baseName = name => name.replace(/\s*\([^)]*\)$/, "");
+/** An optional feature as it is stored, and the name of the feature that it takes the place of, if its text says so. */
+const optionalValue = ({name, level}) => `${name}|${level}`;
+const replacedBy = ({entries}) => /replaces the ([^|{}"]+?) feature/.exec(JSON.stringify(entries))?.[1];
 
 /** Parts of a race that only describe it, so they don't need a card of their own. */
 const RACE_BASICS = /^(age|alignment|size|speed|size and speed|creature type|languages?|mortal subtype|.*ability score.*)$/i;
 
 export class Reader {
 	features = [];
+	elements = {};
 	choices = [];
 	/** [{kind, name, from}]: proficiencies, defenses and senses. `kind` is as in PROFICIENCIES, or "expertise", "resist", ..., "darkvision" */
 	grants = [];
@@ -165,12 +169,13 @@ export class Reader {
 
 		this.#readProgressions(ent, source);
 		const optional = features.filter(it => it.isClassFeatureVariant);
+		const replaced = this.#replacedBy(optional, source);
 		for (const feature of features) {
-			if (feature.isClassFeatureVariant || (feature.gainSubclassFeature && !feature.gainSubclassFeatureHasContent)) continue;
+			if (feature.isClassFeatureVariant || replaced.includes(baseName(feature.name)) || (feature.gainSubclassFeature && !feature.gainSubclassFeatureHasContent)) continue;
 			if (/^ability score improvement$/i.test(feature.name)) this.#chooseIncrease(feature.level, source);
 			else this.#addFeature(feature, {...source, at: feature.level}, {kind: "class", ent: feature, all: featureRules.class[ref], hasProgression: !!ent.optionalfeatureProgression});
 		}
-		if (optional.length) this.#chooseOptionalFeatures(optional, source, ref);
+		if (optional.length) this.#chooseOptionalFeatures(optional, source, featureRules.class[ref]);
 		this.#readSpells(ent.additionalSpells, source);
 		if (cls.subclass) this.#readSubclass(cls, source);
 	}
@@ -180,14 +185,18 @@ export class Reader {
 		const source = {id: `${cls.id}/${subclassRef(ent)}`, step: "class", label: ent.name, level};
 		this.#readProgressions(ent, source);
 		const all = featureRules.subclass[`${ref}/${subclassRef(ent)}`];
-		for (const group of ent.subclassFeatures.flat().filter(it => it.level <= level)) {
+		const features = ent.subclassFeatures.flat().filter(it => it.level <= level).flatMap(group => {
 			// The features of a level come together in one text, which starts with an introduction
 			const inner = (group.entries ?? []).filter(it => it.name && it.level);
-			for (const feature of inner.length ? inner : [group]) {
-				if (feature.isClassFeatureVariant) continue;
-				this.#addFeature({...feature, name: feature.name ?? ent.name}, {...source, at: feature.level}, {kind: "class", ent: feature, all, hasProgression: !!ent.optionalfeatureProgression});
-			}
+			return inner.length ? inner : [group];
+		});
+		const optional = features.filter(it => it.isClassFeatureVariant);
+		const replaced = this.#replacedBy(optional, source);
+		for (const feature of features) {
+			const name = feature.name ?? ent.name;
+			if (!feature.isClassFeatureVariant && !replaced.includes(baseName(name))) this.#addFeature({...feature, name}, {...source, at: feature.level}, {kind: "class", ent: feature, all, hasProgression: !!ent.optionalfeatureProgression});
 		}
+		if (optional.length) this.#chooseOptionalFeatures(optional, source, {...featureRules.class[ref], ...all});
 		this.#readSpells(ent.additionalSpells, source);
 	}
 
@@ -244,11 +253,17 @@ export class Reader {
 		return item ? {...ent, name: item.name, entries: item._fullEntries ?? item.entries ?? []} : ent;
 	}
 
-	#chooseOptionalFeatures (features, source, ref) {
+	/** The names of the features that the picked optional ones take the place of. */
+	#replacedBy (optional, {id}) {
+		const picked = this.character.picks[`${id}/optional`] ?? [];
+		return optional.filter(it => picked.includes(optionalValue(it))).map(replacedBy).filter(Boolean);
+	}
+
+	#chooseOptionalFeatures (features, source, all) {
 		const id = `${source.id}/optional`;
-		const options = features.map(it => ({value: `${it.name}|${it.level}`, label: it.name, note: `Level ${it.level}`, ent: it}));
+		const options = features.map(it => ({value: optionalValue(it), label: it.name, note: [`Level ${it.level}`, replacedBy(it) && `instead of ${replacedBy(it)}`].filter(Boolean).join(" · "), ent: it}));
 		const picked = this.choose({id, label: "Optional features", kind: "option", count: options.length, isOptional: true, options: () => options}, source);
-		for (const {value, ent} of options) if (picked.includes(value)) this.#addFeature(ent, source, {kind: "class", ent, all: featureRules.class[ref]});
+		for (const {value, ent} of options) if (picked.includes(value)) this.#addFeature(ent, source, {kind: "class", ent, all});
 	}
 
 	/** +2 to one score, +1 to two, or a feat. */
@@ -318,7 +333,7 @@ export class Reader {
 
 	/** `all` are the rules of the class or subclass by the name of the feature, which its parts can have too. */
 	#addFeature ({name, entries = [], consumes}, source, {kind, ent = null, all = null, rules = all?.[name] ?? getOwnRules(ent), hasProgression = false, id = `${source.id}/${name}`, ref = null}) {
-		rules = rulesAt(rules, source.level);
+		rules = this.#fillElement(rulesAt(rules, source.level), source);
 		if (kind === "class") {
 			// The text of the first one already says what it becomes at higher levels
 			const before = this.features.find(it => it.sourceId === source.id && baseName(it.name) === baseName(name));
@@ -328,7 +343,7 @@ export class Reader {
 			}
 		}
 		const parts = [];
-		entries = splitParts(entries, rules?.parts ?? [], parts);
+		entries = splitParts(entries, Array.isArray(rules?.parts) ? rules.parts : Object.keys(rules?.parts ?? {}), parts);
 		if (this.features.some(it => it.id === id)) id += `/${ent?.level ?? this.features.length}`;
 		const feature = {id, name, kind, from: source.label, level: ent?.level ?? null, book: ent?.source ?? null, entries, classLevel: source.level, classId: source.id.startsWith("class/") ? source.id : null, sourceId: source.id, ref, cost: rules?.cost === undefined ? consumes : rules.cost, activation: rules?.activation};
 		this.features.push(feature);
@@ -336,9 +351,22 @@ export class Reader {
 			this.#addBonuses(rules, source, feature);
 			this.#readGrants(rules, {...source, id, label: name});
 			if (this.character.state.on.includes(id)) this.#readGrants(rules.whileOn, {...source, id, label: name});
+			if (isRaging(this.character)) this.#readGrants(rules.whileRaging, {...source, id, label: name});
 		}
 		this.#readOptions(feature, source, {kind, hasProgression});
-		for (const part of parts) this.#addFeature(part, source, {kind, ent: {level: feature.level, source: feature.book}, all, rules: all?.[part.name], id: `${id}/${part.name}`});
+		for (const part of parts) this.#addFeature(part, source, {kind, ent: {level: feature.level, source: feature.book}, all, rules: rules?.parts?.[part.name] ?? all?.[part.name], id: `${id}/${part.name}`});
+	}
+
+	/** A type of damage that is picked once, and that rules can name from then on: "$ancestry". */
+	#fillElement (rules, source) {
+		if (!rules) return rules;
+		if (rules.element) {
+			const {key, label, from, by, values} = rules.element;
+			const [picked] = by ? this.character.picks[`${source.id}/${by}`] ?? [] : this.choose({id: `${source.id}/${key}`, label, options: () => from.map(it => ({value: it, label: sentence(it)}))}, source);
+			this.elements[key] = by ? values[picked] : picked;
+		}
+		const text = JSON.stringify(rules);
+		return text.includes("$") ? JSON.parse(text.replace(/\$(\w+)/g, (_, key) => this.elements[key] ?? "")) : rules;
 	}
 
 	/** Without a feature, they are of the race or Aspiration as a whole: that becomes a feature then, which `isPlain` leaves out of the cards. */
@@ -400,7 +428,7 @@ export class Reader {
 
 	#readDefenses (kind, list, source) {
 		for (const it of list ?? []) {
-			if (typeof it === "string") this.#grant(kind, it, source.label);
+			if (typeof it === "string") it && this.#grant(kind, it, source.label);
 			else if (it.choose) {
 				const label = {resist: "Resistance", immune: "Immunity"}[kind] ?? sentence(kind);
 				const picked = this.choose({id: `${source.id}/${kind}`, label, count: it.choose.count ?? 1, options: () => it.choose.from.map(name => ({value: name, label: sentence(name)}))}, source);
@@ -504,6 +532,8 @@ export class Reader {
 	}
 }
 
+export const isRaging = ({state}) => state.on.some(it => it.endsWith("/Rage"));
+
 /** Take the parts out of a text that are features of their own: those with one of the `names`, and those that spend something. They go to `out`. */
 function splitParts (entries, names, out) {
 	return (entries ?? []).flatMap(it => {
@@ -539,6 +569,7 @@ export function matchesFilter (spell, filter, books) {
 			case "name": return isAny(it => it === lower(spell.name));
 			case "class": return isAny(it => books.classesOf(spell).has(it));
 			case "school": return isAny(it => [lower(spell.school), lower(SCHOOLS[spell.school])].includes(it));
+			case "damage type": return isAny(it => !!spell.damageInflict?.includes(it));
 			case "spell attack": return !!spell.spellAttack?.length;
 			case "components & miscellaneous": return vals.every(it => it !== "ritual" || spell.meta?.ritual);
 			default: return true;

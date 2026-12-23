@@ -1,5 +1,5 @@
-import {act, startCombat} from "../model/round.js";
-import {applyFeature, canUse, gainTemporary, heal} from "../model/play.js";
+import {act} from "../model/round.js";
+import {applyFeature, canUse, enterCombat, gainTemporary, heal, isRenewing} from "../model/play.js";
 import {h, toast} from "../../tools/shared/dom.js";
 import {rollAmount, rollTotal} from "../rolls.js";
 
@@ -13,7 +13,7 @@ const isRollOff = ({character}) => !!character.view.isRollOff;
 export function use (session, {unit, name, note}, fn = null) {
 	if (!fn && !isInCombat(session)) return;
 	session.change(it => {
-		if (isInCombat(session) && !it.state.combat) startCombat(it);
+		if (isInCombat(session) && !it.state.combat) enterCombat(it, session.sheet);
 		act(it, {unit, name, note});
 		fn?.(it);
 	});
@@ -54,24 +54,39 @@ const HEALING = {
 	healing: ["Heal yourself", (character, session, total) => heal(character, session.sheet, total)],
 	temporary: ["Take them", (character, session, total) => gainTemporary(character, total)],
 };
+/** Hit points that need no dice: they count at once. */
+export const isFixed = ({dice}) => !!dice && dice.is in HEALING && !/d/.test(dice.dice);
+/** Only the dice of a feature, without using anything up. */
+export function rollFeature (session, feature) {
+	const {name, dice} = feature;
+	const [label, take] = HEALING[dice.is] ?? [];
+	if (isFixed(feature)) {
+		session.change(it => take(it, session, Number(dice.dice)));
+		toast(`${name}: ${describeDice(feature)}.`, ["Undo", () => session.undo()]);
+	} else rollAmount(session, name, dice.dice, {type: dice.type, actions: take ? [[label, total => session.change(it => take(it, session, total))]] : []});
+}
+/** Whether its dice are for later, while it is on: when it is turned on, only temporary hit points come at once. */
+export const isRolledLater = ({isSwitch, dice}) => !!isSwitch && dice?.is !== "temporary";
+
 /** Use a feature: it is turned on or off, what it costs is spent, and its dice are rolled. `fn(character)` is what else it does. */
 export function useFeature (session, feature, fn = null) {
-	const {id, name, activation, dice, spends} = feature;
+	const {id, name, activation, spends, renews} = feature;
 	const isOn = session.character.state.on.includes(id);
-	const [label, take] = HEALING[dice?.is] ?? [];
-	const isFixed = !!take && !/d/.test(dice.dice);
-	use(session, {unit: activation, name, note: isOn ? "ends" : spends ? describeCost(spends) : ""}, it => {
+	const cost = isRenewing(session.character, session.sheet, feature) ? renews : spends;
+	const isNow = !isOn && !!feature.dice && !isRolledLater(feature);
+	const isAtOnce = isNow && isFixed(feature);
+	use(session, {unit: activation, name, note: isOn ? "ends" : cost ? describeCost(cost) : ""}, it => {
 		applyFeature(it, session.sheet, feature);
 		fn?.(it);
-		if (isFixed) take(it, session, Number(dice.dice));
+		if (isAtOnce) HEALING[feature.dice.is][1](it, session, Number(feature.dice.dice));
 	});
-	if (isFixed) toast(`${name}: ${describeDice(feature)}.`, ["Undo", () => session.undo()]);
-	else if (dice && !isOn && !isRollOff(session)) rollAmount(session, name, dice.dice, {type: dice.type, actions: take ? [[label, total => session.change(it => take(it, session, total))]] : []});
+	if (isAtOnce) toast(`${name}: ${describeDice(feature)}.`, ["Undo", () => session.undo()]);
+	else if (isNow && !isRollOff(session)) rollFeature(session, feature);
 }
 
-/** "2 focus points", or "1 to 9 sorcery points" */
-export const describeCost = ({name, amount, most}) => `${amount}${most ? ` to ${most}` : ""} ${name.toLowerCase()}${(most ?? amount) === 1 ? "" : "s"}`.replace(/dies$/, "dice");
-const AMOUNTS = {healing: it => `${it} hit points back`, temporary: it => `${it} temporary hit points`, reduction: it => `${it} less damage`, extra: it => `+${it}`};
+/** "2 focus points", "1 to 9 sorcery points", or "a spell slot of level 2 or higher" */
+export const describeCost = ({name, amount, most, slot, isExact}) => slot ? `a spell slot${isExact ? ` of level ${slot}` : slot > 1 ? ` of level ${slot} or higher` : ""}` : `${amount}${most ? ` to ${most}` : ""} ${name.toLowerCase()}${(most ?? amount) === 1 ? "" : "s"}`.replace(/dies$/, "dice").replace(/ kis$/, " ki");
+const AMOUNTS = {healing: it => `${it} hit points back`, temporary: it => `${it} temporary hit points`, reduction: it => `${it} less damage`, extra: it => `+${it}`, others: it => `${it} hit points back for others`, shared: it => `${it} hit points to share`};
 /** What the dice of a feature are for: "1d10 + 5 hit points back" */
 export const describeDice = ({dice}) => dice ? [AMOUNTS[dice.is]?.(dice.dice) ?? dice.dice, dice.type ?? (dice.is === "extra" && "damage")].filter(Boolean).join(" ") : "";
 

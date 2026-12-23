@@ -1,8 +1,8 @@
 import {BUFFS} from "../model/buffs.js";
 import {endConcentration} from "../model/lasting.js";
-import {TURN, dash, endCombat, movementOf, removeEntry, riddenBy, setMoved, setRound, setSpent, setWayToMove, speedsNow, startCombat, wayToMove} from "../model/round.js";
+import {TURN, dash, endCombat, movementOf, removeEntry, riddenBy, setMoved, setRound, setSpent, setWayToMove, speedsNow, wayToMove} from "../model/round.js";
 import {attack, drawBar, use} from "./use.js";
-import {canUse, changeItem, heal, leaveForm, leftOf, nextRound, removeItem, startBuff, toggleCondition} from "../model/play.js";
+import {canUse, changeItem, enterCombat, heal, leaveForm, leftOf, nextRound, removeItem, startBuff, toggleCondition} from "../model/play.js";
 import {POINTS_ID, costOf} from "../model/spellcasting.js";
 import {sentence, spellLevelName} from "../model/rules.js";
 import {attacksFor, chargedItems, describeAttack, extraBonusActions, showAttack, spellsFor, standardActions} from "./actions.js";
@@ -16,7 +16,7 @@ import {showDetails, showEntry} from "../details.js";
 import {spellMarks, useMark} from "../marks.js";
 import {mountsOf, rideOn, summonActs} from "./summons.js";
 import {castButton, diceOf} from "./spells.js";
-import {featuresFor, startFeature, usingNotes} from "./features.js";
+import {drawDice, featuresFor, startFeature, usingNotes} from "./features.js";
 import {typeOf} from "../model/equipment.js";
 import {describeUses} from "./uses.js";
 
@@ -28,10 +28,11 @@ import {describeUses} from "./uses.js";
  * One way to use an action and the like. `sign` is an icon, `marks` and `note` are below the name, `open` shows the details,
  * and `button` does it: a [label, function], or an element. Without a function, it can't be done now.
  */
-function drawWay ({sign = null, name, marks = null, note = "", open, button}) {
+function drawWay ({sign = null, name, marks = null, note = "", open, more = null, button}) {
 	const [label, onclick] = Array.isArray(button) ? button : [];
 	return h("div", {class: "way"},
 		h("button", {type: "button", class: "way-main", title: "Read about it", onclick: open}, sign, h("span", {class: "line-name"}, name, h("small", {class: "use-marks"}, marks, note))),
+		more,
 		label ? h("button", {"type": "button", "class": "way-use", "disabled": !onclick, "data-key": `way/${name}/${label}`, onclick}, label) : button,
 	);
 }
@@ -80,6 +81,7 @@ function featureWay (session, feature) {
 		name: feature.name,
 		note: [...usingNotes(session, feature), uses && uses.max !== Infinity && `${leftOf(character, sheet, feature.id)} of ${uses.max} left`, uses && describeUses(uses)].filter(Boolean).join(" · ") || (feature.from === feature.name ? "" : feature.from),
 		open: () => showDetails({title: feature.name, subtitle: feature.from, content: toText(feature.entries)}),
+		more: drawDice(session, feature),
 		button: isLeaving
 			? ["End", () => use(session, {unit: "bonus", name: feature.name, note: "ends"}, leaveForm)]
 			: [isOn ? "End" : "Use", isOn || canUse(character, sheet, feature) ? () => startFeature(session, feature) : null],
@@ -179,7 +181,7 @@ function groupsFor (session, unit) {
 /* ----- The cards ----- */
 
 const combatOf = session => session.character.state.combat;
-const begin = (session, initiative = null) => session.change(it => startCombat(it, initiative));
+const begin = (session, initiative = null) => session.change(it => enterCombat(it, session.sheet, initiative));
 
 /** The part of the turn, as a large button: tap it when it is used in another way, or to get it back. */
 function drawToken (session, unit) {
@@ -190,7 +192,7 @@ function drawToken (session, unit) {
 		"ariaPressed": `${isSpent}`,
 		"title": isSpent ? "Give it back" : "Mark it as used",
 		"data-key": `token/${unit}`,
-		"onclick": () => session.change(it => { if (!it.state.combat) startCombat(it); setSpent(it, unit, !isSpent); }),
+		"onclick": () => session.change(it => { if (!it.state.combat) enterCombat(it, session.sheet); setSpent(it, unit, !isSpent); }),
 	}, symbol("use", unit), h("strong", {}, TURN[unit]), h("span", {}, isSpent ? "Used" : "Ready")), "use", unit);
 }
 
@@ -224,7 +226,7 @@ function drawMovement (session) {
 	const {character, sheet} = session;
 	const max = movementOf(character, sheet);
 	const moved = Math.min(max, combatOf(session)?.moved ?? 0);
-	const move = feet => session.change(it => { if (!it.state.combat) startCombat(it); setMoved(it, sheet, moved + feet); });
+	const move = feet => session.change(it => { if (!it.state.combat) enterCombat(it, sheet); setMoved(it, sheet, moved + feet); });
 	return h("div", {class: "movement"},
 		h("div", {class: "movement-head"}, wayMenu(session), h("span", {}, h("b", {}, `${max - moved}`), ` of ${max} ft. left`)),
 		drawBar(max ? (max - moved) / max : 0),

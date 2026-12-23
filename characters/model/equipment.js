@@ -203,6 +203,7 @@ export function matchesWeapon (weapon, filter) {
 			switch (key) {
 				case "type": return it === `${weapon.weaponCategory} weapon` || it === `${typeOf(weapon) === "R" ? "ranged" : "melee"} weapon`;
 				case "property": return hasProperty(weapon, PROPERTY_LETTERS[it]);
+				case "damage type": return it === DAMAGE_TYPES[weapon.dmgType];
 				case "mark": return !!weapon.marks?.includes(it);
 				case "miscellaneous": return it === "magic" ? isMagic(weapon) : it === "bonus" ? !!weapon.bonusWeapon : true;
 				case "name": return it === (weapon.baseItem?.split("|")[0] ?? weapon.name).toLowerCase();

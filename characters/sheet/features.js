@@ -3,15 +3,16 @@ import {bookName, pageOf, toText} from "../texts.js";
 import {describeUses, drawUses} from "./uses.js";
 import {foldable, segments} from "../view.js";
 import {goBack, showDetails} from "../details.js";
-import {h, icon, menuButton, toast} from "../../tools/shared/dom.js";
+import {h, icon, menuButton, pAsk, toast} from "../../tools/shared/dom.js";
 import {ACTIVATIONS} from "../model/activation.js";
 import {RESTS} from "../model/bonuses.js";
 import {getOwnRules} from "../model/choices.js";
 import {showBrowser} from "./browse.js";
-import {canUse, heal, leaveForm, leftOf, spend} from "../model/play.js";
+import {canUse, heal, leaveForm, leftOf, slotsFor, spend} from "../model/play.js";
 import {pAskAmount} from "./hit-points.js";
-import {describeCost, describeDice, use, useFeature} from "./use.js";
-import {diceButton} from "../rolls.js";
+import {describeCost, describeDice, isFixed, isRolledLater, rollFeature, use, useFeature} from "./use.js";
+import {writeDice} from "../model/dice.js";
+import {diceButton, rollAmount} from "../rolls.js";
 import {markPicker} from "./weapons.js";
 import {showConversion, showRecovery} from "./recover.js";
 import {showForms} from "./summons.js";
@@ -28,17 +29,20 @@ export const canBeUsed = session => shownFeatures(session).some(it => it.activat
 
 /** Start to use a feature. For some, the player first picks what to get. */
 export function startFeature (session, feature) {
-	if (feature.becomes) showForms(session, feature);
+	if (feature.isSwitch && session.character.state.on.includes(feature.id)) useFeature(session, feature);
+	else if (feature.becomes) showForms(session, feature);
 	else if (feature.recovers) showRecovery(session, feature);
 	else if (feature.gives === "slots") showConversion(session, feature);
+	else if (feature.asks === "dice") pRollSome(session, feature);
 	else if (feature.asks) pHeal(session, feature);
 	else if (feature.spends?.most) pSpendSome(session, feature);
+	else if (feature.spends?.slot) pSpendSlot(session, feature);
 	else useFeature(session, feature);
 }
 /** Spend some of a pool of hit points, such as Lay on Hands. */
 async function pHeal (session, feature) {
 	const left = leftOf(session.character, session.sheet, feature.id);
-	const [who, amount] = await pAskAmount(`${feature.name}, ${left} left`, [["self", "Heal yourself", "heal"], ["other", "Heal someone else"]]) ?? [];
+	const [who, amount] = await pAskAmount(`${feature.name}, ${left} left`, TARGETS) ?? [];
 	if (!who) return;
 	const spent = Math.min(left, Math.abs(amount));
 	use(session, {unit: feature.activation, name: feature.name, note: `${spent} hit points`}, it => {
@@ -47,30 +51,59 @@ async function pHeal (session, feature) {
 	});
 	toast(`${feature.name}: ${spent} hit points${who === "self" ? " back" : ""}.`, ["Undo", () => session.undo()]);
 }
+const TARGETS = [["self", "Heal yourself", "heal"], ["other", "Heal someone else"]];
+/** Roll some of a pool of dice, such as Healing Light. */
+async function pRollSome (session, feature) {
+	const {id, name, activation} = feature;
+	const {die, most} = session.sheet.resources.find(it => it.id === id);
+	const left = Math.min(most, leftOf(session.character, session.sheet, id));
+	const [who, amount] = await pAskAmount(`${name}: 1 to ${left} dice`, TARGETS) ?? [];
+	if (!who) return;
+	const count = Math.max(1, Math.min(left, Math.abs(amount)));
+	const dice = `${count}${die.replace(/^1/, "")}`;
+	use(session, {unit: activation, name, note: dice}, it => spend(it, session.sheet, id, count));
+	rollAmount(session, name, dice, {actions: who === "self" ? [["Heal yourself", total => session.change(it => heal(it, session.sheet, total))]] : []});
+}
 /** Something that costs as much as the player wants, such as a Twinned Spell. */
 async function pSpendSome (session, feature) {
 	const {spends} = feature;
 	const most = Math.min(spends.most, leftOf(session.character, session.sheet, spends.id));
 	const [how, amount] = await pAskAmount(`${feature.name}: 1 to ${most} points`, [["spend", "Spend"]]) ?? [];
-	if (how) useFeature(session, {...feature, spends: {...spends, amount: Math.max(spends.amount, Math.min(most, amount))}});
+	if (how) useWith(session, feature, Math.max(spends.amount, Math.min(most, amount)), it => ({amount: it}));
 }
+/** Something that takes a spell slot, such as Combat Wild Shape: of which level? */
+async function pSpendSlot (session, feature) {
+	const slots = slotsFor(session.character, session.sheet, feature.spends);
+	const picked = slots.length > 1 && feature.dice?.isPerCost
+		? await pAsk({title: feature.name, text: "Which spell slot?", class: "is-list", buttons: [...slots.map(({level, left, cost}) => [`${level}`, `Level ${level} · ${cost ? `${cost} points` : `${left} left`}`]), ["", "Cancel"]]})
+		: slots[0].level;
+	if (picked) useWith(session, feature, Number(picked), it => ({slot: it, isExact: true}));
+}
+/** The more is spent, the more dice some have. */
+const useWith = (session, feature, amount, costOf) => useFeature(session, {...feature, spends: {...feature.spends, ...costOf(amount)}, ...feature.dice?.isPerCost && {dice: {...feature.dice, dice: writeDice(feature.dice, amount)}}});
 
 /** What there is to say about using it: what it costs, how much is left, and its dice. */
 export function usingNotes ({character, sheet}, feature) {
-	const {spends} = feature;
-	return [describeDice(feature), spends && `${describeCost(spends)}, ${leftOf(character, sheet, spends.id)} left`];
+	const {spends, renews} = feature;
+	return [describeDice(feature), spends && (spends.slot ? describeCost(spends) : `${describeCost(spends)}, ${leftOf(character, sheet, spends.id)} left`), renews && `after that, ${describeCost(renews)}`];
 }
+/** The dice of something that is on, to roll as often as they are needed. Those on top of a hit are offered there. */
+export const drawDice = (session, feature) => {
+	const {id, name, dice} = feature;
+	if (!dice || dice.is === "extra" || !isRolledLater(feature) || !session.character.state.on.includes(id)) return null;
+	return diceButton(session, name, dice.dice, {type: dice.type, isHealing: dice.is === "healing", roll: () => rollFeature(session, feature)});
+};
 /** The button of a feature: it turns on or off, is used, or only rolls its dice. Null if there is nothing to do with it. */
 function useButton (session, feature) {
 	const {character, sheet} = session;
-	const {id, name, isSwitch, dice, spends, uses, recovers, becomes, gives, asks} = feature;
+	const {id, name, isSwitch, dice, spends, renews, uses, recovers, becomes, gives, asks} = feature;
 	const isOn = character.state.on.includes(id);
 	const isReady = canUse(character, sheet, feature);
 	if (isSwitch) return h("input", {"type": "checkbox", "class": "switch", "checked": isOn, "disabled": !isOn && !isReady, "title": isOn || isReady ? "Turn on or off" : "Nothing left to use it", "ariaLabel": `${name} is on`, "data-key": `${id}/on`, "onchange": () => startFeature(session, feature)});
 	const button = (label, onclick) => h("button", {"type": "button", "class": "wear is-use", "disabled": !onclick, "data-key": `${id}/use`, onclick}, label);
 	if (becomes && sheet.form) return button("Leave the form", () => use(session, {unit: "bonus", name, note: "ends"}, leaveForm));
-	if (spends || recovers || becomes || gives || asks || (dice && uses)) return button("Use", isReady ? () => startFeature(session, feature) : null);
-	return dice && /d/.test(dice.dice) ? diceButton(session, name, dice.dice, {type: dice.type, isHealing: dice.is === "healing"}) : null;
+	if (spends || renews || recovers || becomes || gives || asks || (dice && uses) || isFixed(feature)) return button("Use", isReady ? () => startFeature(session, feature) : null);
+	return dice && /d/.test(dice.dice) ? diceButton(session, name, dice.dice, {type: dice.type, isHealing: dice.is === "healing", roll: () => rollFeature(session, feature)}) : null;
 }
 
 /** The page of the site that has a feature: its own, or that of its class, mortal type or background. */
@@ -121,6 +154,7 @@ export function drawFeature (feature, session, {isTagged = false, note = ""} = {
 	el.append(h("div", {class: "line"},
 		button,
 		uses && drawUses(uses, session),
+		drawDice(session, feature),
 		useButton(session, feature),
 		menuButton(icon("more"), () => [
 			["Edit", () => showFeatureForm(session, id)],

@@ -1,6 +1,6 @@
 import {end, endConcentration, passRounds} from "./lasting.js";
 import {ownItems} from "./equipment.js";
-import {logEvent, setRound} from "./round.js";
+import {logEvent, setRound, startCombat} from "./round.js";
 import {rollDice} from "./dice.js";
 import {FIRST_RARE_LEVEL, POINT_COSTS, sentence} from "./rules.js";
 import {POINTS_ID, costOf} from "./spellcasting.js";
@@ -78,22 +78,47 @@ export const leftOf = ({state}, {resources}, id) => {
 	const max = resources.find(it => it.id === id)?.max ?? 0;
 	return Math.max(0, max - (state.uses[id] ?? 0));
 };
+const hasUses = (sheet, id) => sheet.resources.some(it => it.id === id);
+/** The slots that a feature can use up: {slot: 2} is one of level 2 or higher, and with `isPact` only those of a warlock. */
+export const slotsFor = (character, sheet, {slot, isPact = false}) => getUsableSlots(character, sheet.spellcasting, slot).filter(it => !isPact || it.isPact);
+/** A pool that is empty can have a way to get another use, such as Wild Shape for a spell slot. */
+const renewalOf = (character, sheet, {id, amount}) => amount === 1 && !leftOf(character, sheet, id) ? sheet.features.find(it => it.id === id)?.renews : null;
+const canPay = (character, sheet, cost) => {
+	if (cost.slot) return slotsFor(character, sheet, cost).length > 0;
+	const renewal = renewalOf(character, sheet, cost);
+	return leftOf(character, sheet, cost.id) >= cost.amount || (!!renewal && canPay(character, sheet, renewal));
+};
+/** Whether it only takes the place of another of its group, for which the cost was paid already. */
+const isSwapping = ({state}, {features}, {id, group, swapsFreely}) => !!swapsFreely && features.some(it => it.group === group && it.id !== id && state.on.includes(it.id));
+/** Whether using a feature now costs a spell slot or points, as its uses are gone. */
+export const isRenewing = (character, sheet, {id, renews}) => !!renews && hasUses(sheet, id) && !leftOf(character, sheet, id);
 /** Whether there is enough left to use a feature: of its own uses, and of the points that it spends. */
-export const canUse = (character, sheet, {id, spends}) => (!sheet.resources.some(it => it.id === id) || leftOf(character, sheet, id) > 0) && (!spends || leftOf(character, sheet, spends.id) >= spends.amount);
+export const canUse = (character, sheet, feature) => isSwapping(character, sheet, feature) || canAfford(character, sheet, feature);
+const canAfford = (character, sheet, {id, spends, renews}) => (!hasUses(sheet, id) || leftOf(character, sheet, id) > 0 || (!!renews && canPay(character, sheet, renews))) && (!spends || canPay(character, sheet, spends));
 /** Spend some of something with uses, or get it back with less than 0. */
 export function spend (character, sheet, id, amount) {
 	const uses = sheet.resources.find(it => it.id === id);
 	if (uses) setUsed(character, uses, (character.state.uses[id] ?? 0) + amount);
 }
 
+/** The lowest slot that will do, or points. */
+function pay (character, sheet, cost) {
+	const renewal = cost.slot ? null : renewalOf(character, sheet, cost);
+	if (cost.slot) spendSlot(character, slotsFor(character, sheet, cost)[0]);
+	else if (renewal) pay(character, sheet, renewal);
+	else spend(character, sheet, cost.id, cost.amount);
+}
+
 /** Use a feature: it is turned on or off, and what it costs is spent. Some give something back at once. */
-export function applyFeature (character, sheet, {id, isSwitch, spends, gives}) {
+export function applyFeature (character, sheet, feature) {
+	const {id, isSwitch, spends, renews, gives} = feature;
 	const {state} = character;
-	const wasOn = state.on.includes(id);
+	const wasOn = state.on.includes(id) || isSwapping(character, sheet, feature);
 	if (isSwitch) toggleOn(character, sheet, id);
 	if (wasOn) return;
-	spend(character, sheet, id, 1);
-	if (spends) spend(character, sheet, spends.id, spends.amount);
+	if (isRenewing(character, sheet, {id, renews})) pay(character, sheet, renews);
+	else spend(character, sheet, id, 1);
+	if (spends) pay(character, sheet, spends);
 	if (gives === "action") delete state.combat?.spent.action;
 	else if (gives === "pact") state.pactSlots = 0;
 	else for (const it of sheet.resources) if (it.pool?.includes(gives)) setUsed(character, it, 0);
@@ -149,13 +174,16 @@ export function getUsableSlots ({state}, {slots, points, highest, pact}, spellLe
 	return out.filter(it => it.level >= spellLevel && it.left > 0);
 }
 
-/** Cast a spell with a slot (one of the above), with a use of its own, or with neither: a cantrip or a ritual. */
-export function castSpell (character, spell, {slot = null, use = null} = {}) {
-	if (slot?.cost) {
+function spendSlot (character, slot) {
+	if (slot.cost) {
 		setUsed(character, slot.points, (character.state.uses[POINTS_ID] ?? 0) + slot.cost);
 		// Only one of each high level until the next long rest
 		if (slot.level >= FIRST_RARE_LEVEL) setSlots(character, slot.level, 1, 1);
-	} else if (slot) setSlots(character, slot.isPact ? "pact" : slot.level, slot.max, slot.max - slot.left + 1);
+	} else setSlots(character, slot.isPact ? "pact" : slot.level, slot.max, slot.max - slot.left + 1);
+}
+/** Cast a spell with a slot (one of the above), with a use of its own, or with neither: a cantrip or a ritual. */
+export function castSpell (character, spell, {slot = null, use = null} = {}) {
+	if (slot) spendSlot(character, slot);
 	if (use) setUsed(character, use, (character.state.uses[use.id] ?? 0) + 1);
 	if (!spell.duration?.some(it => it.concentration)) return;
 	endConcentration(character); // also on the same spell: the new one takes its place
@@ -183,6 +211,17 @@ export function startBuff (character, buff, opts) {
 }
 
 /* ----- Rounds ----- */
+
+/** Combat begins. Rolling initiative gives some uses back to those who have nothing left (`atInitiative`). */
+export function enterCombat (character, sheet, initiative = null) {
+	startCombat(character, initiative);
+	for (const {id, name, atInitiative} of sheet.features) {
+		const missing = atInitiative - leftOf(character, sheet, id);
+		if (!(missing > 0)) continue;
+		spend(character, sheet, id, -missing);
+		logEvent(character, `${name}: ${missing} back`);
+	}
+}
 
 /** The next round of combat begins: what lasts for a number of rounds gets shorter, and what comes back each turn is back. Gives the names of the buffs and creatures that are gone. */
 export function nextRound (character, sheet) {
