@@ -69,6 +69,10 @@ test("no creature is without the numbers that a table needs", () => {
 });
 
 test("a creature that only its spell describes", () => {
+	for (const ref of ["unseen servant|phb", "unseen servant|xphb"]) {
+		const {abilities, speed} = newCreature(books.get("spell", ref));
+		assert.deepEqual([abilities.str, abilities.dex, speed], [2, 10, "15 ft."], ref);
+	}
 	const servant = newCreature(books.get("spell", "unseen servant|phb"));
 	assert.deepEqual([servant.name, servant.ac, servant.hp, servant.isOwn, servant.parts.length], ["Unseen Servant", 10, 1, false, 1]);
 	assert.deepEqual([newCreature().isOwn, newCreature().parts], [true, []]);
