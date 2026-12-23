@@ -123,13 +123,14 @@ function setWearer (item, wearer) {
 	else delete item.wearer;
 }
 
-/** Put an item away, in the character's inventory, together with others that are exactly the same. */
-function putAway (item, items) {
+/** Put an item away, in the character's inventory, together with others that are exactly the same. One that a feature or an infusion works with stays on its own. */
+function putAway (item, {items, state}) {
 	item.isWorn = false;
 	delete item.slot;
 	setWearer(item, null);
 	const contentOf = ({id, count, ...rest}) => JSON.stringify(Object.entries(rest).sort(([a], [b]) => a.localeCompare(b)));
-	const same = !item.charges && items.find(it => it !== item && !it.isWorn && contentOf(it) === contentOf(item));
+	const isSpecial = ({id}) => Object.values(state.marks).some(it => it.includes(id)) || state.infused.some(it => it.item === id);
+	const same = !item.charges && !isSpecial(item) && items.find(it => it !== item && !it.isWorn && !isSpecial(it) && contentOf(it) === contentOf(item));
 	if (!same) return;
 	same.count += item.count;
 	items.splice(items.indexOf(item), 1);
@@ -161,7 +162,7 @@ export function equip (character, sheet, id, slot = null, wearer = null) {
 		if (it === item) continue;
 		if (from && !isRoomy(from) && canGoIn(it, from, wearer) && !(from === "off" && isTwoHanded(it))) it.slot = from;
 		else if (isWeapon(it) && !wearer) it.slot = "ready";
-		else putAway(it, items);
+		else putAway(it, character);
 	}
 	setWearer(item, wearer);
 	Object.assign(item, {isWorn: true, slot});
@@ -169,10 +170,10 @@ export function equip (character, sheet, id, slot = null, wearer = null) {
 
 export function unequip (character, sheet, id) {
 	ownItems(character, sheet);
-	putAway(character.items.find(it => it.id === id), character.items);
+	putAway(character.items.find(it => it.id === id), character);
 }
 
 /** A creature goes: what it had comes back to the character. */
-export function takeAll ({items}, {id}) {
-	for (const it of items?.filter(it => it.wearer === id) ?? []) putAway(it, items);
+export function takeAll (character, {id}) {
+	for (const it of character.items?.filter(it => it.wearer === id) ?? []) putAway(it, character);
 }

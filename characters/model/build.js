@@ -2,12 +2,16 @@ import {Total, calculate} from "./bonuses.js";
 import {activationOf} from "./activation.js";
 import {classesOf} from "./character.js";
 import {Reader} from "./choices.js";
-import {DAMAGE_TYPES, RECHARGES, bonusesOf, hasProperty, isActive, isArmor, isProficientWith, isShield, isWeapon, kindOf, matchesWeapon, readStartingEquipment, typeOf, weightOf} from "./equipment.js";
+import {MAX_ATTUNED, RECHARGES, bonusesOf, isActive, isArmor, isShield, isWeapon, kindOf, matchesWeapon, readStartingEquipment, typeOf, weightOf} from "./equipment.js";
+import {addMarks, readMarks} from "./marks.js";
+import {attacksOf, getAttacks} from "./attacks.js";
+import {formOf, readForm, speedsOf} from "./shape.js";
 import {ABILITIES, ABILITY_NAMES, POINTS, SKILLS, averageOf, isBonusComplete, isStandardArray, modifier, pointsSpent, proficiencyBonus, requirementsOf, sentence} from "./rules.js";
 import {effectsOn} from "./buffs.js";
-import {isTwoHanded, placeItems} from "./slots.js";
+import {placeItems} from "./slots.js";
 import {readGear} from "./gear.js";
 import {readSpellcasting} from "./spellcasting.js";
+import {withInfusion} from "./infusions.js";
 
 /**
  * The sheet of a character: every number with where it comes from, its features, spells, attacks, and the choices that are left.
@@ -19,37 +23,53 @@ export function build (character, books) {
 	const isLevelZero = level === 0;
 	const prof = isLevelZero ? reader.aspiration?.proficiencyBonus ?? 1 : proficiencyBonus(level);
 	const start = readStartingEquipment(reader);
-	const everything = character.items ?? start.items;
-	const {summons} = character.state;
-	const items = everything.filter(it => !it.wearer || !summons.some(({id}) => id === it.wearer));
+	const {state} = character;
+	const {summons} = state;
+	const form = formOf(character);
 
 	for (const own of character.own) features.push({kind: "own", from: "Your own", entries: [], classId: null, ...own});
 	for (const feature of features) {
-		feature.activation = activationOf(feature);
+		feature.activation ??= activationOf(feature);
 		applyChanges(feature, character.changes[feature.id]);
 	}
+	const rawItems = character.items ?? start.items;
+	const everything = rawItems.map(it => withInfusion({...it}, state.infused, features));
+	const items = everything.filter(it => !it.wearer || !summons.some(({id}) => id === it.wearer));
 
 	/* ----- Bonuses ----- */
 
-	const worn = items.filter(isActive);
+	// What is worn becomes a part of a beast's form, and does nothing until it ends
+	const worn = form ? [] : items.filter(isActive);
 	const armor = worn.find(isArmor) ?? null;
 	const shield = worn.find(isShield) ?? null;
 	const equipment = placeItems(items);
-	const effects = effectsOn(character.state);
+	const hands = {main: equipment.main ?? [], off: equipment.off ?? [], ready: equipment.ready ?? []};
+	const marks = readMarks(features);
+	addMarks(items, [...hands.main, ...hands.off, ...hands.ready].filter(isWeapon), marks, state.marks, {kinds: reader.weaponKinds, kindOf: it => kindOf(it, books)});
+	const effects = effectsOn(state);
 	for (const it of [...worn, ...effects]) {
 		for (const kind of ["resist", "immune", "conditionImmune"]) for (const name of it[kind] ?? []) if (typeof name === "string") reader.grants.push({kind, name, from: it.name});
 		if (it.darkvision) reader.grants.push({kind: "darkvision", name: `${it.darkvision}`, from: it.name});
 	}
 	const conditions = {
-		"armor": !!armor, "no armor": !armor, "no heavy armor": !armor || typeOf(armor) !== "HA", "shield": !!shield, "no shield": !shield,
+		"armor": !!armor,
+		"no armor": !armor,
+		"no heavy armor": !armor || typeOf(armor) !== "HA",
+		"light or no armor": !armor || typeOf(armor) === "LA",
+		"shield": !!shield,
+		"no shield": !shield,
+		"form": !!form,
+		"one weapon": !(hands.main.some(isWeapon) && hands.off.some(isWeapon)),
 	};
-	const holds = (when, id) => [when ?? []].flat().every(it => it === "on" ? character.state.on.includes(id) : conditions[it]);
+	const holds = (when, id) => [when ?? []].flat().every(it => it === "on" ? state.on.includes(id) : conditions[it]);
+	const attuned = items.filter(it => it.reqAttune && it.isAttuned).length;
 	const sheet = {abilities: {}, prof};
 	const lookup = source => name => {
 		if (name in ABILITY_NAMES) return sheet.abilities[name]?.mod ?? 0;
 		if (name === "prof") return prof;
 		if (name === "level") return level;
 		if (name === "class") return source.classLevel ?? level;
+		if (name === "attuned") return attuned;
 		if (name === "speed") return sheet.speeds?.walk.value ?? 0;
 		if (name.startsWith("'")) return getColumn(classes.find(it => source.classId?.startsWith(it.id)), name.slice(1));
 		return undefined;
@@ -62,7 +82,9 @@ export function build (character, books) {
 	/** Some only count for certain weapons. */
 	const findBonuses = (target, weapon = null) => sources.flatMap(source => source.bonuses.filter(it => it.to === target && holds(it.when, source.id) && (!it.filter || (weapon && matchesWeapon(weapon, it.filter)))).map(it => ({...it, source})));
 	/** [[from, value]], for the numbers that aren't added up. */
-	const bonusesTo = target => findBonuses(target).filter(it => it.value !== undefined).map(({source, value}) => [source.name, evaluate(value, lookup(source))]);
+	const bonusesTo = (target, weapon = null) => findBonuses(target, weapon).filter(it => it.value !== undefined).map(({source, value, max}) => [source.name, evaluate(value, lookup(source)), max]);
+	const most = (target, weapon, usual) => Math.max(usual, ...bonusesTo(target, weapon).map(([, value]) => value));
+	const least = (target, weapon, usual) => Math.min(usual, ...bonusesTo(target, weapon).map(([, value]) => value));
 	const addBonuses = (total, targets, weapon) => {
 		const all = [targets].flat().flatMap(it => findBonuses(it, weapon));
 		for (const {source, value, dice, mode} of all) {
@@ -82,34 +104,42 @@ export function build (character, books) {
 	/* ----- Abilities, saves and skills ----- */
 
 	const {base, bonus} = character.stats;
+	let ownCon = 0; // hit points stay as they are in another form
 	for (const [id] of ABILITIES) {
 		const max = Math.max(20, ...bonusesTo(`${id}.max`).map(([, value]) => value));
 		const total = new Total(["Base", base[id]], ["Your bonus", bonus[id] ?? 0]);
 		const raise = (from, value, limit) => total.add(from, Math.max(0, Math.min(value, limit - total.value)));
 		for (const it of reader.increases) if (it.ability === id) raise(it.from, it.value, Math.max(max, it.max));
-		for (const [from, value] of bonusesTo(id)) raise(from, value, Math.max(max, 30));
+		for (const [from, value, own = 30] of bonusesTo(id)) raise(from, value, Math.max(max, own));
 		for (const it of worn) if (it.ability?.static?.[id] > total.value) total.add(it.name, it.ability.static[id] - total.value);
 		override(total, character.changes[`number/${id}`]);
+		if (id === "con") ownCon = modifier(total.value);
+		if (form && ["str", "dex", "con"].includes(id)) total.add(form.name, form.abilities[id] - total.value);
 		sheet.abilities[id] = {score: total.value, mod: modifier(total.value), total, max};
 	}
 	const modOf = id => [ABILITY_NAMES[id], sheet.abilities[id].mod];
-	sheet.checks = Object.fromEntries(ABILITIES.map(([id]) => [id, sum([`check.${id}`, "check"], modOf(id))]));
+	/** What a creature is better at than the character counts for as long as it has its form. */
+	const inForm = (total, value) => { if (value > total.value) total.add(form.name, value - total.value); return total; };
+	sheet.checks = Object.fromEntries(ABILITIES.map(([id]) => [id, sum([`check.${id}`, "check", "check.other"], modOf(id))]));
 	sheet.saves = Object.fromEntries(ABILITIES.map(([id]) => {
 		const isProficient = has(reader, "save", id);
-		return [id, {isProficient, total: sum([`save.${id}`, "save"], modOf(id), ["Proficiency", isProficient ? prof : 0])}];
+		return [id, {isProficient, total: inForm(sum([`save.${id}`, "save"], modOf(id), ["Proficiency", isProficient ? prof : 0]), form?.saves[id])}];
 	}));
+	sheet.concentration = sum(["concentration", "save.con", "save"], modOf("con"), ["Proficiency", sheet.saves.con.isProficient ? prof : 0]);
+	const isReliable = features.some(it => it.isReliable);
 	sheet.skills = Object.fromEntries(Object.entries(SKILLS).map(([name, ability]) => {
 		const rank = has(reader, "expertise", name) ? 2 : has(reader, "skill", name) ? 1 : 0;
-		const others = rank ? [] : ["skill.other", `skill.other.${ability}`];
-		return [name, {ability, rank, total: sum([`skill.${name}`, "skill", `check.${ability}`, "check", ...others], modOf(ability), [rank === 2 ? "Expertise" : "Proficiency", rank * prof])}];
+		const others = rank ? [] : ["skill.other", `skill.other.${ability}`, "check.other"];
+		const total = sum([`skill.${name}`, "skill", `check.${ability}`, "check", ...others], modOf(ability), [rank === 2 ? "Expertise" : "Proficiency", rank * prof]);
+		if (rank && isReliable) total.least = 10;
+		return [name, {ability, rank, total: inForm(total, form?.skills[name])}];
 	}));
 	const passive = name => sum(`passive.${name}`, ["Base", 10], [sentence(name), sheet.skills[name].total.value]);
 	sheet.passives = {perception: passive("perception"), investigation: passive("investigation"), insight: passive("insight")};
-	sheet.initiative = sum(["initiative", "check.dex", "check"], modOf("dex"));
+	sheet.initiative = sum(["initiative", "check.dex", "check", "check.other"], modOf("dex"));
 
 	/* ----- Hit points, armor class and speed ----- */
 
-	const con = sheet.abilities.con.mod;
 	const hp = new Total();
 	sheet.hitDice = {};
 	if (isLevelZero && reader.aspiration) {
@@ -122,11 +152,11 @@ export function build (character, books) {
 		hp.add(`Level ${i + 1} (d${faces})`, i === 0 ? faces : row.hp ?? averageOf(faces));
 		sheet.hitDice[faces] = (sheet.hitDice[faces] ?? 0) + 1;
 	}
-	hp.add("Constitution", con * Math.max(level, 1));
+	hp.add("Constitution", ownCon * Math.max(level, 1));
 	sheet.hp = override(addBonuses(hp, "hp"), character.changes["number/hp"]);
 
 	const dex = sheet.abilities.dex.mod;
-	const options = armor
+	const options = form ? [new Total([form.name, form.ac])] : armor
 		? [new Total([armor.name, armor.ac], ["Dexterity", {LA: dex, MA: Math.min(dex, armor.dexterityMax ?? 2)}[typeOf(armor)] ?? 0])]
 		: [new Total(["Base", 10], ["Dexterity", dex]), ...bonusesTo("ac.base").map(([from, value]) => new Total([from, value]))];
 	const ac = options.reduce((best, it) => it.value > best.value ? it : best);
@@ -135,9 +165,9 @@ export function build (character, books) {
 	for (const [from, value] of bonusesTo("ac.min")) ac.add(from, Math.max(0, value - ac.value));
 	sheet.ac = override(ac, character.changes["number/ac"]);
 
-	const speeds = {walk: 30, ...reader.speeds};
+	const speeds = form ? speedsOf(form.speed) : {walk: 30, ...reader.speeds};
 	const isTooHeavy = armor?.strength && sheet.abilities.str.score < Number(armor.strength);
-	sheet.speeds = {walk: sum("speed", [reader.race?.name ?? "Base", speeds.walk], [`${armor?.name} is too heavy`, isTooHeavy ? -10 : 0])};
+	sheet.speeds = {walk: sum("speed", [form?.name ?? reader.race?.name ?? "Base", speeds.walk ?? 0], [`${armor?.name} is too heavy`, isTooHeavy ? -10 : 0])};
 	for (const kind of ["fly", "swim", "climb", "burrow"]) {
 		const best = Math.max(speeds[kind] ?? 0, ...bonusesTo(`speed.${kind}`).map(([, value]) => value));
 		if (!best) continue;
@@ -147,14 +177,31 @@ export function build (character, books) {
 
 	/* ----- Everything else ----- */
 
-	const attackContext = {sheet, reader, features, sum, books, prof, lookup, holds};
-	sheet.attacks = [...getArmedAttacks(equipment, attackContext), getUnarmedStrike(attackContext)];
-	sheet.spellcasting = readSpellcasting(reader, sheet, sum, formula => evaluate(formula, lookup({})));
+	/** Attacks that need no item in a hand: those of features, and of infused items that are worn. */
+	const brought = [
+		...features.flatMap(it => (it.attacks ?? []).filter(own => holds(own.when, it.id)).map(own => ({...own, id: `${it.id}/${own.name}`, from: it.name, ...own.dmg1.startsWith("'") && {dmg1: `1d${evaluate(own.dmg1, lookup(it))}`}}))),
+		...worn.filter(it => it.attack).map(it => ({...it.attack, id: `${it.id}/${it.attack.name}`, from: it.name})),
+	].map(it => ({weaponCategory: "simple", property: [], ...it, isBrought: true}));
+	sheet.attacks = form ? attacksOf(form) : getAttacks(hands, {
+		sheet, features, books, prof, holds, sum, most, least, brought, grants: reader.grants, special: [...features, ...effects], evaluate: (formula, source) => evaluate(formula, lookup(source)), has: (kind, name) => has(reader, kind, name),
+	});
+	const readUses = it => ({id: it.id, name: it.name, ...it.uses, max: evaluate(it.uses.max, lookup(it)), pool: it.pool ?? null, classId: it.classId ?? null});
+	for (const it of features) {
+		if (it.roll) it.dice = readRoll(it.roll, formula => evaluate(formula, lookup(it)));
+		if (it.form) it.becomes = readForm(it, features.filter(other => other.formMore), (formula, of) => evaluate(formula, lookup(of)));
+		if (it.recover) it.recovers = {...it.recover, levels: Math.floor(evaluate(it.recover.levels, lookup(it)))};
+	}
+	const spellBonuses = sources.flatMap(source => source.bonuses.filter(it => SPELL_AMOUNTS.includes(it.to) && holds(it.when, source.id)).map(it => ({...it, name: source.name, classId: source.classId ?? null, value: evaluate(it.value ?? 0, lookup(source))})));
+	sheet.spellcasting = readSpellcasting(reader, sheet, {sum, evaluate: formula => evaluate(formula, lookup({})), bonuses: spellBonuses, free: features.filter(it => it.freeCast && it.uses).map(it => ({name: it.freeCast, use: readUses(it)}))});
 	// The charges of an item count wherever it is: a wand in the backpack also gets them back
-	sheet.resources = [...features, ...everything.filter(it => it.charges).map(it => ({...it, uses: {max: it.charges, per: RECHARGES[it.recharge] ?? "never", regain: it.rechargeAmount}}))]
+	const {points} = sheet.spellcasting;
+	sheet.resources = [...points ? [points] : [], ...[...features.filter(it => !points?.replaces.includes(it.id)), ...everything.filter(it => it.charges).map(it => ({...it, uses: {max: it.charges, per: RECHARGES[it.recharge] ?? "never", regain: it.rechargeAmount}}))]
 		.filter(it => it.uses)
-		.map(it => ({id: it.id, name: it.name, ...it.uses, max: evaluate(it.uses.max, lookup(it))}))
-		.filter(it => it.max > 0);
+		.map(readUses)
+		.filter(it => it.max > 0)];
+	for (const it of features) if (it.cost) it.spends = findPool(it, sheet.resources);
+	// With one pool of points for everything, there is nothing left to turn into each other
+	for (const it of features) if (points?.replaces.includes(it.id)) Object.assign(it, {gives: null, activation: character.changes[it.id]?.activation ?? "passive"});
 
 	return {
 		...sheet,
@@ -167,9 +214,14 @@ export function build (character, books) {
 		features,
 		grants: reader.grants,
 		items,
+		allItems: everything,
+		rawItems,
 		equipment,
+		marks,
+		form,
+		infusions: readInfusions(features, formula => evaluate(formula.value, lookup(formula.of))),
 		gear: Object.fromEntries(summons.map(it => [it.id, readGear(it, everything.filter(({wearer}) => wearer === it.id), books)])),
-		load: {weight: weightOf(items), max: 15 * sheet.abilities.str.score, attuned: items.filter(it => it.reqAttune && it.isAttuned).length},
+		load: {weight: weightOf(items), max: 15 * sheet.abilities.str.score, attuned, maxAttuned: most("attunement", null, MAX_ATTUNED)},
 		statBonuses: reader.statBonuses,
 		coins: character.items ? character.coins : start.coins,
 		conditions,
@@ -180,6 +232,27 @@ export function build (character, books) {
 }
 
 const has = (reader, kind, name) => reader.grants.some(it => it.kind === kind && it.name === name);
+
+const SPELL_AMOUNTS = ["spell.damage", "spell.healing"];
+
+/** The dice of a feature with its numbers: {dice: "1d10 + 5", is, type} */
+function readRoll ({count, die, plus = 0, is = null, type = null}, read) {
+	const [dice, more] = [count ? `${read(count)}d${read(die)}` : "", read(plus)];
+	return {dice: !dice ? `${Math.max(0, more)}` : more ? `${dice} ${more < 0 ? "−" : "+"} ${Math.abs(more)}` : dice, is, type};
+}
+
+/** What a feature spends, if the character has it: {id, name, amount, most}, where the player picks the amount if there is a `most`. Several classes can call theirs the same, so its own class comes first. */
+function findPool ({cost, classId}, resources) {
+	const all = resources.filter(it => it.pool?.includes(cost.name));
+	const pool = all.find(it => it.classId && classId?.startsWith(it.classId)) ?? all[0];
+	return pool ? {id: pool.id, name: cost.name, amount: cost.amount ?? cost.amountMin ?? 1, most: cost.amountMax ?? null} : null;
+}
+
+/** The infusions that the character knows, and in how many items they can be at once. */
+function readInfusions (features, read) {
+	const total = key => features.filter(it => it[key]).reduce((sum, it) => sum + read({value: it[key], of: it}), 0);
+	return {max: total("infuses") + total("infusesMore"), known: features.filter(it => it.infusion)};
+}
 
 /** What the player changed about a feature. The original stays in `original`. */
 function applyChanges (feature, changes) {
@@ -214,86 +287,6 @@ export function getColumn (cls, label) {
 		return cell?.toRoll?.[0].faces ?? cell?.value ?? cell ?? 0;
 	}
 	return undefined;
-}
-
-/* ----- Attacks ----- */
-
-const withSign = value => value ? ` ${value < 0 ? "−" : "+"} ${Math.abs(value)}` : "";
-const diceWith = (die, total) => `${die ?? ""}${total.plusDice}${withSign(total.value)}`.trim();
-const facesOf = dice => Number(/d(\d+)/.exec(dice)?.[1] ?? 0);
-
-/** What features do for a weapon, or for unarmed strikes: [{abilities, faces}] */
-const getSpecial = (features, key, {lookup, holds}, isLike = () => true) => features
-	.filter(it => it[key] && holds(it[key].when, it.id) && isLike(it[key]))
-	.map(it => ({abilities: it[key].abilities ?? [], faces: it[key].die ? evaluate(it[key].die, lookup(it)) : 0}));
-
-/** With the weapons in the hands, and those at the ready that aren't the same. */
-function getArmedAttacks ({main = [], off = [], ready = []}, context) {
-	const [first] = main.filter(isWeapon);
-	const isPair = !!first && off.some(it => isWeapon(it) && hasProperty(it, "L")) && hasProperty(first, "L");
-	const all = [
-		...[...main, ...ready].filter(isWeapon).map(it => getAttack(it, context)),
-		...off.filter(isWeapon).map(it => getAttack(it, {...context, isOffHand: isPair})),
-	];
-	const keyOf = ({name, unit, dice, hit}) => [name, unit, dice, hit.value].join("|");
-	return all.filter((it, i) => all.findIndex(other => keyOf(other) === keyOf(it)) === i);
-}
-
-function getAttack (item, context) {
-	const {sheet, reader, features, sum, books, prof} = context;
-	const isRanged = typeOf(item) === "R";
-	const kind = isRanged ? "ranged" : "melee";
-	const special = getSpecial(features, "weapons", context, it => !it.filter || matchesWeapon(item, it.filter));
-	const abilities = [isRanged ? "dex" : "str", ...(hasProperty(item, "F") ? ["dex"] : []), ...special.flatMap(it => it.abilities)];
-	const ability = abilities.reduce((best, it) => sheet.abilities[it].mod > sheet.abilities[best].mod ? it : best);
-	const isProficient = isProficientWith(item, reader.grants, books);
-	const magic = key => Number(item[key] ?? item.bonusWeapon ?? 0);
-	const mod = [ABILITY_NAMES[ability], sheet.abilities[ability].mod];
-	const weapon = {isWeapon: true, item};
-	const isWithout = context.isOffHand && !features.some(it => it.isOffHandFull);
-	const damage = sum([`damage.${kind}`, `damage.${kind}.${ability}`, "damage"], weapon, isWithout ? [mod[0], Math.min(0, mod[1])] : mod, [item.name, magic("bonusWeaponDamage")]);
-	const faces = Math.max(0, ...special.map(it => it.faces));
-	const die = dice => dice && facesOf(dice) < faces ? `1d${faces}` : dice;
-	const base = kindOf(item, books);
-	const mastery = has(reader, "mastery", base) ? (item.mastery ?? books.get("item", `${base}|xphb`)?.mastery)?.[0]?.split("|")[0] : null;
-	return {
-		id: item.id,
-		name: item.name,
-		item,
-		kind,
-		unit: context.isOffHand ? "bonus" : "action",
-		isProficient,
-		hit: sum([`attack.${kind}`, "attack"], weapon, mod, ["Proficiency", isProficient ? prof : 0], [item.name, magic("bonusWeaponAttack")]),
-		damage,
-		dice: diceWith(die(item.dmg1), damage),
-		twoHanded: item.dmg2 && hasProperty(item, "V") && !context.isOffHand ? diceWith(die(item.dmg2), damage) : null,
-		needsBothHands: isTwoHanded(item),
-		damageType: DAMAGE_TYPES[item.dmgType] ?? item.dmgType ?? "",
-		mastery,
-		range: item.range ? `${item.range} ft.` : hasProperty(item, "R") ? "10 ft." : "5 ft.",
-	};
-}
-
-function getUnarmedStrike (context) {
-	const {sheet, features, sum, prof} = context;
-	const special = getSpecial(features, "unarmed", context);
-	const ability = ["str", ...special.flatMap(it => it.abilities)].reduce((best, it) => sheet.abilities[it].mod > sheet.abilities[best].mod ? it : best);
-	const faces = Math.max(0, ...special.map(it => it.faces));
-	const mod = [ABILITY_NAMES[ability], sheet.abilities[ability].mod];
-	const damage = sum(["damage.unarmed", "damage.melee", `damage.melee.${ability}`, "damage"], mod);
-	return {
-		id: "unarmed",
-		name: "Unarmed strike",
-		kind: "melee",
-		unit: "action",
-		isProficient: true,
-		hit: sum(["attack.unarmed", "attack.melee", "attack"], mod, ["Proficiency", prof]),
-		damage,
-		dice: faces ? diceWith(`1d${faces}`, damage) : `${Math.max(0, 1 + damage.value)}${damage.plusDice}`,
-		twoHanded: null,
-		damageType: "bludgeoning",
-		range: "5 ft.",
-	};
 }
 
 /* ----- Texts ----- */

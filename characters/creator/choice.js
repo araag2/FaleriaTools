@@ -17,10 +17,10 @@ export function drawChoice (choice, session, {isUntitled = false} = {}) {
 	const {label, count, picked, missing, isOptional, kind} = choice;
 	const options = choice.options();
 	const isDone = !missing && !isOptional;
-	const progress = isOptional ? "Optional" : count > 1 ? `${picked.length} of ${count}` : missing ? "Choose one" : "";
-	const body = kind === "item" ? drawItems : kind === "equipment" ? drawSets : options.some(it => it.ent) || kind === "spell" ? drawRows : options.length > MANY_NAMES ? drawNames : drawChips;
+	const progress = kind === "way" ? "" : isOptional ? "Optional" : count > 1 ? `${picked.length} of ${count}` : missing ? "Choose one" : "";
+	const body = kind === "item" ? drawItems : ["equipment", "way"].includes(kind) ? drawSets : options.some(it => it.ent) || kind === "spell" ? drawRows : options.length > MANY_NAMES ? drawNames : drawChips;
 	return h("section", {class: `choice ${missing ? "is-open" : ""}`},
-		(!isUntitled || !!missing) && h("header", {}, !isUntitled && h("h2", {}, label), h("span", {class: `progress ${isDone ? "is-done" : ""}`}, isDone && icon("check"), progress)),
+		(!isUntitled || !!missing) && h("header", {}, !isUntitled && h("h2", {}, label), h("span", {class: `progress ${isDone ? "is-done" : ""}`}, isDone && !!progress && icon("check"), progress)),
 		body(choice, session, options),
 	);
 }

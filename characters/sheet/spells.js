@@ -1,19 +1,20 @@
 import {bookShort, schoolOf, shortSpell, spellLevelName} from "../texts.js";
 import {buffsOf} from "../model/buffs.js";
 import {roundsOf} from "../model/lasting.js";
-import {castSpell, getUsableSlots, setSlots, startBuff} from "../model/play.js";
+import {castSpell, getUsableSlots, leftOf, setSlots, setUsed, startBuff} from "../model/play.js";
 import {checkButton, diceButton, rollAmount, rollTotal} from "../rolls.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
 import {drawChoice, toggle} from "../creator/choice.js";
 import {goBack, showDetails, showEntry, showNumber} from "../details.js";
 import {h, icon, menuButton, toast} from "../../tools/shared/dom.js";
-import {isInCombat, use} from "./use.js";
+import {describeCost, drawBar, isInCombat, use} from "./use.js";
 import {ABILITY_NAMES} from "../model/rules.js";
-import {drawPips} from "./uses.js";
-import {readSpellDice} from "../model/spellcasting.js";
+import {drawPips, drawStepper, pAskLeft} from "./uses.js";
+import {bonusesOn, costOf, readSpellDice} from "../model/spellcasting.js";
 import {refOf} from "../model/character.js";
 import {showBrowser} from "./browse.js";
 import {showBuffs} from "./buffs.js";
+import {glyph} from "../view.js";
 import {spellMarks} from "../marks.js";
 import {summonWith} from "./summons.js";
 
@@ -28,17 +29,20 @@ function waysToCast ({character, sheet}, {ent, level, use, isPrepared}) {
 	const {isRitual} = shortSpell(ent);
 	const asRitual = {label: "As a ritual, without a slot", how: {isRitual: true}};
 	if (isPrepared === false) return isRitual ? [asRitual] : [];
-	if (!level || use?.will) return [{label: level ? "At will" : "Cast", how: {}}];
+	if (!level) return [{label: "Cast", how: {}}];
 	const left = use?.id ? use.max - (character.state.uses[use.id] ?? 0) : 0;
 	return [
+		!!use?.will && {label: "At will", how: {}},
 		left > 0 && {label: `Without a slot (${left} left)`, how: {use}},
-		...getUsableSlots(character, sheet.spellcasting, level).map(slot => ({label: `${slot.isPact ? "Pact slot, " : ""}${spellLevelName(slot.level)} (${slot.left} left)`, how: {slot}})),
+		...getUsableSlots(character, sheet.spellcasting, level).filter(it => !use?.will || it.level > level).map(slot => ({label: `${slot.isPact ? "Pact slot, " : ""}${spellLevelName(slot.level)} (${slot.cost ? costText(slot) : `${slot.left} left`})`, how: {slot}})),
 		isRitual && asRitual,
 	].filter(Boolean);
 }
 
-/** The dice of a spell cast by a source, with a slot of a level. */
-export const diceOf = ({sheet}, {ent, level}, source, slotLevel = level) => readSpellDice(ent, sheet.level, sheet.abilities[source.ability].mod, slotLevel);
+const costText = ({cost}) => describeCost({name: "point", amount: cost});
+
+/** The dice of a spell cast by a source, with a slot of a level, and what features add to it. */
+export const diceOf = ({sheet, books}, {ent, level}, source, slotLevel = level) => readSpellDice(ent, sheet.level, sheet.abilities[source.ability].mod, slotLevel, bonusesOn(sheet.spellcasting, source, ent, books));
 
 function cast (session, spell, source, {slot, use: own, isRitual}) {
 	const {ent} = spell;
@@ -48,7 +52,7 @@ function cast (session, spell, source, {slot, use: own, isRitual}) {
 	const buffs = buffsOf(ent.name).map(it => ({...it, left: roundsOf(ent)}));
 	const isSelf = ent.range?.distance?.type === "self" && buffs.length === 1 && !buffs[0].pick;
 	const start = (it, buff) => startBuff(it, buff, {isMine: true});
-	const spent = slot ? `${slot.isPact ? "Pact" : spellLevelName(slot.level)} slot` : "";
+	const spent = slot?.cost ? costText(slot) : slot ? `${slot.isPact ? "Pact" : spellLevelName(slot.level)} slot` : "";
 	use(session, {unit: isRitual ? null : unit, name: ent.name, note: isRitual ? "ritual" : spent}, it => {
 		castSpell(it, ent, {slot, use: own});
 		if (isSelf) start(it, buffs[0]);
@@ -73,7 +77,7 @@ export function castButton (session, spell, source, {class: className = "button 
 	const ways = waysToCast(session, spell);
 	const props = {"class": className, "data-key": `cast/${spell.ent.name}`};
 	if (ways.length > 1) return menuButton([label, icon("down")], () => ways.map(it => [it.label, () => cast(session, spell, source, it.how)]), props);
-	return h("button", {type: "button", disabled: !ways.length, title: ways.length ? ways[0].label : "No slots left", onclick: () => cast(session, spell, source, ways[0].how), ...props}, spell.isPrepared === false ? "Ritual" : label);
+	return h("button", {type: "button", disabled: !ways.length, title: ways.length ? ways[0].label : session.sheet.spellcasting.points ? "Not enough points left" : "No slots left", onclick: () => cast(session, spell, source, ways[0].how), ...props}, spell.isPrepared === false ? "Ritual" : label);
 }
 
 /* ----- A spell ----- */
@@ -102,6 +106,7 @@ export function drawSpellRow (session, spell, source, {isShort = false, prepared
 		h("span", {class: "spell-numbers"},
 			!!ent.spellAttack?.length && checkButton(session, ent.name, it => (it.spellcasting.sources.find(({id}) => id === source.id) ?? source).attack, {next}),
 			!!save && colored(h("span", {class: "save-chip", title: `The target makes a ${ABILITY_NAMES[abilityId]} save against ${source.dc.value}`}, abilityId.toUpperCase(), h("b", {}, source.dc.value)), "ability", ABILITY_NAMES[abilityId]),
+			dice?.times > 1 && h("small", {class: "times", title: `${dice.times} times, each with a roll of its own`}, `${dice.times} ×`),
 			!!dice && diceButton(session, ent.name, dice.dice, dice),
 		),
 		!!use?.id && drawPips(use.max, session.character.state.uses[use.id] ?? 0, count => session.change(({state}) => { if (count) state.uses[use.id] = count; else delete state.uses[use.id]; }), ent.name),
@@ -109,22 +114,36 @@ export function drawSpellRow (session, spell, source, {isShort = false, prepared
 	);
 }
 
-/* ----- Slots ----- */
+/* ----- Slots and points ----- */
+
+/** The points to cast with, for who doesn't use slots. */
+function drawPoints (session) {
+	const {points} = session.sheet.spellcasting;
+	if (!points) return null;
+	const left = leftOf(session.character, session.sheet, points.id);
+	const set = count => () => session.change(it => setUsed(it, points, points.max - count));
+	return h("div", {class: "points"},
+		h("button", {type: "button", class: "points-name", title: "Where they come from", onclick: () => showNumber(session, points.name, it => it.spellcasting.points?.total, {isPlain: true, key: "points"})}, glyph("sparkles"), points.name),
+		drawStepper({value: left, note: `/ ${points.max}`, key: "points", less: left ? set(left - 1) : null, more: left < points.max ? set(left + 1) : null, labels: ["Spend one", "Get one back"], ask: () => pAskLeft(points.name, left, points.max, to => set(to)())}),
+		drawBar(points.max ? left / points.max : 0),
+	);
+}
 
 /** The levels to show: of the spells, and of the slots. */
 function levelsOf ({sheet}) {
-	const {sources, slots, pact} = sheet.spellcasting;
-	return [...new Set([...sources.flatMap(it => it.spells.map(spell => spell.level)), ...slots.map((_, i) => i + 1), ...(pact ? [pact.level] : [])])].sort((a, b) => a - b);
+	const {sources, highest, pact} = sheet.spellcasting;
+	return [...new Set([...sources.flatMap(it => it.spells.map(spell => spell.level)), ...Array.from({length: highest}, (_, i) => i + 1), ...(pact ? [pact.level] : [])])].sort((a, b) => a - b);
 }
 
-/** "1st level", with a point for each slot. */
+/** "1st level", with a point for each slot, or what a spell of that level costs. */
 function drawLevelHead (session, level) {
-	const {slots, pact} = session.sheet.spellcasting;
+	const {slots, points, highest, pact} = session.sheet.spellcasting;
 	const {state} = session.character;
 	const pips = (id, max, used, label) => h("span", {class: "slots"}, h("small", {}, `${max - used} of ${max} ${label}`), drawPips(max, used, count => session.change(it => setSlots(it, id, max, count)), `Slots ${id}`));
 	return h("header", {class: "level-head"},
 		h("h3", {}, level ? spellLevelName(level) : "Cantrips"),
 		level > 0 && !!slots[level - 1] && pips(level, slots[level - 1], state.slots[level] ?? 0, "slots"),
+		!!points && level > 0 && level <= highest && h("span", {class: "slots"}, h("small", {}, `${costText(costOf(level))} each${costOf(level).isRare ? ", once per long rest" : ""}`), costOf(level).isRare && drawPips(1, state.slots[level] ?? 0, count => session.change(it => setSlots(it, level, 1, count)), `Slots ${level}`)),
 		pact?.level === level && pips(PACT, pact.count, state.pactSlots, "pact slots"),
 	);
 }
@@ -147,6 +166,7 @@ export const spells = {
 	isShown: hasSpells,
 	draw: session => loading(session) ?? [
 		session.sheet.spellcasting.sources.map(it => drawNumbers(session, it)),
+		drawPoints(session),
 		levelsOf(session).map(level => h("div", {class: "spell-level"},
 			drawLevelHead(session, level),
 			h("div", {class: "names"}, allSpells(session).filter(({spell}) => spell.level === level && spell.isPrepared !== false).map(({spell: {ent}}) => colored(h("button", {type: "button", class: "is-tinted", title: schoolOf(ent), onclick: () => showEntry("spell", ent)}, symbol("school", schoolOf(ent)), ent.name, h("span", {class: "use-marks"}, spellMarks(shortSpell(ent), {isShort: true}))), "school", schoolOf(ent)))),
@@ -157,14 +177,14 @@ export const spells = {
 export const spellList = {
 	title: "Spells",
 	drawActions: session => h("button", {type: "button", class: "text-button", onclick: () => addSpells(session)}, icon("add"), "Add any spell"),
-	draw: session => loading(session) ?? levelsOf(session).map(level => h("div", {class: "spell-level"},
+	draw: session => loading(session) ?? [drawPoints(session), levelsOf(session).map(level => h("div", {class: "spell-level"},
 		drawLevelHead(session, level),
 		allSpells(session).filter(({spell}) => spell.level === level).map(({spell, source}) => drawSpellRow(session, spell, source, {prepared: spell.mode === "book" ? session.sheet.choices.find(it => it.id === `${source.casterId}/prepared`) : null})),
-	)),
+	))],
 };
 
 const choicesOf = ({sheet}, source) => sheet.choices.filter(it => it.step === "spells" && it.from === source.label);
-const progressOf = ({label, picked, count}) => `${label}: ${picked.length} of ${count}`;
+const progressOf = ({label, picked, count, kind}) => kind === "way" ? `${label} ${picked[0]}` : `${label}: ${picked.length} of ${count}`;
 
 /** Learn other spells, or prepare them: the same choices as in the creator. */
 const showChoices = (session, id) => {

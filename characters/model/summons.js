@@ -10,13 +10,14 @@ import {shortDice} from "./dice.js";
  * `members` are the creatures themselves, as some spells bring several of one kind: {id, damage}.
  * `parts` are what they can do: {id, name, unit, entries, hit, damage: [{dice, type}], save: {ability, dc}}, with `unit` as in activation.js.
  * `isOwn` is one that the player made or changed: it is kept in `character.creatures` when it goes. So is one with `isMount`, which has other places for equipment.
+ * One with `isForm` is what the character itself has turned into, see shape.js.
  * What they wear are items of the character, see slots.js and gear.js. `bulk` is how much more than a person of the same strength it can carry.
  */
 
 /* ----- Which creatures ----- */
 
 const numberOf = rating => rating?.includes("/") ? 1 / Number(rating.split("/")[1]) : Number(rating);
-const ratingOf = ({cr}) => numberOf(cr?.cr ?? cr);
+export const ratingOf = ({cr}) => numberOf(cr?.cr ?? cr);
 export const typeOf = ({type}) => typeof type?.type === "string" ? type.type : typeof type === "string" ? type : null;
 const tagsOf = ({type}) => (type?.tags ?? []).map(it => it.tag ?? it);
 
@@ -193,8 +194,13 @@ export function summon (character, creature, {count = 1, spell = null, left = nu
 
 /** Several of one kind share an entry, and then there is nobody in particular to wear things. */
 export const canWear = ({members}) => members.length === 1;
+/** A mount that is on its feet. */
+export const canRide = it => !!it.isMount && it.members.some(member => pointsLeft(it, member) > 0);
 /** Use it as a mount, or no longer. What it wears goes to the places that it then has. */
-export function setMount (character, id, isMount) { find(character, id).isMount = isMount; }
+export function setMount (character, id, isMount) {
+	find(character, id).isMount = isMount;
+	if (character.state.riding === id) character.state.riding = null;
+}
 
 export const addMember = (character, id) => find(character, id).members.push(newMember());
 /** One of several is gone. */
@@ -209,6 +215,7 @@ export function hurt (character, id, memberId, amount) {
 	const member = creature.members.find(it => it.id === memberId);
 	const name = memberName(creature, member);
 	member.damage = Math.max(0, Math.min(creature.hp, Math.min(creature.hp, member.damage) + amount));
+	if (!pointsLeft(creature, member) && character.state.riding === id) character.state.riding = null;
 	logEvent(character, amount < 0 ? `${name}: ${-amount} hit points back` : `${name}: ${amount} damage taken${pointsLeft(creature, member) ? "" : ", and it drops"}`);
 }
 

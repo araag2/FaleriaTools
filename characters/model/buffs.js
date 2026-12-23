@@ -69,6 +69,7 @@ export const BUFFS = [
 	{name: "Resistance", bonuses: to("save", {dice: "1d4"}), note: "For one saving throw: then turn it off."},
 	{name: "Sanctuary", note: "Who attacks you must first succeed on a Wisdom save. It ends when you attack or harm someone."},
 	{name: "Shield", bonuses: to("ac", {value: 5}), note: "No damage from Magic Missile."},
+	{name: "Shillelagh", weapons: {abilities: ["wis"], die: 8, filter: ["name=club", "name=quarterstaff"]}, note: "For a club or a quarterstaff: it hits with your Wisdom, and deals at least 1d8."},
 	{name: "Shield of Faith", bonuses: to("ac", {value: 2})},
 	{name: "Slow", bonuses: [...to(["ac", "save.dex"], {value: -2}), ...to("speed", {times: 0.5})], note: "No reactions, and an action or a bonus action each turn, not both."},
 	{name: "Spider Climb", bonuses: to("speed.climb", {value: "speed"})},

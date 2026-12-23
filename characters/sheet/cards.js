@@ -2,6 +2,7 @@ import {abilities, defenses, proficiencies, skills} from "./stats.js";
 import {action, actives, attacks, bonusAction, others, reaction} from "./actions.js";
 import {casting, spellList, spells} from "./spells.js";
 import {featureList, passives} from "./features.js";
+import {infusions} from "./infusions.js";
 import {inventory, items, purse} from "./items.js";
 import {looks, notes, personality, story} from "./notes.js";
 import {roundBar, turnAction, turnBonus, turnFree, turnLog, turnReaction} from "./round.js";
@@ -16,7 +17,7 @@ import {h, icon} from "../../tools/shared/dom.js";
  * The title can be a function, and `drawHead(session)` replaces the whole heading. The cards in `top` go across all columns.
  * A card with a title folds to only that; a column where everything is folded makes room for the others.
  */
-const CARDS = {abilities, skills, attacks, actives, spells, items, passives, defenses, proficiencies, action, bonusAction, reaction, others, casting, spellList, equipment, companions, purse, inventory, featureList, notes, looks, personality, story, roundBar, turnAction, turnBonus, turnReaction, turnFree, turnLog};
+const CARDS = {abilities, skills, attacks, actives, spells, items, passives, defenses, proficiencies, action, bonusAction, reaction, others, casting, spellList, equipment, companions, infusions, purse, inventory, featureList, notes, looks, personality, story, roundBar, turnAction, turnBonus, turnReaction, turnFree, turnLog};
 
 export const TABS = [
 	{id: "main", label: "Main", sign: "address-card", columns: [["abilities", "items", "passives", "proficiencies"], ["attacks", "actives", "spells", "defenses"], ["skills"]]},
@@ -24,7 +25,7 @@ export const TABS = [
 	{id: "actions", label: "Actions", sign: "swords", columns: [["action"], ["bonusAction"], ["reaction", "others"]]},
 	{id: "spells", label: "Spells", sign: "wand-sparkles", columns: [["spellList"], ["casting"]], isShown: ({sheet}) => !!sheet.spellcasting.sources.length},
 	{id: "summons", label: "Summons", sign: "paw", draw: drawSummons, isShown: ({character}) => !!character.state.summons.length},
-	{id: "items", label: "Items", sign: "backpack", columns: [["equipment", "companions"], ["purse", "inventory"]]},
+	{id: "items", label: "Items", sign: "backpack", columns: [["equipment", "companions"], ["infusions", "purse", "inventory"]]},
 	{id: "features", label: "Features", sign: "star", columns: [["featureList"], ["defenses", "proficiencies"]]},
 	{id: "notes", label: "Notes", sign: "feather", top: ["notes"], columns: [["looks"], ["personality"], ["story"]]},
 ];

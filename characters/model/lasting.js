@@ -30,6 +30,7 @@ export function describeRounds (rounds) {
 function remove (character, {list, it}) {
 	character.state[list] = character.state[list].filter(other => other !== it);
 	if (list !== "summons") return;
+	if (character.state.riding === it.id) character.state.riding = null;
 	takeAll(character, it);
 	// A mount, or a creature of the player's own, can come back. A spell brings its own again
 	if (it.isOwn || (it.isMount && !it.spell)) character.creatures = [{...it, members: []}, ...character.creatures.filter(other => other.name !== it.name)];
@@ -43,7 +44,7 @@ export function end (character, id) {
 	remove(character, found);
 	const {it, list} = found;
 	if (it.isMine && state.concentration === spellNameOf(it) && !state[list].some(other => other.isMine && spellNameOf(other) === state.concentration)) state.concentration = null;
-	logEvent(character, `${it.name} ${LISTS[list]}`);
+	logEvent(character, it.isForm ? `No longer in the form of ${it.name}` : `${it.name} ${LISTS[list]}`);
 }
 
 /** Stop concentrating, which also ends what the character cast on itself or summoned with it. */

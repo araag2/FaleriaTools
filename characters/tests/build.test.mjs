@@ -61,7 +61,7 @@ test("paladin: magic armor and weapon, attunement, mastery", () => {
 		picks: {"class/Paladin|XPHB/mastery": ["longsword"]},
 	});
 	const sheet = sheetOf(character);
-	check(sheet, {hp: 28, ac: 22, attacks: ["+2 Longsword 7 1d8 + 5", "Unarmed strike 5 4"], uses: ["Lay on Hands 15/long"], slots: "3", pact: ""});
+	check(sheet, {hp: 28, ac: 22, attacks: ["+2 Longsword 7 1d8 + 5", "Unarmed strike 5 4"], uses: ["Lay on Hands 15/long", "Paladin's Smite 1/long", "Channel Divinity 2/long"], slots: "3", pact: ""});
 	assert.equal(sheet.attacks[0].mastery, "Sap");
 	assert.equal(sheet.saves.cha.total.value, 6); // 3 + 2 + 1
 	character.items.at(-1).isAttuned = false;

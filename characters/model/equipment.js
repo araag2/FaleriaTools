@@ -24,6 +24,8 @@ export const isArmor = item => ["LA", "MA", "HA"].includes(typeOf(item));
 export const isShield = item => typeOf(item) === "S";
 export const isWeapon = item => ["M", "R"].includes(typeOf(item)) && !!(item.dmg1 || item.weaponCategory);
 export const hasProperty = (item, letter) => (item.property ?? []).some(it => (it.uid ?? it).split("|")[0] === letter);
+/** A magic item: by its rarity or bonus, or for as long as an infusion or a pact makes it one. */
+export const isMagic = item => !!(item.bonusWeapon || item.bonusAc || item.infusedWith || item.marks?.includes("pact") || (item.rarity && !["none", "unknown", "unknown (magic)"].includes(item.rarity)) || item.rarity === "unknown (magic)");
 /** Something that does nothing until it is worn or held. */
 export const isWearable = item => isArmor(item) || isShield(item) || isWeapon(item) || !!(item.reqAttune || item.bonuses?.length || item.charges || item.bonusAc || item.bonusSavingThrow || item.resist);
 /** When the charges of an item come back, in our words (see RESTS). */
@@ -52,7 +54,7 @@ export const bonusesOf = item => [...Object.entries(BONUSES).filter(([key]) => i
 /** From here on, the items are the character's own, instead of following from what was picked. */
 export function ownItems (character, sheet) {
 	if (character.items) return;
-	character.items = structuredClone(sheet.items);
+	character.items = structuredClone(sheet.rawItems);
 	character.coins = {...sheet.coins};
 }
 
@@ -185,18 +187,28 @@ export function isProficientWith (weapon, grants, books) {
 		: [weapon.weaponCategory, name, weapon.name.toLowerCase()].includes(it.name)));
 }
 
-const PROPERTY_LETTERS = {finesse: "F", heavy: "H", light: "L", reach: "R", thrown: "T", versatile: "V", "two-handed": "2H"};
+const PROPERTY_LETTERS = {finesse: "F", heavy: "H", light: "L", reach: "R", special: "S", thrown: "T", versatile: "V", "two-handed": "2H"};
 /**
  * Whether a weapon matches a filter of the books: "type=martial weapon|property=light;finesse" is a martial weapon that is light or has finesse.
- * With several filters, one of them is enough. "!" stands for "not".
+ * With several filters, one of them is enough. "!" stands for "not". Our own rules also use
+ *   mark=hex             a weapon that was picked for a feature (see marks.js)
+ *   miscellaneous=magic  a magic weapon; "bonus" is one that adds something to attacks
+ *   name=longbow
  */
 export function matchesWeapon (weapon, filter) {
 	if (Array.isArray(filter)) return filter.some(it => matchesWeapon(weapon, it));
 	return filter.split("|").every(part => {
 		const [key, list = ""] = part.split("=");
-		const is = it => key === "type"
-			? it === `${weapon.weaponCategory} weapon` || it === `${typeOf(weapon) === "R" ? "ranged" : "melee"} weapon`
-			: key !== "property" || hasProperty(weapon, PROPERTY_LETTERS[it]);
+		const is = it => {
+			switch (key) {
+				case "type": return it === `${weapon.weaponCategory} weapon` || it === `${typeOf(weapon) === "R" ? "ranged" : "melee"} weapon`;
+				case "property": return hasProperty(weapon, PROPERTY_LETTERS[it]);
+				case "mark": return !!weapon.marks?.includes(it);
+				case "miscellaneous": return it === "magic" ? isMagic(weapon) : it === "bonus" ? !!weapon.bonusWeapon : true;
+				case "name": return it === (weapon.baseItem?.split("|")[0] ?? weapon.name).toLowerCase();
+				default: return true;
+			}
+		};
 		return list.toLowerCase().split(";").map(it => it.trim()).some(it => it.startsWith("!") ? !is(it.slice(1)) : is(it));
 	});
 }

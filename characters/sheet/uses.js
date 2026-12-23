@@ -1,5 +1,5 @@
 import {RESTS} from "../model/bonuses.js";
-import {h} from "../../tools/shared/dom.js";
+import {h, pAskText} from "../../tools/shared/dom.js";
 import {setUsed} from "../model/play.js";
 
 /** What can be used a number of times: tap a point to use it, or an empty one to get it back. */
@@ -15,13 +15,21 @@ export function drawPips (max, used, set, label) {
 			"type": "button", "class": "pip", "ariaPressed": `${i < left}`, "title": i < left ? "Use" : "Get back", "ariaLabel": i < left ? "Use" : "Get back", "data-key": `${label}/${i}`, "onclick": () => set(i < left ? used + 1 : used - 1),
 		})));
 	}
-	return drawStepper({value: left, note: `/ ${max}`, key: label, less: left ? () => set(used + 1) : null, more: used ? () => set(used - 1) : null, labels: ["Use one", "Get one back"]});
+	return drawStepper({value: left, note: `/ ${max}`, key: label, less: left ? () => set(used + 1) : null, more: used ? () => set(used - 1) : null, labels: ["Use one", "Get one back"], ask: () => pAskLeft(label, left, max, to => set(max - to))});
 }
 
-/** A number with − and +. A step that is null can't be taken. */
-export function drawStepper ({value, note = "", key, less, more, labels = ["Less", "More"]}) {
+/** Type how many are left, or "-20" and "+5" for how many go and come. */
+export async function pAskLeft (title, left, max, set) {
+	const [, sign, number] = /^([+\-−]?)\s*(\d+)$/.exec(await pAskText({title, label: "How many are left", text: "Or type -20 to spend 20, and +5 to get 5 back.", value: `${left}`}) ?? "") ?? [];
+	if (!number) return;
+	const to = sign ? left + (sign === "+" ? 1 : -1) * Number(number) : Number(number);
+	set(Math.max(0, Math.min(max, to)));
+}
+
+/** A number with − and +. A step that is null can't be taken. With `ask`, the number can be typed. */
+export function drawStepper ({value, note = "", key, less, more, labels = ["Less", "More"], ask = null}) {
 	const step = (txt, label, fn) => h("button", {"type": "button", "class": "step-button", "ariaLabel": label, "title": label, "disabled": !fn, "data-key": `${key}/${txt}`, "onclick": fn}, txt);
-	return h("span", {class: "counter"}, step("−", labels[0], less), h("b", {}, value), note && h("small", {}, note), step("+", labels[1], more));
+	return h("span", {class: "counter"}, step("−", labels[0], less), ask ? h("button", {"type": "button", "class": "count", "title": "Type a number", "data-key": `${key}/ask`, "onclick": ask}, h("b", {}, value)) : h("b", {}, value), note && h("small", {}, note), step("+", labels[1], more));
 }
 
 /** The points of a feature, an item with charges, or a spell with uses of its own. */

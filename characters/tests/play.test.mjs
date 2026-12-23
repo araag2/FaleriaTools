@@ -37,9 +37,7 @@ test("uses and things that are on", () => {
 	assert.deepEqual(character.state.uses, {"class/Fighter|PHB/Second Wind": 1});
 	setUsed(character, secondWind, 0);
 	assert.deepEqual(character.state.uses, {});
-	toggleOn(character, "a");
-	toggleOn(character, "b");
-	toggleOn(character, "a");
+	for (const id of ["a", "b", "a"]) toggleOn(character, sheetOf(character), id);
 	assert.deepEqual(character.state.on, ["b"]);
 });
 
@@ -159,7 +157,7 @@ test("resistances from items that are worn, from Rage while it is on, and from t
 	const character = make({levels: {"Barbarian|PHB": 1}, items: [worn("ring of fire resistance|dmg")], grants: [{kind: "resist", name: "cold"}]});
 	const resist = () => sheetOf(character).grants.filter(it => it.kind === "resist").map(it => it.name).sort();
 	assert.deepEqual(resist(), ["cold", "fire"]);
-	toggleOn(character, "class/Barbarian|PHB/Rage");
+	toggleOn(character, sheetOf(character), "class/Barbarian|PHB/Rage");
 	assert.deepEqual(resist(), ["bludgeoning", "cold", "fire", "piercing", "slashing"]);
 });
 

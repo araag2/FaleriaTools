@@ -2,7 +2,6 @@ import {SLOTS, isTwoHanded, slotsFor, slotsOf} from "../model/slots.js";
 import {SLOT_SIGNS, addItems, attune, dragItem, drawIcon, drawLoad, equipmentOf, isLoading, loading, placeName, putOn, showItem, takeOff, wearersOf} from "./items.js";
 import {foldable, glyph, portrait} from "../view.js";
 import {h, icon, menuButton} from "../../tools/shared/dom.js";
-import {MAX_ATTUNED} from "../model/equipment.js";
 import {colored} from "../../tools/shared/symbols.js";
 import {showNumber} from "../details.js";
 
@@ -60,17 +59,18 @@ function drawHands (session, wearer = null) {
 
 /** The three things a character can be attuned to; more than that are shown as too many. */
 function drawAttunement (session) {
-	const attuned = session.sheet.items.filter(it => it.isAttuned);
+	const attuned = session.sheet.items.filter(it => it.reqAttune && it.isAttuned);
 	const waiting = session.sheet.items.filter(it => it.reqAttune && !it.isAttuned);
-	const sockets = Array.from({length: Math.max(MAX_ATTUNED, attuned.length)}, (_, i) => {
+	const {maxAttuned} = session.sheet.load;
+	const sockets = Array.from({length: Math.max(maxAttuned, attuned.length)}, (_, i) => {
 		const item = attuned[i];
 		const el = menuButton(item ? drawIcon(item) : glyph("link"), () => item ? [
 			[[icon("shown"), "Open"], () => showItem(session, item.id)],
 			[[icon("close"), "End the attunement"], () => attune(session, item)],
-		] : waiting.length ? waiting.map(it => [[drawIcon(it), it.name], () => attune(session, it)]) : [["Nothing you have needs attunement", () => {}]], {"class": `socket ${item ? "" : "is-empty"} ${i >= MAX_ATTUNED ? "is-over-limit" : ""}`, "title": item ? `Attuned to ${item.name}` : "Attune to an item", "data-key": `socket/${i}`});
+		] : waiting.length ? waiting.map(it => [[drawIcon(it), it.name], () => attune(session, it)]) : [["Nothing you have needs attunement", () => {}]], {"class": `socket ${item ? "" : "is-empty"} ${i >= maxAttuned ? "is-over-limit" : ""}`, "title": item ? `Attuned to ${item.name}` : "Attune to an item", "data-key": `socket/${i}`});
 		return item ? colored(el, "rarity", item.rarity) : el;
 	});
-	return h("div", {"class": "attunement", "data-drop": "attune"}, h("small", {class: attuned.length > MAX_ATTUNED ? "is-problem" : ""}, `Attuned ${attuned.length} of ${MAX_ATTUNED}`), h("div", {class: "sockets"}, sockets));
+	return h("div", {"class": "attunement", "data-drop": "attune"}, h("small", {class: attuned.length > maxAttuned ? "is-problem" : ""}, `Attuned ${attuned.length} of ${maxAttuned}`), h("div", {class: "sockets"}, sockets));
 }
 
 /** A place for any number of items. */

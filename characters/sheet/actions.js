@@ -3,10 +3,11 @@ import {checkButton, diceButton} from "../rolls.js";
 import {h, icon} from "../../tools/shared/dom.js";
 import {showDetails, showEntry} from "../details.js";
 import {TURN} from "../model/round.js";
-import {attack} from "./use.js";
+import {attack, rollDamage} from "./use.js";
+import {markButtons, marksOf} from "./weapons.js";
 import {drawSpellRow} from "./spells.js";
 import {drawUses} from "./uses.js";
-import {shortSpell} from "../texts.js";
+import {shortSpell, toText} from "../texts.js";
 import {showItem} from "./items.js";
 import {signed} from "../view.js";
 import {useMark} from "../marks.js";
@@ -23,19 +24,30 @@ export function showAttack (session, {id, name}) {
 			const now = get();
 			return now && [
 				h("div", {class: "attack-parts"}, part(`${signed(now.hit.value)} to hit`, now.hit), part(`${now.dice} ${now.damageType}`, now.damage)),
-				!!now.item && h("button", {type: "button", class: "button", onclick: () => showItem(session, now.id)}, "Open the item", icon("open")),
+				!!now.from && h("p", {class: "hint"}, `From ${now.from}`),
+				!!now.asBonus && h("p", {}, useMark("bonus"), ` ${now.asBonus}`),
+				!!now.entries && toText(now.entries),
+				!!now.item && h("div", {class: "buttons item-buttons"},
+					markButtons(session, now.item),
+					h("button", {type: "button", class: "button", onclick: () => showItem(session, now.id)}, "Open the item", icon("open")),
+				),
 			];
 		}});
 }
 
-export const describeAttack = ({range, mastery, twoHanded, needsBothHands}) => [range, mastery, needsBothHands && "both hands", twoHanded && `${twoHanded} with two hands`].filter(Boolean).join(" · ");
+export const describeAttack = (session, {range, mastery, twoHanded, needsBothHands, times, critical, item}) => [
+	times > 1 && `${times} attacks`, range, mastery, needsBothHands && "both hands", twoHanded && `${twoHanded} with two hands`, critical.from < 20 && `critical from ${critical.from}`, ...marksOf(session, item).map(it => it.toLowerCase()),
+].filter(Boolean).join(" · ");
 
-function drawAttack (session, it, {isMarked = true} = {}) {
+/** Those of an action, or that can also be made with a bonus action. */
+export const attacksFor = ({sheet}, unit) => sheet.attacks.filter(it => it.unit === unit || (unit === "bonus" && it.asBonus));
+
+function drawAttack (session, it, {isMarked = true, unit: as = null} = {}) {
 	const {id, name, dice, damageType, unit} = it;
 	return h("div", {class: "line attack"},
-		h("button", {type: "button", class: "line-main", onclick: () => showAttack(session, it)}, h("span", {class: "line-name"}, name, h("small", {class: "use-marks"}, isMarked && useMark(unit), describeAttack(it)))),
-		checkButton(session, name, sheet => sheet.attacks.find(other => other.id === id).hit, {roll: () => attack(session, id)}),
-		diceButton(session, name, dice, {type: damageType}),
+		h("button", {type: "button", class: "line-main", onclick: () => showAttack(session, it)}, h("span", {class: "line-name"}, name, h("small", {class: "use-marks"}, isMarked && useMark(unit), isMarked && !!it.asBonus && useMark("bonus", {isShort: true}), as === "bonus" && it.asBonus ? it.asBonus : describeAttack(session, it)))),
+		checkButton(session, name, sheet => sheet.attacks.find(other => other.id === id).hit, {roll: () => attack(session, id, {unit: as})}),
+		diceButton(session, name, dice, {type: damageType, roll: () => rollDamage(session, id)}),
 	);
 }
 
@@ -68,22 +80,28 @@ const LEFT_OUT = /^(attack|cast a spell|don or doff|improvising|other activity|e
 /** What everyone can do with an action, a bonus action or a reaction, as entries of the books. */
 export const standardActions = ({books}, unit) => books.list("action").filter(it => it.source === "PHB" && !LEFT_OUT.test(it.name) && it.time?.some(time => time.unit === unit));
 
+/** The usual actions that a feature also lets the character do with a bonus action: [feature, entries] */
+export const extraBonusActions = ({books, sheet}) => sheet.features.filter(it => it.asBonus && !it.isHidden).map(it => [it, it.asBonus.map(name => books.get("action", `${name}|phb`)).filter(Boolean)]);
+
 /** The spells that are ready to cast with an action, a bonus action or a reaction: [{spell, source}] */
 export const spellsFor = ({sheet}, unit) => sheet.spellcasting.sources.flatMap(source => source.spells.filter(it => it.isPrepared !== false && shortSpell(it.ent).unit === unit).map(spell => ({spell, source})));
 
+const drawStandard = it => h("button", {type: "button", onclick: () => showEntry("action", it)}, it.name);
+
 function drawTurnPart (session, unit) {
-	const armed = session.sheet.attacks.filter(it => it.unit === unit);
+	const armed = attacksFor(session, unit);
 	const features = featuresFor(session, unit);
 	const spells = spellsFor(session, unit);
 	const standard = standardActions(session, unit);
 	return [
-		!!armed.length && h("div", {class: "part"}, h("h3", {}, "Attacks"), armed.map(it => drawAttack(session, it, {isMarked: false}))),
+		!!armed.length && h("div", {class: "part"}, h("h3", {}, "Attacks"), armed.map(it => drawAttack(session, it, {isMarked: false, unit}))),
 		!!features.length && h("div", {class: "part"}, h("h3", {}, "Features"), features.map(it => drawFeature(it, session))),
 		!!spells.length && h("div", {class: "part"}, h("h3", {}, "Spells"), spells.map(({spell, source}) => drawSpellRow(session, spell, source, {isShort: true}))),
 		h("div", {class: "part"}, h("h3", {}, "Everyone can"), h("div", {class: "names"},
 			unit === "reaction" && h("button", {type: "button", onclick: () => showEntry("action", session.books.get("action", "opportunity attack|phb"))}, "Opportunity Attack"),
-			standard.map(it => h("button", {type: "button", onclick: () => showEntry("action", it)}, it.name)),
+			standard.map(drawStandard),
 		)),
+		unit === "bonus" && extraBonusActions(session).map(([{name}, all]) => h("div", {class: "part"}, h("h3", {}, name), h("div", {class: "names"}, all.map(drawStandard)))),
 	];
 }
 

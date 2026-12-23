@@ -1,0 +1,27 @@
+import {bonus, expertiseIn, extraAttack, martialWeapons, roll, uses} from "./help.js";
+
+const inspiration = (per, die) => uses("max(1, cha)", per, {die: `1d${die}`});
+
+export const bard = {
+	class: {
+		"Bard|PHB": {
+			"Bardic Inspiration": {...inspiration("long", 6), pool: ["Bardic Inspiration"], atLevel: {5: inspiration("short", 8), 10: inspiration("short", 10), 15: inspiration("short", 12)}},
+			"Jack of All Trades": {bonuses: bonus("check.other", "prof / 2")},
+			"Song of Rest (d6)": {...roll(1, 6), atLevel: {9: roll(1, 8), 13: roll(1, 10), 17: roll(1, 12)}},
+			"Expertise": expertiseIn(2),
+		},
+	},
+	/** The spells of Magical Secrets are part of the number that the class knows. */
+	casting: {"Bard|PHB": {counted: {10: 2, 14: 4, 18: 6}}},
+	subclass: {
+		"Bard|PHB/Swords|XGE": {
+			"Bonus Proficiencies": {armorProficiencies: [{medium: true}], weaponProficiencies: [{scimitar: true}]},
+			"Extra Attack": extraAttack(),
+		},
+		"Bard|PHB/Valor|PHB": {
+			"Bonus Proficiencies": {armorProficiencies: [{medium: true, shield: true}], ...martialWeapons},
+			"Extra Attack": extraAttack(),
+			"Battle Magic": {bonusAttack: {note: "After casting a bard spell with an action"}},
+		},
+	},
+};

@@ -1,172 +1,94 @@
+import {artificer} from "./classes/artificer.js";
+import {barbarian} from "./classes/barbarian.js";
+import {bard} from "./classes/bard.js";
+import {cleric} from "./classes/cleric.js";
+import {druid} from "./classes/druid.js";
+import {fighter} from "./classes/fighter.js";
+import {infusions} from "./infusions.js";
+import {monk} from "./classes/monk.js";
+import {paladin} from "./classes/paladin.js";
+import {ranger} from "./classes/ranger.js";
+import {rogue} from "./classes/rogue.js";
+import {sorcerer} from "./classes/sorcerer.js";
+import {warlock} from "./classes/warlock.js";
+import {wizard} from "./classes/wizard.js";
+
 /**
- * What features do to a character's numbers, where the books only say it in words. See bonuses.js for bonuses and uses.
+ * What features do to a character, where the books only say it in words. Each class has a file in classes/.
  * Proficiencies, expertise, resistances, senses and spells are written as in the books ("skillProficiencies", "expertise", "darkvision").
+ *
+ * Numbers (see bonuses.js for bonuses, uses and formulas)
+ *   bonuses    besides those of TARGETS: "attacks" (how many with one action), "attunement", "critical.from" (19), "critical.melee" (more dice), "check.other"
+ *              (checks without proficiency), "concentration", and "spell.damage" and "spell.healing" with a filter for spells ("level=0", "name=eldritch blast")
+ *   uses       how often it can be used
+ *   asks       "healing": the player says how many of its uses to spend at once, such as the hit points of Lay on Hands
+ *   roll       {count, die, plus, is, type}: dice that go with it. `is` says what for: "healing", "temporary", "reduction", or "extra" on top of a hit with a weapon that fits the `filter`
+ *   atLevel    {5: {...}}: what replaces the above from a level of the class on
+ *
+ * On and off
  *   isSwitch   the feature can be on or off, such as Rage; bonuses with `when: "on"` count while it is on
+ *   lasts      how long it stays on: until a rest, or "turn" (until the next one), or "always"
+ *   group      only one of those with the same group is on
+ *   whileOn    what else it gives while it is on, such as resistances
+ *
+ * Points that several features spend
+ *   pool       ["Focus Point"]: its uses are what others spend, under these names
+ *   cost       {name, amount}: what it spends. The books mostly say this themselves (`consumes`); null is for nothing
+ *   gives      what using it gives back: "action", "slots", "pact", or the name of a pool
+ *   recover    {levels, isOne}: spell slots to take back, up to so many levels together
+ *   freeCast   the name of a spell that its uses can cast
+ *
+ * Weapons. A filter is as in equipment.js; a weapon can have a mark, such as "mark=hex"
  *   weapons    {abilities, die, filter, when}: other abilities or damage for weapons
  *   unarmed    {abilities, die, when}: a better unarmed strike
+ *   attacks    [{name, type, dmg1, dmgType, property, range, abilities, unit, when}]: attacks that need no item
+ *   bonusAttack {with, note, when}: an attack as a bonus action, with a weapon or "unarmed"
+ *   marks      {id, label, count, filter, isAutomatic}: the player picks weapons for this feature (see marks.js)
+ *   kinds      {mark, picks: [{key, label, count, filter}]}: the player picks kinds of weapons, which all get the mark
  *   isOffHandFull   the ability modifier also counts for the damage of the off hand
  *   masteries  how many kinds of weapons the character has mastered
- *   whileOn    what else it gives while it is on, such as resistances
- *   atLevel    {5: {...}}: what replaces the above from a level of the class on
+ *
+ * And
+ *   parts      names of parts of the text that are features of their own; what the books say spends points always is
+ *   activation how it is used, if the text says it in a way that activation.js can't read
+ *   asBonus    names of the usual actions that also go as a bonus action
+ *   infuses    how many items can be infused at once; infusesMore adds to it (see infusions.js)
+ *   masters    spells of the spellbook that can be cast without a slot
+ *   form       {rating, canFly, temporary, hours, ac}: it changes the character into a beast (see shape.js); formMore makes that better
+ *   isReliable a 9 or lower on a d20 is a 10 for skills with proficiency
  * The entries of the custom books have the same in `foundryFlags.faleria`, which the Faleria Editor writes.
  */
-
-const uses = (max, per, more = {}) => ({uses: {max, per, ...more}});
-const heavyArmor = {armorProficiencies: [{heavy: true}]};
-const skillOf = (from, count = 1) => ({skillProficiencies: [{choose: {from, count}}]});
-const language = name => ({languageProficiencies: [{[name]: true}]});
-const ONE_HANDED = "property=!two-handed";
 
 const fightingStyles = {
 	"Archery": {bonuses: [{to: "attack.ranged", value: 2}]},
 	"Defense": {bonuses: [{to: "ac", value: 1, when: "armor"}]},
 	"Two-Weapon Fighting": {isOffHandFull: true},
-	"Dueling": {bonuses: [{to: "damage.melee", value: 2, filter: ONE_HANDED}]},
+	"Dueling": {bonuses: [{to: "damage.melee", value: 2, filter: "property=!two-handed", when: "one weapon"}]},
 	"Unarmed Fighting": {unarmed: {die: 6}},
 };
 const inSource = (source, rules) => Object.fromEntries(Object.entries(rules).map(([name, rule]) => [`${name}|${source}`, rule]));
 
+const CLASSES = [artificer, barbarian, bard, cleric, druid, fighter, monk, paladin, ranger, rogue, sorcerer, warlock, wizard];
+const join = key => Object.assign({}, ...CLASSES.map(it => it[key]));
+
 export const featureRules = {
 	/** By class, then by the name of the feature. */
-	class: {
-		"Barbarian|PHB": {
-			"Rage": {
-				...uses("'Rages'", "long"),
-				isSwitch: true,
-				whileOn: {resist: ["bludgeoning", "piercing", "slashing"]},
-				bonuses: [{to: "damage.melee.str", value: "'Rage Damage'", when: ["on", "no heavy armor"]}],
-			},
-			"Unarmored Defense": {bonuses: [{to: "ac.base", value: "10 + dex + con", when: "no armor"}]},
-		},
-		"Bard|PHB": {
-			"Bardic Inspiration": {
-				...uses("max(1, cha)", "long", {die: "1d6"}),
-				atLevel: {5: uses("max(1, cha)", "short", {die: "1d8"}), 10: uses("max(1, cha)", "short", {die: "1d10"}), 15: uses("max(1, cha)", "short", {die: "1d12"})},
-			},
-		},
-		"Druid|XPHB": {
-			"Druidic": language("druidic"),
-		},
-		"Fighter|PHB": {
-			"Second Wind": uses(1, "short"),
-		},
-		"Monk|XPHB": {
-			"Martial Arts": {
-				unarmed: {die: "'Martial Arts'", abilities: ["dex"], when: ["no armor", "no shield"]},
-				weapons: {die: "'Martial Arts'", abilities: ["dex"], when: ["no armor", "no shield"], filter: ["type=simple weapon|type=melee weapon", "type=martial weapon|type=melee weapon|property=light"]},
-			},
-			"Unarmored Defense": {bonuses: [{to: "ac.base", value: "10 + dex + wis", when: ["no armor", "no shield"]}]},
-		},
-		"Paladin|XPHB": {
-			"Lay on Hands": uses("5 * class", "long", {unit: "hit points"}),
-			"Weapon Mastery": {masteries: 2},
-		},
-		"Ranger|XPHB": {
-			"Favored Enemy": uses("'Favored Enemy'", "long"),
-			"Weapon Mastery": {masteries: 2},
-		},
-		"Rogue|PHB": {
-			"Expertise": {expertise: [{choose: {from: ["anyProficientSkill", "thieves' tools"], count: 2}}]},
-			"Thieves' Cant": language("thieves' cant"),
-		},
-		"Wizard|PHB": {
-			"Arcane Recovery": uses(1, "long"),
-		},
-	},
+	class: join("class"),
 	/** By "class/subclass", then by the name of the feature. */
-	subclass: {
-		"Cleric|PHB/Forge|XGE": {
-			"Bonus Proficiency": {...heavyArmor, toolProficiencies: [{"smith's tools": true}]},
-			"Blessing of the Forge": uses(1, "long"),
-		},
-		"Cleric|PHB/Arcana|SCAG": {
-			"Arcane Initiate": {skillProficiencies: [{arcana: true}]},
-		},
-		"Cleric|PHB/Grave|XGE": {
-			"Eyes of the Grave": uses("max(1, wis)", "long"),
-		},
-		"Cleric|PHB/Knowledge|PHB": {
-			"Blessings of Knowledge": {languageProficiencies: [{any: 2}], expertise: [{choose: {from: ["arcana", "history", "nature", "religion"], count: 2}}]},
-		},
-		"Cleric|PHB/Life|PHB": {
-			"Bonus Proficiency": heavyArmor,
-		},
-		"Cleric|PHB/Light|PHB": {
-			"Warding Flare": uses("max(1, wis)", "long"),
-		},
-		"Cleric|PHB/Nature|PHB": {
-			"Acolyte of Nature": skillOf(["animal handling", "nature", "survival"]),
-			"Bonus Proficiency": heavyArmor,
-		},
-		"Cleric|PHB/Order|TCE": {
-			"Bonus Proficiencies": {...heavyArmor, ...skillOf(["intimidation", "persuasion"])},
-		},
-		"Cleric|PHB/Peace|TCE": {
-			"Implement of Peace": skillOf(["insight", "performance", "persuasion"]),
-			"Emboldening Bond": uses("prof", "long"),
-		},
-		"Cleric|PHB/Tempest|PHB": {
-			"Bonus Proficiencies": {...heavyArmor, weaponProficiencies: [{martial: true}]},
-			"Wrath of the Storm": uses("max(1, wis)", "long"),
-		},
-		"Cleric|PHB/Twilight|TCE": {
-			"Bonus Proficiencies": {...heavyArmor, weaponProficiencies: [{martial: true}]},
-			"Eyes of Night": {darkvision: 300},
-		},
-		"Cleric|PHB/War|PHB": {
-			"Bonus Proficiencies": {...heavyArmor, weaponProficiencies: [{martial: true}]},
-			"War Priest": uses("max(1, wis)", "long"),
-		},
-		"Sorcerer|PHB/Clockwork Soul|TCE": {
-			"Restore Balance": uses("prof", "long"),
-		},
-		"Sorcerer|PHB/Divine Soul|XGE": {
-			"Favored by the Gods": uses(1, "short", {die: "2d4"}),
-		},
-		"Sorcerer|PHB/Draconic|PHB": {
-			"Dragon Ancestor": language("draconic"),
-			"Draconic Resilience": {bonuses: [{to: "hp", value: "class"}, {to: "ac.base", value: "13 + dex", when: "no armor"}]},
-		},
-		"Sorcerer|PHB/Shadow|XGE": {
-			"Eyes of the Dark": {darkvision: 120},
-			"Strength of the Grave": uses(1, "long"),
-		},
-		"Sorcerer|PHB/Storm|XGE": {
-			"Wind Speaker": language("primordial"),
-		},
-		"Sorcerer|PHB/Wild|PHB": {
-			"Tides of Chaos": uses(1, "long"),
-		},
-		"Warlock|PHB/Archfey|PHB": {
-			"Fey Presence": uses(1, "short"),
-		},
-		"Warlock|PHB/Celestial|XGE": {
-			"Healing Light": uses("1 + class", "long", {die: "1d6"}),
-		},
-		"Warlock|PHB/Fathomless|TCE": {
-			"Tentacle of the Deeps": uses("prof", "long"),
-			"Gift of the Sea": {bonuses: [{to: "speed.swim", value: 40}]},
-		},
-		"Warlock|PHB/Genie|TCE": {
-			"Genie's Vessel": uses(1, "long"),
-		},
-		"Warlock|PHB/Hexblade|XGE": {
-			"Hexblade's Curse": uses(1, "short"),
-			"Hex Warrior": {armorProficiencies: [{medium: true, shield: true}], weaponProficiencies: [{martial: true}], weapons: {abilities: ["cha"], filter: ONE_HANDED}},
-		},
-	},
+	subclass: join("subclass"),
 	feat: {
 		...inSource("XPHB", fightingStyles),
 	},
 	optionalfeature: {
 		...inSource("PHB", fightingStyles),
 		...inSource("TCE", fightingStyles),
+		...inSource("TCE", infusions),
+		...join("optionalfeature"),
 	},
 	/** What is picked inside a feature, by "feature/option". */
-	option: {
-		"Primal Order/Magician": {additionalSpells: [{known: {_: [{choose: "level=0|class=Druid"}]}}], bonuses: [{to: "skill.arcana", value: "max(1, wis)"}, {to: "skill.nature", value: "max(1, wis)"}]},
-		"Primal Order/Warden": {weaponProficiencies: [{martial: true}], armorProficiencies: [{medium: true}]},
-	},
+	option: join("option"),
+	/** How a class or subclass casts: {schools, free, counted, isWithPoints}, see spellcasting.js. */
+	casting: join("casting"),
 };
 
 /** The rules of a feature at a level of its class. */

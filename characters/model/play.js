@@ -1,8 +1,10 @@
-import {endConcentration, passRounds} from "./lasting.js";
+import {end, endConcentration, passRounds} from "./lasting.js";
 import {ownItems} from "./equipment.js";
 import {logEvent, setRound} from "./round.js";
 import {rollDice} from "./dice.js";
-import {sentence} from "./rules.js";
+import {FIRST_RARE_LEVEL, POINT_COSTS, sentence} from "./rules.js";
+import {POINTS_ID, costOf} from "./spellcasting.js";
+import {formOf} from "./shape.js";
 import {turnOn} from "./buffs.js";
 
 /** What happens during play. Each function changes a character; `sheet` is its sheet from before. */
@@ -62,8 +64,53 @@ export function setUsed ({state}, {id, max}, count) {
 }
 
 const toggled = (list, it) => list.includes(it) ? list.filter(other => other !== it) : [...list, it];
-/** Turn something on or off, such as Rage. */
-export function toggleOn ({state}, id) { state.on = toggled(state.on, id); }
+/** Turn a feature on or off, such as Rage. Of those with the same `group`, only one is on. */
+export function toggleOn ({state}, {features}, id) {
+	const {group} = features.find(it => it.id === id) ?? {};
+	const others = group ? features.filter(it => it.group === group && it.id !== id).map(it => it.id) : [];
+	state.on = toggled(state.on.filter(it => !others.includes(it)), id);
+}
+/** Turn off what doesn't last any longer. */
+const endSwitches = ({state}, {features}, isOver) => { state.on = state.on.filter(id => !isOver(features.find(it => it.id === id)?.lasts)); };
+
+/** How much is left of something with uses, by its id. */
+export const leftOf = ({state}, {resources}, id) => {
+	const max = resources.find(it => it.id === id)?.max ?? 0;
+	return Math.max(0, max - (state.uses[id] ?? 0));
+};
+/** Whether there is enough left to use a feature: of its own uses, and of the points that it spends. */
+export const canUse = (character, sheet, {id, spends}) => (!sheet.resources.some(it => it.id === id) || leftOf(character, sheet, id) > 0) && (!spends || leftOf(character, sheet, spends.id) >= spends.amount);
+/** Spend some of something with uses, or get it back with less than 0. */
+export function spend (character, sheet, id, amount) {
+	const uses = sheet.resources.find(it => it.id === id);
+	if (uses) setUsed(character, uses, (character.state.uses[id] ?? 0) + amount);
+}
+
+/** Use a feature: it is turned on or off, and what it costs is spent. Some give something back at once. */
+export function applyFeature (character, sheet, {id, isSwitch, spends, gives}) {
+	const {state} = character;
+	const wasOn = state.on.includes(id);
+	if (isSwitch) toggleOn(character, sheet, id);
+	if (wasOn) return;
+	spend(character, sheet, id, 1);
+	if (spends) spend(character, sheet, spends.id, spends.amount);
+	if (gives === "action") delete state.combat?.spent.action;
+	else if (gives === "pact") state.pactSlots = 0;
+	else for (const it of sheet.resources) if (it.pool?.includes(gives)) setUsed(character, it, 0);
+}
+
+/** Turn into a creature, as readCreature gives it. `form` is what the feature says about it, if it comes from one: {temporary, hours, ac}. */
+export function takeForm (character, creature, {temporary = 0, hours = null, ac = 0} = {}) {
+	leaveForm(character);
+	character.state.summons.push({...structuredClone(creature), id: crypto.randomUUID(), ac: Math.max(creature.ac, ac), members: [], spell: null, left: hours && Math.floor(hours) * 600, isMine: false, isMount: false, isForm: true});
+	logEvent(character, `In the form of ${creature.name}`);
+	if (temporary) gainTemporary(character, temporary);
+}
+export function leaveForm (character) {
+	const form = formOf(character);
+	if (form) end(character, form.id);
+}
+
 export function toggleCondition (character, name) {
 	character.state.conditions = toggled(character.state.conditions, name);
 	logEvent(character, character.state.conditions.includes(name) ? sentence(name) : `No longer ${name}`);
@@ -88,20 +135,45 @@ export function setSlots ({state}, level, max, count) {
 	else delete state.slots[level];
 }
 
-/** The slots a spell can be cast with now: [{level, left, isPact}] */
-export function getUsableSlots ({state}, {slots, pact}, spellLevel) {
+/** The slots a spell can be cast with now: [{level, left, isPact}]. With points instead of slots, `cost` is what one of that level takes. */
+export function getUsableSlots ({state}, {slots, points, highest, pact}, spellLevel) {
 	const out = slots.map((max, i) => ({level: i + 1, left: max - (state.slots[i + 1] ?? 0), max}));
+	if (points) {
+		const left = points.max - (state.uses[POINTS_ID] ?? 0);
+		for (let level = 1; level <= highest; level++) {
+			const {cost, isRare} = costOf(level);
+			out.push({level, cost, points, left: isRare && state.slots[level] ? 0 : Math.floor(left / cost), max: 1});
+		}
+	}
 	if (pact) out.push({level: pact.level, left: pact.count - state.pactSlots, max: pact.count, isPact: true});
 	return out.filter(it => it.level >= spellLevel && it.left > 0);
 }
 
 /** Cast a spell with a slot (one of the above), with a use of its own, or with neither: a cantrip or a ritual. */
 export function castSpell (character, spell, {slot = null, use = null} = {}) {
-	if (slot) setSlots(character, slot.isPact ? "pact" : slot.level, slot.max, slot.max - slot.left + 1);
+	if (slot?.cost) {
+		setUsed(character, slot.points, (character.state.uses[POINTS_ID] ?? 0) + slot.cost);
+		// Only one of each high level until the next long rest
+		if (slot.level >= FIRST_RARE_LEVEL) setSlots(character, slot.level, 1, 1);
+	} else if (slot) setSlots(character, slot.isPact ? "pact" : slot.level, slot.max, slot.max - slot.left + 1);
 	if (use) setUsed(character, use, (character.state.uses[use.id] ?? 0) + 1);
 	if (!spell.duration?.some(it => it.concentration)) return;
 	endConcentration(character); // also on the same spell: the new one takes its place
 	character.state.concentration = spell.name;
+}
+
+/** The levels of which slots are spent, up to one that can be made or recovered: [{level, spent, cost}] */
+export const spentSlots = ({state}, highest = 5) => Object.entries(state.slots).map(([level, spent]) => ({level: Number(level), spent, cost: POINT_COSTS[level]})).filter(it => it.spent > 0 && it.level <= highest);
+/** Get a slot back. */
+export function recoverSlot ({state}, level) { setSlots({state}, level, state.slots[level], state.slots[level] - 1); }
+/** Turn points into a slot that was spent, or a slot into as many points as its level. `id` is where the points are. */
+export function slotFromPoints (character, sheet, id, level) {
+	recoverSlot(character, level);
+	spend(character, sheet, id, POINT_COSTS[level]);
+}
+export function pointsFromSlot (character, sheet, id, level) {
+	setSlots(character, level, sheet.spellcasting.slots[level - 1], (character.state.slots[level] ?? 0) + 1);
+	spend(character, sheet, id, -level);
 }
 
 /** Turn a buff on, together with the temporary hit points that it gives. */
@@ -116,6 +188,7 @@ export function startBuff (character, buff, opts) {
 export function nextRound (character, sheet) {
 	setRound(character, character.state.combat.round + 1);
 	for (const it of allUses(sheet)) if (it.per === "turn") setUsed(character, it, 0);
+	endSwitches(character, sheet, lasts => lasts === "turn");
 	return passRounds(character, 1);
 }
 
@@ -125,7 +198,10 @@ export function nextRound (character, sheet) {
 const RETURNS = {short: ["turn", "short"], long: ["turn", "short", "long"], dawn: ["day"]};
 
 /** Everything that has uses: features, items, and spells that come with their own. */
-export const allUses = sheet => [...sheet.resources, ...sheet.spellcasting.sources.flatMap(it => it.spells).map(it => it.use).filter(it => it?.id)];
+export const allUses = sheet => {
+	const all = [...sheet.resources, ...sheet.spellcasting.sources.flatMap(it => it.spells).map(it => it.use).filter(it => it?.id)];
+	return all.filter((it, i) => all.findIndex(other => other.id === it.id) === i);
+};
 
 export const hitDiceLeft = ({state}, sheet) => Object.entries(sheet.hitDice).map(([faces, max]) => ({faces: Number(faces), max, left: Math.max(0, max - (state.hitDice[faces] ?? 0))})).sort((a, b) => b.faces - a.faces);
 
@@ -158,12 +234,12 @@ export function takeRest (character, sheet, kind, roll = txt => rollDice(txt).to
 		returnHitDice(character, sheet);
 		setExhaustion(character, state.exhaustion - 1);
 		for (const it of state.summons.flatMap(it => it.members)) it.damage = 0;
-		back.push(was.damage && "Hit points", was.slots && "Spell slots", was.dice && "Hit dice");
+		back.push(was.damage && "Hit points", was.slots && !sheet.spellcasting.points && "Spell slots", was.dice && "Hit dice");
 	}
 	if (kind !== "dawn") {
 		state.combat = null;
 		state.pactSlots = 0;
-		state.on = [];
+		endSwitches(character, sheet, lasts => lasts !== "always");
 		endConcentration(character);
 		passRounds(character, kind === "long" ? 8 * 600 : 600);
 		back.push(was.pact && "Pact slots");
@@ -190,7 +266,8 @@ export function changeItem (character, sheet, id, fn) {
 /** Add an item. More of the same from the books are counted together, unless the item has something of its own to keep track of. */
 export function addItem (character, sheet, item) {
 	ownItems(character, sheet);
-	const same = item.ref && !item.charges && !item.reqAttune && character.items.find(it => it.ref === item.ref && it.name === item.name && !it.isWorn);
+	const isPicked = id => Object.values(character.state.marks).some(it => it.includes(id)) || character.state.infused.some(it => it.item === id);
+	const same = item.ref && !item.charges && !item.reqAttune && character.items.find(it => it.ref === item.ref && it.name === item.name && !it.isWorn && !isPicked(it.id));
 	if (same) same.count += item.count;
 	else character.items.push(item);
 }
@@ -198,6 +275,7 @@ export function addItem (character, sheet, item) {
 export function removeItem (character, sheet, id) {
 	ownItems(character, sheet);
 	character.items = character.items.filter(it => it.id !== id);
+	character.state.infused = character.state.infused.filter(it => it.item !== id);
 	delete character.state.uses[id];
 }
 

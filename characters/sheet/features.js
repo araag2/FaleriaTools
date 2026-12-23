@@ -8,7 +8,13 @@ import {ACTIVATIONS} from "../model/activation.js";
 import {RESTS} from "../model/bonuses.js";
 import {getOwnRules} from "../model/choices.js";
 import {showBrowser} from "./browse.js";
-import {useFeature} from "./use.js";
+import {canUse, heal, leaveForm, leftOf, spend} from "../model/play.js";
+import {pAskAmount} from "./hit-points.js";
+import {describeCost, describeDice, use, useFeature} from "./use.js";
+import {diceButton} from "../rolls.js";
+import {markPicker} from "./weapons.js";
+import {showConversion, showRecovery} from "./recover.js";
+import {showForms} from "./summons.js";
 import {useMark} from "../marks.js";
 
 /** The features: in groups that fold, with their text below the name, and everything the player can change about them. */
@@ -19,6 +25,53 @@ export const shownFeatures = ({sheet}, {isWithHidden = false} = {}) => sheet.fea
 /** Those that are used with an action and the like. */
 export const featuresFor = (session, id) => shownFeatures(session).filter(it => it.activation === id);
 export const canBeUsed = session => shownFeatures(session).some(it => it.activation !== "passive");
+
+/** Start to use a feature. For some, the player first picks what to get. */
+export function startFeature (session, feature) {
+	if (feature.becomes) showForms(session, feature);
+	else if (feature.recovers) showRecovery(session, feature);
+	else if (feature.gives === "slots") showConversion(session, feature);
+	else if (feature.asks) pHeal(session, feature);
+	else if (feature.spends?.most) pSpendSome(session, feature);
+	else useFeature(session, feature);
+}
+/** Spend some of a pool of hit points, such as Lay on Hands. */
+async function pHeal (session, feature) {
+	const left = leftOf(session.character, session.sheet, feature.id);
+	const [who, amount] = await pAskAmount(`${feature.name}, ${left} left`, [["self", "Heal yourself", "heal"], ["other", "Heal someone else"]]) ?? [];
+	if (!who) return;
+	const spent = Math.min(left, Math.abs(amount));
+	use(session, {unit: feature.activation, name: feature.name, note: `${spent} hit points`}, it => {
+		spend(it, session.sheet, feature.id, spent);
+		if (who === "self") heal(it, session.sheet, spent);
+	});
+	toast(`${feature.name}: ${spent} hit points${who === "self" ? " back" : ""}.`, ["Undo", () => session.undo()]);
+}
+/** Something that costs as much as the player wants, such as a Twinned Spell. */
+async function pSpendSome (session, feature) {
+	const {spends} = feature;
+	const most = Math.min(spends.most, leftOf(session.character, session.sheet, spends.id));
+	const [how, amount] = await pAskAmount(`${feature.name}: 1 to ${most} points`, [["spend", "Spend"]]) ?? [];
+	if (how) useFeature(session, {...feature, spends: {...spends, amount: Math.max(spends.amount, Math.min(most, amount))}});
+}
+
+/** What there is to say about using it: what it costs, how much is left, and its dice. */
+export function usingNotes ({character, sheet}, feature) {
+	const {spends} = feature;
+	return [describeDice(feature), spends && `${describeCost(spends)}, ${leftOf(character, sheet, spends.id)} left`];
+}
+/** The button of a feature: it turns on or off, is used, or only rolls its dice. Null if there is nothing to do with it. */
+function useButton (session, feature) {
+	const {character, sheet} = session;
+	const {id, name, isSwitch, dice, spends, uses, recovers, becomes, gives, asks} = feature;
+	const isOn = character.state.on.includes(id);
+	const isReady = canUse(character, sheet, feature);
+	if (isSwitch) return h("input", {"type": "checkbox", "class": "switch", "checked": isOn, "disabled": !isOn && !isReady, "title": isOn || isReady ? "Turn on or off" : "Nothing left to use it", "ariaLabel": `${name} is on`, "data-key": `${id}/on`, "onchange": () => startFeature(session, feature)});
+	const button = (label, onclick) => h("button", {"type": "button", "class": "wear is-use", "disabled": !onclick, "data-key": `${id}/use`, onclick}, label);
+	if (becomes && sheet.form) return button("Leave the form", () => use(session, {unit: "bonus", name, note: "ends"}, leaveForm));
+	if (spends || recovers || becomes || gives || asks || (dice && uses)) return button("Use", isReady ? () => startFeature(session, feature) : null);
+	return dice && /d/.test(dice.dice) ? diceButton(session, name, dice.dice, {type: dice.type, isHealing: dice.is === "healing"}) : null;
+}
 
 /** The page of the site that has a feature: its own, or that of its class, mortal type or background. */
 function pageOfFeature (feature, {sheet}) {
@@ -44,12 +97,12 @@ const originOf = ({from, level, book}) => [from, level && `level ${level}`, book
 
 /** A feature: its name, which unfolds the text, and its uses. `isTagged` shows how it is used. */
 export function drawFeature (feature, session, {isTagged = false, note = ""} = {}) {
-	const {character, sheet} = session;
+	const {sheet} = session;
 	const isMarked = isTagged && feature.activation !== "passive";
 	const {id, name} = feature;
 	const open = session.ui.openFeatures ??= new Set();
 	const uses = sheet.resources.find(it => it.id === id);
-	const notes = [note, uses && describeUses(uses)].filter(Boolean).join(" · ");
+	const notes = [note, ...usingNotes(session, feature), uses && describeUses(uses)].filter(Boolean).join(" · ");
 	const el = h("div", {class: "feature"});
 	const text = () => h("div", {class: "feature-text"}, toText(feature.entries), feature.note && h("p", {class: "own-note"}, feature.note), h("p", {class: "hint"}, originOf(feature)));
 	const button = h("button", {"type": "button",
@@ -67,8 +120,8 @@ export function drawFeature (feature, session, {isTagged = false, note = ""} = {
 	const href = pageOfFeature(feature, session);
 	el.append(h("div", {class: "line"},
 		button,
-		feature.isSwitch && h("input", {"type": "checkbox", "class": "switch", "checked": character.state.on.includes(id), "title": "Turn on or off", "ariaLabel": `${name} is on`, "data-key": `${id}/on`, "onchange": () => useFeature(session, feature)}),
 		uses && drawUses(uses, session),
+		useButton(session, feature),
 		menuButton(icon("more"), () => [
 			["Edit", () => showFeatureForm(session, id)],
 			["How it is used", ACTIVATIONS.map(([to, label]) => [label, () => change(it => { it.activation = to; }), {isCurrent: feature.activation === to}])],
@@ -81,6 +134,7 @@ export function drawFeature (feature, session, {isTagged = false, note = ""} = {
 			feature.kind === "own" && ["Delete", () => removeOwn(session, feature), {isDanger: true}],
 		], {class: "icon-button", title: "More", ariaLabel: `More for ${name}`}),
 	));
+	el.append(markPicker(session, feature) ?? "");
 	if (open.has(id)) el.append(text());
 	return el;
 }

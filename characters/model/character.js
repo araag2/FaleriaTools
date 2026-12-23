@@ -49,7 +49,7 @@ export const newCharacter = () => ({
 });
 
 /** What changes during play. Everything that is used up counts what is spent, so that a higher maximum needs no correction. */
-export const newState = () => ({damage: 0, temp: 0, deathSaves: {passed: 0, failed: 0}, hitDice: {}, slots: {}, pactSlots: 0, uses: {}, on: [], conditions: [], exhaustion: 0, concentration: null, inspiration: false, heroDice: 0, buffs: [], summons: [], combat: null});
+export const newState = () => ({damage: 0, temp: 0, deathSaves: {passed: 0, failed: 0}, hitDice: {}, slots: {}, pactSlots: 0, uses: {}, on: [], conditions: [], exhaustion: 0, concentration: null, inspiration: false, heroDice: 0, buffs: [], summons: [], marks: {}, infused: [], riding: null, moveBy: null, combat: null});
 
 /** Changes that bring the file of an older version up to the next one, by the version they start from. */
 const UPGRADES = {

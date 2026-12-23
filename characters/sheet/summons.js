@@ -1,9 +1,12 @@
-import {abilityRows, addMember, canWear, changeCreature, creaturesIn, hurt, isSteed, isSummoning, memberName, newCreature, pointsLeft, readCreature, readMounts, removeMember, setMount, summon, typeOf} from "../model/summons.js";
+import {abilityRows, addMember, canRide, canWear, changeCreature, creaturesIn, hurt, isSteed, isSummoning, memberName, newCreature, pointsLeft, readCreature, readMounts, removeMember, setMount, summon, typeOf} from "../model/summons.js";
 import {areaField, textField} from "./forms.js";
 import {bookShort, factsOf, linkToCreature, shortSpell, speedOf, statBlock, subtitleOf, toText, tokenOf} from "../texts.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
 import {DAMAGE, HEAL, drawHitPointBar, pAskAmount} from "./hit-points.js";
+import {applyFeature, leaveForm, takeForm} from "../model/play.js";
+import {canBecome} from "../model/shape.js";
 import {describeRounds, end, roundsOf} from "../model/lasting.js";
+import {ride, riddenBy} from "../model/round.js";
 import {factList, glyph, portrait, segments, signed} from "../view.js";
 import {goBack, pShowLink, showDetails, showNumber} from "../details.js";
 import {h, icon, iconButton, logError, menuButton, toast} from "../../tools/shared/dom.js";
@@ -15,7 +18,7 @@ import {drawStepper} from "./uses.js";
 import {manualFor} from "../books.js";
 import {ABILITY_NAMES, sentence} from "../model/rules.js";
 import {showBrowser} from "./browse.js";
-import {use} from "./use.js";
+import {attack, use} from "./use.js";
 import {useMark} from "../marks.js";
 
 /** Summoned creatures and mounts: bringing them, and the Summons tab, which is there as long as they are. */
@@ -75,9 +78,43 @@ const TYPES = ["aberration", "beast", "celestial", "construct", "dragon", "eleme
 const OWN = "Your spells and features";
 const USUAL = "Usual mounts";
 
-/** Pick a creature. After casting a spell, `cast` is {ent, source, level}, and what the spell can bring comes first. With `isMount`, it comes as a mount. */
-export function showSummons (session, cast = null, isMount = !!cast && isSteed(cast.ent)) {
+/** Bring a creature of the books by its name, such as what an infusion makes. */
+export async function bringNamed (session, name) {
+	const {books} = session;
+	try {
+		await books.pLoadCreatures();
+		const ent = books.creatures({isWithHidden: true}).find(it => it.name === name);
+		if (ent) bring(session, await pPrepare(session, ent, null));
+	} catch (e) {
+		toast("This creature couldn't be loaded.");
+		logError(e);
+	}
+}
+
+/** Turn into a creature, with a feature such as Wild Shape or without one. */
+function become (session, creature, feature) {
+	const fn = it => {
+		if (feature) applyFeature(it, session.sheet, feature);
+		takeForm(it, creature, feature?.becomes);
+	};
+	if (feature) use(session, {unit: feature.activation, name: feature.name, note: creature.name}, fn);
+	else session.change(fn);
+	toast(`You have the form of ${creature.name} now.`, ["Undo", () => session.undo()], session.character.view.tab !== "summons" && ["Show", () => openTab(session)]);
+}
+export const showForms = (session, feature) => showSummons(session, {as: "form", feature});
+
+const WAYS = [["creature", "Creature"], ["mount", "Mount"], ["form", "Your own form"]];
+const TITLES = {creature: "Summon a creature", mount: "Add a mount", form: "Take a form"};
+const BUTTONS = {creature: "Summon", mount: "Add", form: "Become"};
+
+/**
+ * Pick a creature. After casting a spell, `cast` is {ent, source, level}, and what the spell can bring comes first.
+ * `as` is what it comes as: a "creature", a "mount", or the "form" of the character itself, with the `feature` that does it.
+ */
+export function showSummons (session, {cast = null, as = cast && isSteed(cast.ent) ? "mount" : "creature", feature = null} = {}) {
 	const {books, character} = session;
+	const isMount = as === "mount";
+	const isForm = as === "form";
 	const origin = cast && originOfSpell(cast.ent, cast.source, cast.level);
 	// Nothing to pick from: the spell itself says what it is
 	if (origin && !origin.refs.length && !origin.tests.length) return bring(session, newCreature(cast.ent), {origin});
@@ -94,7 +131,8 @@ export function showSummons (session, cast = null, isMount = !!cast && isSteed(c
 	setCount(1);
 	const start = (creature, from) => {
 		goBack();
-		bring(session, creature, {count, origin: from, isMount: isMount || !!creature.isMount});
+		if (isForm) become(session, creature, feature);
+		else bring(session, creature, {count, origin: from, isMount: isMount || !!creature.isMount});
 	};
 	let isUsual = () => false;
 	const own = character.creatures.map(it => h("span", {class: "grant"},
@@ -106,15 +144,16 @@ export function showSummons (session, cast = null, isMount = !!cast && isSteed(c
 	));
 
 	const refresh = showBrowser({
-		title: cast?.ent.name ?? (isMount ? "Add a mount" : "Summon a creature"),
+		title: cast?.ent.name ?? feature?.name ?? TITLES[as],
 		kind: "monster",
-		label: isMount ? "Add" : "Summon",
+		label: BUTTONS[as],
 		hidden: "Also all others of the Monster Manuals",
-		filter: origin?.name ?? (isMount ? USUAL : origins.length ? OWN : undefined),
+		filter: origin?.name ?? feature?.name ?? (isMount ? USUAL : isForm ? "Beast" : origins.length ? OWN : undefined),
 		filters: [
+			...feature ? [[feature.name, ent => canBecome(feature.becomes, ent)]] : [],
 			...isMount ? [[USUAL, ent => isUsual(ent)]] : [],
-			...origin || !origins.length ? [] : [[OWN, ent => origins.some(it => isFrom(it, ent, shown))]],
-			...origins.map(it => [it.name, ent => isFrom(it, ent, shown)]),
+			...origin || isForm || !origins.length ? [] : [[OWN, ent => origins.some(it => isFrom(it, ent, shown))]],
+			...(isForm ? [] : origins).map(it => [it.name, ent => isFrom(it, ent, shown)]),
 			...TYPES.map(it => [sentence(it), ent => typeOf(ent) === it]),
 		],
 		getList: ({isWithHidden, filter}) => books.creatures({isWithHidden: true}).filter(it => isWithHidden || filter === origin?.name || filter === USUAL || shown.has(it) || origins.some(from => isFrom(from, it, shown))),
@@ -134,10 +173,10 @@ export function showSummons (session, cast = null, isMount = !!cast && isSteed(c
 			});
 		},
 		top: h("div", {class: "summon-top"},
-			segments([[false, "Creature"], [true, "Mount"]], isMount, to => { goBack(); showSummons(session, cast, to); }),
-			h("span", {class: "summon-count"}, "How many", counter),
-			!!own.length && h("span", {class: "summon-own"}, "Yours", own),
-			h("button", {type: "button",
+			feature ? h("p", {class: "hint"}, describeForm(feature.becomes)) : segments(cast ? WAYS.slice(0, 2) : WAYS, as, to => { goBack(); showSummons(session, {cast, as: to}); }),
+			!isForm && h("span", {class: "summon-count"}, "How many", counter),
+			!!own.length && !isForm && h("span", {class: "summon-own"}, "Yours", own),
+			!isForm && h("button", {type: "button",
 				class: "text-button",
 				onclick: () => {
 					start(newCreature(), null);
@@ -160,10 +199,13 @@ export function showSummons (session, cast = null, isMount = !!cast && isSteed(c
 	});
 }
 
+const FRACTIONS = {0.125: "1/8", 0.25: "1/4", 0.5: "1/2"};
+const describeForm = ({rating, canFly, temporary, hours}) => [`Beasts up to challenge rating ${FRACTIONS[rating] ?? rating}${canFly ? "" : " that can't fly"}`, temporary && `${temporary} temporary hit points`, hours && `for ${hours} hour${hours === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+
 /** After a spell was cast: what to do about its creatures, as a function, or null if it brings none. `isMain` tells whether that is what the spell is for. */
 export function summonWith (session, cast) {
 	if (!isSummoning(cast.ent)) return null;
-	return {isMain: !cast.ent.savingThrow || /^summon/i.test(cast.ent.name), open: () => showSummons(session, cast)};
+	return {isMain: !cast.ent.savingThrow || /^summon/i.test(cast.ent.name), open: () => showSummons(session, {cast})};
 }
 
 /* ----- Changing one ----- */
@@ -229,6 +271,7 @@ function rollDamage (session, creature, part, {isCritical = false, at = 0} = {})
 
 /** Do something with it: that goes to the log, and what can be rolled is. */
 function act (session, creature, part) {
+	if (creature.isForm && part.hit != null) return attack(session, part.id);
 	use(session, {unit: "summon", name: labelOf(creature, part)});
 	if (isRollOff(session)) return;
 	if (part.hit != null) rollTotal(session, labelOf(creature, part), total(part.hit), {session: null, next: part.damage && {label: "Damage", fn: isCritical => rollDamage(session, creature, part, {isCritical})}});
@@ -243,6 +286,22 @@ function drawDamage (session, creature, part) {
 		const el = isRollOff(session) ? h("b", {class: "roll-button is-dice"}, dice, sign) : h("button", {"type": "button", "class": "roll-button is-dice", "title": `Roll the damage of ${part.name}`, "data-key": `dice/${part.id}/${at}`, "onclick": () => rollDamage(session, creature, part, {at})}, dice, sign);
 		return type ? colored(el, "damage", type) : el;
 	});
+}
+
+/* ----- Riding ----- */
+
+/** The mounts that can be ridden now. */
+export const mountsOf = ({character}) => character.state.summons.filter(canRide);
+/** Get on a mount, or off with null. */
+export function rideOn (session, mount) {
+	const before = riddenBy(session.character);
+	session.change(it => ride(it, session.sheet, mount?.id ?? null));
+	const cost = session.character.state.combat ? " That takes half of your own movement." : "";
+	toast(`${mount ? `You ride ${mount.name}: its speed counts now.` : `You are off ${before.name}.`}${cost}`, ["Undo", () => session.undo()]);
+}
+function rideButton (session, creature) {
+	const isRidden = riddenBy(session.character) === creature;
+	return h("button", {"type": "button", "class": "wear ride", "ariaPressed": `${isRidden}`, "title": isRidden ? "Get off" : "Its speed then counts as yours", "disabled": !isRidden && !canRide(creature), "data-key": `ride/${creature.id}`, "onclick": () => rideOn(session, isRidden ? null : creature)}, glyph("horse"), isRidden ? "Riding" : "Ride");
 }
 
 /* ----- The tab ----- */
@@ -312,10 +371,11 @@ function drawPart (session, creature, part) {
 }
 
 function drawCreature (session, creature) {
-	const {id, name, ref, type, kind, picture, speed, spell, left, isMine, isMount, note, members, skills, facts} = creature;
+	const {id, name, ref, type, kind, picture, speed, spell, left, isMine, isMount, isForm, note, members, skills, facts} = creature;
 	const gear = session.sheet.gear[id];
+	const {ac, speed: walking} = isForm ? {ac: session.sheet.ac, speed: session.sheet.speeds.walk} : gear;
 	const parts = [...gear.attacks, ...creature.parts];
-	const number = (title, get) => showNumber(session, `${name}: ${title}`, sheet => get(sheet.gear[id] ?? {}), {isPlain: true});
+	const number = (title, get) => showNumber(session, `${name}: ${title}`, sheet => isForm ? get({ac: sheet.ac, speed: sheet.speeds.walk}) : get(sheet.gear[id] ?? {}), {isPlain: true});
 	const isTied = isMine && session.character.state.concentration === spell;
 	const units = [...new Set(parts.map(it => it.unit))];
 	const badge = h("span", {class: "summon-token"}, picture ? portrait(picture, name) : symbol("creature", type ?? "") ?? glyph("sparkles"));
@@ -326,10 +386,13 @@ function drawCreature (session, creature) {
 			badge,
 			h("div", {},
 				h("h2", {}, name, members.length > 1 && h("small", {}, ` × ${members.length}`)),
-				(isMount || !!kind) && h("p", {class: "hint"}, isMount && h("b", {class: "mount-mark"}, glyph("horse-saddle"), "Mount"), kind),
+				(isMount || isForm || !!kind) && h("p", {class: "hint"}, isMount && h("b", {class: "mount-mark"}, glyph("horse-saddle"), "Mount"), isForm && h("b", {class: "mount-mark"}, glyph("paw"), "Your form"), kind),
 				(isTied || !!spell || left != null) && h("p", {class: "use-marks"}, isTied && useMark("concentration", {isShort: true}), h("small", {}, [spell, left != null && describeRounds(left)].filter(Boolean).join(" · "))),
 			),
-			menuButton(icon("more"), () => [
+			menuButton(icon("more"), () => isForm ? [
+				!!ref && ["Read the whole stat block", () => pShowLink(linkToCreature(ref))],
+				["Leave the form", () => session.change(leaveForm)],
+			] : [
 				["Edit", () => showForm(session, id)],
 				!isMount && ["One more of them", () => session.change(it => addMember(it, id))],
 				canWear(creature) && [isMount ? "No longer a mount" : "Use as a mount", () => session.change(it => setMount(it, id, !isMount))],
@@ -338,15 +401,16 @@ function drawCreature (session, creature) {
 				["Dismiss", () => dismiss(session, creature), {isDanger: true}],
 			], {class: "icon-button", title: "More", ariaLabel: `More for ${name}`}),
 		),
-		h("div", {class: "members"}, members.map(it => drawMember(session, creature, it))),
+		isForm ? h("p", {class: "hint"}, "Your hit points, mental abilities and features stay your own. What you wear does nothing until you leave the form.") : h("div", {class: "members"}, members.map(it => drawMember(session, creature, it))),
 		h("div", {class: "summon-numbers"},
-			h("button", {type: "button", title: "Where it comes from", onclick: () => number("armor class", it => it.ac)}, glyph("shield-halved"), "Armor class ", h("b", {}, gear.ac.value)),
-			h("button", {type: "button", title: "Where it comes from", onclick: () => number("speed", it => it.speed)}, glyph("person-running"), `${speed}`.replace(/\d+/, gear.speed.value)),
+			h("button", {type: "button", title: "Where it comes from", onclick: () => number("armor class", it => it.ac)}, glyph("shield-halved"), "Armor class ", h("b", {}, ac.value)),
+			h("button", {type: "button", title: "Where it comes from", onclick: () => number("speed", it => it.speed)}, glyph("person-running"), `${speed}`.replace(/\d+/, walking.value)),
+			isMount && rideButton(session, creature),
 		),
-		drawAbilities(session, creature),
+		!isForm && drawAbilities(session, creature),
 		(canWear(creature) || !!Object.keys(gear.slots).length) && drawGroup(session, `gear/${id}`, "Equipment", Object.values(gear.slots).flat().length || "", () => drawGear(session, creature), {isOpen: isMount || !!Object.keys(gear.slots).length}),
 		units.map(unit => h("div", {class: "part"}, h("h3", {}, useMark(unit)), parts.filter(it => it.unit === unit).map(it => drawPart(session, creature, it)))),
-		!!Object.keys(skills).length && h("div", {class: "summon-skills"}, Object.entries(skills).map(([skill, value]) => h("span", {}, sentence(skill), rollButton(session, `${name}: ${sentence(skill)}`, value, () => rollCheck(`${name}: ${sentence(skill)}`, value))))),
+		!isForm && !!Object.keys(skills).length && h("div", {class: "summon-skills"}, Object.entries(skills).map(([skill, value]) => h("span", {}, sentence(skill), rollButton(session, `${name}: ${sentence(skill)}`, value, () => rollCheck(`${name}: ${sentence(skill)}`, value))))),
 		!!facts?.length && factList(facts),
 		!!note && h("p", {class: "own-note"}, note),
 	), "creature", type);
@@ -355,4 +419,4 @@ function drawCreature (session, creature) {
 export const drawSummons = session => session.character.state.summons.map(it => drawCreature(session, it));
 
 /** What they can do in a round, for the Round tab. */
-export const summonActs = ({character, sheet}) => character.state.summons.flatMap(creature => [...sheet.gear[creature.id].attacks, ...creature.parts].filter(it => it.hit != null || it.damage).map(part => ({creature, part, open: () => showDetails({title: labelOf(creature, part), content: toText(part.entries)}), fn: session => act(session, creature, part)})));
+export const summonActs = ({character, sheet}) => character.state.summons.filter(it => !it.isForm).flatMap(creature => [...sheet.gear[creature.id].attacks, ...creature.parts].filter(it => it.hit != null || it.damage).map(part => ({creature, part, open: () => showDetails({title: labelOf(creature, part), content: toText(part.entries)}), fn: session => act(session, creature, part)})));

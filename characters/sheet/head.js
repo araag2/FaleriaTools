@@ -1,4 +1,4 @@
-import {HERO_DIE, applyDeathSave, gainTemporary, heal, hitPointsOf, setDeathSaves, setExhaustion, setHeroDice, spendHeroDie, takeDamage, toggleCondition} from "../model/play.js";
+import {HERO_DIE, applyDeathSave, gainTemporary, heal, hitPointsOf, setDeathSaves, leaveForm, setExhaustion, setHeroDice, spendHeroDie, takeDamage, toggleCondition} from "../model/play.js";
 import {buffChips, setMaximum, showBuffs} from "./buffs.js";
 import {checkButton, rollAmount, rollCheck, rollTotal} from "../rolls.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
@@ -10,6 +10,8 @@ import {drawPips} from "./uses.js";
 import {endConcentration} from "../model/lasting.js";
 import {restButtons} from "./rests.js";
 import {sentence} from "../model/rules.js";
+import {WAYS} from "./round.js";
+import {riddenBy, speedsNow, wayToMove} from "../model/round.js";
 import {showSummons} from "./summons.js";
 
 /** The top of the sheet: who it is, hit points, the main numbers, and the state the character is in. */
@@ -21,6 +23,13 @@ export function drawHead (session, {go, id}) {
 		h("button", {type: "button", class: "tile-label", title: "Where it comes from", onclick: () => showNumber(session, label, get, {isPlain, key})}, glyph(sign), label),
 		isPlain ? h("b", {}, get(sheet).value) : checkButton(session, label, get, {key}),
 	);
+	/** Of the character, or of the mount it rides: how it moves now. */
+	const drawSpeed = () => {
+		const mount = riddenBy(character);
+		const way = wayToMove(character, speedsNow(character, sheet));
+		const label = mount ? "Riding" : way === "walk" ? "Speed" : WAYS[way][0];
+		return tile(mount ? "horse" : "person-running", label, it => speedsNow(session.character, it)[way], {isPlain: true, key: mount || way !== "walk" ? null : "speed"});
+	};
 	return [
 		h("div", {class: "who"},
 			portrait(character.details.picture, character.name),
@@ -35,7 +44,7 @@ export function drawHead (session, {go, id}) {
 		h("div", {class: "tiles"},
 			tile("shield-halved", "Armor class", it => it.ac, {isPlain: true, key: "ac"}),
 			tile("bolt", "Initiative", it => it.initiative, {key: "initiative"}),
-			tile("person-running", "Speed", it => it.speeds.walk, {isPlain: true, key: "speed"}),
+			drawSpeed(),
 			h("div", {class: "tile"}, h("span", {class: "tile-label"}, glyph("star"), "Proficiency"), h("b", {}, signed(sheet.prof))),
 		),
 		drawState(session),
@@ -66,7 +75,7 @@ function damage (session, amount) {
 	session.change(it => takeDamage(it, session.sheet, amount));
 	if (!concentration) return;
 	if (!session.character.state.concentration) return toast(`Concentration on ${concentration} ends.`);
-	toast(`Concentrating on ${concentration}: Constitution save, DC ${Math.max(10, Math.floor(amount / 2))}.`, ["Roll", () => rollTotal(session, "Concentration", session.sheet.saves.con.total)]);
+	toast(`Concentrating on ${concentration}: Constitution save, DC ${Math.max(10, Math.floor(amount / 2))}.`, ["Roll", () => rollTotal(session, "Concentration", session.sheet.concentration)]);
 }
 
 /** Four things can happen to hit points. */
@@ -137,6 +146,10 @@ function drawState (session) {
 			state.concentration && h("span", {class: "state-chip is-concentration"},
 				h("button", {type: "button", title: "Read about it", onclick: () => spell && showEntry("spell", spell)}, glyph("brain-circuit"), `Concentrating on ${state.concentration}`),
 				iconButton("close", "Stop concentrating", change((_, it) => endConcentration(it))),
+			),
+			!!session.sheet.form && h("span", {class: "state-chip is-form"},
+				h("button", {type: "button", title: "What it can do", onclick: () => session.look(view => { view.tab = "summons"; })}, glyph("paw"), `In the form of ${session.sheet.form.name}`),
+				iconButton("close", "Leave the form", change((_, it) => leaveForm(it))),
 			),
 			buffChips(session),
 			state.exhaustion > 0 && stateChip("condition", "exhaustion", `Exhaustion ${state.exhaustion}`, () => showCondition("exhaustion"),

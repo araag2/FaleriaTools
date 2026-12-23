@@ -1,4 +1,4 @@
-import {COINS, DAMAGE_TYPES, MAX_ATTUNED, copyItem, isArmor, isShield, isWeapon, isWearable, ownItems, typeOf} from "../model/equipment.js";
+import {COINS, DAMAGE_TYPES, copyItem, isArmor, isShield, isWeapon, isWearable, ownItems, typeOf} from "../model/equipment.js";
 import {PLACES, SLOTS, canGoIn, equip, slotsFor, tackPlaceOf, unequip} from "../model/slots.js";
 import {addItem, changeItem, removeItem, setCoins} from "../model/play.js";
 import {areaField, bonusFields, checkField, entriesField, selectField, textField} from "./forms.js";
@@ -11,6 +11,8 @@ import {drawBar} from "./use.js";
 import {glyph} from "../view.js";
 import {makeDraggable} from "../drag.js";
 import {h, icon, menuButton, toast} from "../../tools/shared/dom.js";
+import {infuseMenu} from "./infusions.js";
+import {markButtons, marksOf} from "./weapons.js";
 import {showBrowser} from "./browse.js";
 
 /** The inventory: what is carried, coins, and adding, changing and making items. What is worn is in equipment.js. */
@@ -46,7 +48,9 @@ export function drawIcon (item) {
 
 /* ----- What can be done with an item ----- */
 
-const find = ({character, sheet}, id) => (character.items ?? sheet.items).find(it => it.id === id);
+/** An item as it is now, with what an infusion adds to it, and as it is by itself, which is what the player changes. */
+const find = ({sheet}, id) => sheet.allItems.find(it => it.id === id);
+const findOwn = ({sheet}, id) => sheet.rawItems.find(it => it.id === id);
 const change = (session, id, fn) => session.change(it => changeItem(it, session.sheet, id, fn));
 
 function remove (session, id) {
@@ -67,7 +71,8 @@ function duplicate (session, id) {
 }
 export function attune (session, item) {
 	change(session, item.id, it => { it.isAttuned = !it.isAttuned; });
-	if (!item.isAttuned && session.sheet.load.attuned > MAX_ATTUNED) toast(`That makes ${session.sheet.load.attuned} attuned items. The usual limit is ${MAX_ATTUNED}.`);
+	const {attuned, maxAttuned} = session.sheet.load;
+	if (!item.isAttuned && attuned > maxAttuned) toast(`That makes ${attuned} attuned items. Your limit is ${maxAttuned}.`);
 }
 
 /** Without a slot, it goes where it fits. `wearer` is a creature, or null for the character. */
@@ -128,7 +133,7 @@ export function showItem (session, id, {isEditing = false} = {}) {
 	// Its text and picture are drawn once, as long as nothing in it changes
 	let shown = null;
 	const text = item => {
-		const key = JSON.stringify({...item, count: 0, isWorn: false, isAttuned: false, slot: null, wearer: null});
+		const key = JSON.stringify({...item, count: 0, isWorn: false, isAttuned: false, slot: null, wearer: null, marks: null});
 		if (shown?.key !== key) shown = {key, content: entryDetails("item", item)};
 		return shown.content;
 	};
@@ -144,10 +149,12 @@ export function showItem (session, id, {isEditing = false} = {}) {
 				h("div", {class: "buttons item-buttons"},
 					(item.isWorn || canBeEquipped(session, item)) && equipButton(session, item),
 					attuneButton(session, item),
+					markButtons(session, item),
 					drawStepper({value: item.count, key: "item/count", less: () => setCount(session, id, item.count - 1), more: () => setCount(session, id, item.count + 1), labels: ["One less", "One more"]}),
 					uses && drawUses(uses, session),
 				),
-				state.isEditing ? drawForm(session, item) : [text(item), item.note && h("p", {class: "own-note"}, item.note)],
+				!!item.infusedWith && h("p", {class: "hint"}, `Infused with ${item.infusedWith}`),
+				state.isEditing ? drawForm(session, findOwn(session, id)) : [text(item), item.note && h("p", {class: "own-note"}, item.note)],
 				h("div", {class: "buttons item-buttons"},
 					h("button", {type: "button", class: "button", onclick: () => { state.isEditing = !state.isEditing; redraw(); }}, state.isEditing ? "Done" : [icon("edit"), "Edit"]),
 					h("button", {type: "button", class: "button", onclick: () => { duplicate(session, id); toast(`${item.name} was duplicated.`); }}, icon("copy"), "Duplicate"),
@@ -252,14 +259,17 @@ export const isLoading = ({books, character}) => !books.isLoaded("item") && !cha
 export const loading = () => h("p", {class: "hint"}, "Loading the items...");
 const addButton = session => h("button", {type: "button", class: "text-button", onclick: () => addItems(session)}, icon("add"), "Add items");
 
-const noteOf = ({count, weight, note, reqAttune, isAttuned}, isWithCount = false) => [isWithCount && count > 1 && `× ${count}`, weight && `${Math.round(weight * count * 100) / 100} lb.`, isAttuned ? "Attuned" : reqAttune && "Needs attunement", note && note.split("\n")[0]].filter(Boolean).join(" · ");
+const noteOf = (session, item, isWithCount = false) => {
+	const {count, weight, note, reqAttune, isAttuned, infusedWith} = item;
+	return [isWithCount && count > 1 && `× ${count}`, infusedWith && `Infused with ${infusedWith}`, ...marksOf(session, item), weight && `${Math.round(weight * count * 100) / 100} lb.`, isAttuned ? "Attuned" : reqAttune && "Needs attunement", note && note.split("\n")[0]].filter(Boolean).join(" · ");
+};
 
 function drawItem (session, item) {
 	const uses = session.sheet.resources.find(it => it.id === item.id);
 	const isGear = canBeEquipped(session, item);
 	const wearers = wearersOf(session);
 	return dragItem(h("div", {class: "line item"},
-		h("button", {type: "button", class: "line-main", onclick: () => showItem(session, item.id)}, drawIcon(item), h("span", {class: "line-name"}, item.name, h("small", {}, noteOf(item, isGear)))),
+		h("button", {type: "button", class: "line-main", onclick: () => showItem(session, item.id)}, drawIcon(item), h("span", {class: "line-name"}, item.name, h("small", {}, noteOf(session, item, isGear)))),
 		uses && drawUses(uses, session),
 		isGear
 			? equipButton(session, item)
@@ -267,6 +277,7 @@ function drawItem (session, item) {
 		menuButton(icon("more"), () => [
 			["Edit", () => showItem(session, item.id, {isEditing: true})],
 			["Duplicate", () => duplicate(session, item.id)],
+			...infuseMenu(session, item),
 			!!wearers.length && ["Give to", wearers.map(it => [it.name, () => putOn(session, item, null, it)])],
 			!!pageOf("item", item) && ["Open in FaleriaTools", () => window.open(pageOf("item", item), "_blank", "noopener")],
 			null,

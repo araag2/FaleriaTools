@@ -60,6 +60,11 @@ export const SLOTS = [
 	[4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1],
 	[4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1],
 ];
+/** Points instead of slots, as the Dungeon Master's Guide has them: how many by caster level, and what a spell costs by its level. */
+export const SPELL_POINTS = [0, 4, 6, 14, 17, 27, 32, 38, 44, 57, 64, 73, 73, 83, 83, 94, 94, 107, 114, 123, 133];
+export const POINT_COSTS = [0, 2, 3, 5, 6, 7, 9, 10, 11, 13];
+/** From this level on, points give one spell of each level per long rest. */
+export const FIRST_RARE_LEVEL = 6;
 /** A warlock's slots: how many, and of which level. */
 export const pactSlots = level => ({count: level >= 17 ? 4 : level >= 11 ? 3 : level >= 2 ? 2 : 1, level: Math.min(5, Math.ceil(level / 2))});
 

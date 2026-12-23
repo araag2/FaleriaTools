@@ -1,21 +1,22 @@
 import {BUFFS} from "../model/buffs.js";
 import {endConcentration} from "../model/lasting.js";
-import {TURN, dash, endCombat, movementOf, removeEntry, setMoved, setRound, setSpent, startCombat} from "../model/round.js";
-import {attack, drawBar, use, useFeature} from "./use.js";
-import {changeItem, heal, nextRound, removeItem, startBuff, toggleCondition} from "../model/play.js";
+import {TURN, dash, endCombat, movementOf, removeEntry, riddenBy, setMoved, setRound, setSpent, setWayToMove, speedsNow, startCombat, wayToMove} from "../model/round.js";
+import {attack, drawBar, use} from "./use.js";
+import {canUse, changeItem, heal, leaveForm, leftOf, nextRound, removeItem, startBuff, toggleCondition} from "../model/play.js";
+import {POINTS_ID, costOf} from "../model/spellcasting.js";
 import {sentence} from "../model/rules.js";
-import {chargedItems, describeAttack, showAttack, spellsFor, standardActions} from "./actions.js";
+import {attacksFor, chargedItems, describeAttack, extraBonusActions, showAttack, spellsFor, standardActions} from "./actions.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
 import {drawIcon, showItem} from "./items.js";
 import {glyph, signed} from "../view.js";
-import {h, icon, iconButton, toast} from "../../tools/shared/dom.js";
+import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js";
 import {rollAmount, rollCheck} from "../rolls.js";
 import {schoolOf, shortSpell, spellLevelName, toPlain, toText} from "../texts.js";
 import {showDetails, showEntry} from "../details.js";
 import {spellMarks, useMark} from "../marks.js";
-import {summonActs} from "./summons.js";
+import {mountsOf, rideOn, summonActs} from "./summons.js";
 import {castButton, diceOf} from "./spells.js";
-import {featuresFor} from "./features.js";
+import {featuresFor, startFeature, usingNotes} from "./features.js";
 import {typeOf} from "../model/equipment.js";
 import {describeUses} from "./uses.js";
 
@@ -40,12 +41,11 @@ const joined = (...notes) => h("span", {}, notes.filter(Boolean).flatMap((it, i)
 const drawHit = ({value, plusDice, mode}) => h("span", {}, h("b", {}, signed(value), plusDice), " to hit", mode && ` with ${mode.toLowerCase()}`);
 const drawDamage = (dice, type) => colored(h("b", {class: "damage"}, dice, symbol("damage", type)), "damage", type);
 
-const attackWays = (session, unit) => session.sheet.attacks
-	.filter(it => unit === "reaction" ? it.kind === "melee" && it.unit === "action" : it.unit === unit)
+const attackWays = (session, unit) => (unit === "reaction" ? session.sheet.attacks.filter(it => it.kind === "melee" && it.unit === "action") : attacksFor(session, unit))
 	.map(it => ({
 		sign: it.item ? drawIcon(it.item) : h("span", {class: "item-icon"}, glyph("hand-fist")),
 		name: it.name,
-		note: joined(drawHit(it.hit), drawDamage(it.dice, it.damageType), describeAttack({...it, twoHanded: null})),
+		note: joined(drawHit(it.hit), drawDamage(it.dice, it.damageType), unit === "bonus" && it.asBonus ? it.asBonus : describeAttack(session, {...it, twoHanded: null, times: unit === "action" ? it.times : 1})),
 		open: () => showAttack(session, it),
 		button: ["Attack", () => attack(session, it.id, {unit})],
 	}));
@@ -62,7 +62,7 @@ const spellWay = (session, {spell, source}) => {
 		note: joined(
 			!!ent.spellAttack?.length && drawHit(source.attack),
 			!!save && `DC ${source.dc.value} ${sentence(save)}`,
-			!!dice && drawDamage(dice.dice, dice.type),
+			!!dice && drawDamage(`${dice.times > 1 ? `${dice.times} × ` : ""}${dice.dice}`, dice.type),
 			short.range,
 		),
 		open: () => showEntry("spell", ent),
@@ -71,15 +71,18 @@ const spellWay = (session, {spell, source}) => {
 };
 
 function featureWay (session, feature) {
-	const uses = session.sheet.resources.find(it => it.id === feature.id);
-	const left = uses ? uses.max - (session.character.state.uses[feature.id] ?? 0) : Infinity;
-	const isOn = session.character.state.on.includes(feature.id);
+	const {character, sheet} = session;
+	const uses = sheet.resources.find(it => it.id === feature.id);
+	const isOn = character.state.on.includes(feature.id);
+	const isLeaving = !!feature.becomes && !!sheet.form;
 	return {
 		sign: h("span", {class: "item-icon"}, glyph("star")),
 		name: feature.name,
-		note: [uses && uses.max !== Infinity && `${Math.max(0, left)} of ${uses.max} left`, uses && describeUses(uses)].filter(Boolean).join(" · ") || (feature.from === feature.name ? "" : feature.from),
+		note: [...usingNotes(session, feature), uses && uses.max !== Infinity && `${leftOf(character, sheet, feature.id)} of ${uses.max} left`, uses && describeUses(uses)].filter(Boolean).join(" · ") || (feature.from === feature.name ? "" : feature.from),
 		open: () => showDetails({title: feature.name, subtitle: feature.from, content: toText(feature.entries)}),
-		button: [isOn ? "End" : "Use", left > 0 || isOn ? () => useFeature(session, feature) : null],
+		button: isLeaving
+			? ["End", () => use(session, {unit: "bonus", name: feature.name, note: "ends"}, leaveForm)]
+			: [isOn ? "End" : "Use", isOn || canUse(character, sheet, feature) ? () => startFeature(session, feature) : null],
 	};
 }
 
@@ -109,7 +112,7 @@ const EFFECTS = {
 const drawSign = name => h("span", {class: "item-icon"}, glyph(name));
 /** An attack with the other hand is already there as an attack, once there is a weapon in it. */
 const isShown = ({sheet}, {name}) => name !== "Two-Weapon Fighting" || !sheet.attacks.some(it => it.unit === "bonus");
-const standardWays = (session, unit) => standardActions(session, unit).filter(it => isShown(session, it)).map(ent => {
+const standardWays = (session, unit, all = standardActions(session, unit)) => all.filter(it => isShown(session, it)).map(ent => {
 	const [sign, note] = SHORT_TEXTS[ent.name] ?? ["circle-small", ""];
 	return {sign: drawSign(sign), name: ent.name, note, open: () => showEntry("action", ent), button: ["Use", () => use(session, {unit, name: ent.name}, EFFECTS[ent.name])]};
 });
@@ -138,7 +141,7 @@ const freeWays = session => {
 			note: "Half of your movement",
 			button: ["Do it", () => use(session, {unit: "other", name: "Stand up"}, it => {
 				toggleCondition(it, "prone");
-				setMoved(it, session.sheet, it.state.combat.moved + Math.floor(session.sheet.speeds.walk.value / 2));
+				setMoved(it, session.sheet, it.state.combat.moved + Math.floor(speedsNow(it, session.sheet).walk.value / 2));
 			})]},
 		state.concentration && {sign: drawSign("brain-circuit"), name: "Stop concentrating", note: state.concentration, button: ["Do it", () => use(session, {unit: "other", name: "Stop concentrating"}, endConcentration)]},
 		...FREE.map(([name, sign, note]) => ({sign: drawSign(sign), name, note, button: ["Do it", () => use(session, {unit: "other", name})]})),
@@ -158,13 +161,17 @@ function groupsFor (session, unit) {
 	if (unit === "other") return [["Summoned creatures", summonWays(session)], ["Features", featuresFor(session, unit).map(it => featureWay(session, it))], ["Everyone can", freeWays(session)]];
 	const spells = spellsFor(session, unit);
 	const levels = [...new Set(spells.map(it => it.spell.level))].sort((a, b) => a - b);
-	const {slots} = session.sheet.spellcasting;
-	const slotsOf = level => level && slots[level - 1] ? ` · ${slots[level - 1] - (session.character.state.slots[level] ?? 0)} of ${slots[level - 1]} slots` : "";
+	const {slots, points} = session.sheet.spellcasting;
+	const slotsOf = level => {
+		if (points && level) return ` · ${costOf(level).cost} of ${leftOf(session.character, session.sheet, POINTS_ID)} points`;
+		return level && slots[level - 1] ? ` · ${slots[level - 1] - (session.character.state.slots[level] ?? 0)} of ${slots[level - 1]} slots` : "";
+	};
 	return [
 		[unit === "reaction" ? "Opportunity attack" : "Attacks", attackWays(session, unit)],
 		["Features", featuresFor(session, unit).map(it => featureWay(session, it))],
 		...levels.map(level => [level ? `${spellLevelName(level)} spells${slotsOf(level)}` : "Cantrips", spells.filter(it => it.spell.level === level).map(it => spellWay(session, it))]),
 		["Items", unit === "action" ? itemWays(session) : []],
+		...(unit === "bonus" ? extraBonusActions(session).map(([{name}, all]) => [name, standardWays(session, unit, all)]) : []),
 		["Everyone can", unit === "reaction" ? [{sign: drawSign("hourglass-half"), name: "Readied action", note: "What you held back with Ready", button: ["Use", () => use(session, {unit, name: "Readied action"})]}] : standardWays(session, unit)],
 	];
 }
@@ -194,14 +201,33 @@ export const turnAction = partCard("action");
 export const turnBonus = partCard("bonus");
 export const turnReaction = partCard("reaction");
 
+/** How the character moves: on foot, by flying and so on, or riding. Without a choice, only the mark. */
+function wayMenu (session) {
+	const {character, sheet} = session;
+	const speeds = speedsNow(character, sheet);
+	const ways = Object.entries(speeds);
+	const mounts = mountsOf(session);
+	const mount = riddenBy(character);
+	const now = wayToMove(character, speeds);
+	if (ways.length < 2 && !mounts.length) return useMark("move");
+	const label = mount ? `On ${mount.name}${now === "walk" ? "" : `, ${WAYS[now][0].toLowerCase()}`}` : WAYS[now][0];
+	return menuButton([useMark("move", {label}), icon("down")], () => [
+		...ways.map(([id, {value}]) => [`${WAYS[id][1]}, ${value} ft.`, () => session.change(it => setWayToMove(it, id)), {isCurrent: id === now}]),
+		!!mounts.length && null,
+		...mounts.filter(it => it !== mount).map(it => [`Ride ${it.name}, ${sheet.gear[it.id].speed.value} ft.`, () => rideOn(session, it)]),
+		!!mount && [`Get off ${mount.name}`, () => rideOn(session, null)],
+	], {"class": "way-menu", "title": "How you move", "data-key": "round/way"});
+}
+export const WAYS = {walk: ["Walking", "Walk"], fly: ["Flying", "Fly"], swim: ["Swimming", "Swim"], climb: ["Climbing", "Climb"], burrow: ["Burrowing", "Burrow"]};
+
 function drawMovement (session) {
 	const {character, sheet} = session;
-	const moved = combatOf(session)?.moved ?? 0;
 	const max = movementOf(character, sheet);
+	const moved = Math.min(max, combatOf(session)?.moved ?? 0);
 	const move = feet => session.change(it => { if (!it.state.combat) startCombat(it); setMoved(it, sheet, moved + feet); });
 	return h("div", {class: "movement"},
-		h("div", {class: "movement-head"}, useMark("move"), h("span", {}, h("b", {}, `${max - moved}`), ` of ${max} ft. left`)),
-		drawBar((max - moved) / max),
+		h("div", {class: "movement-head"}, wayMenu(session), h("span", {}, h("b", {}, `${max - moved}`), ` of ${max} ft. left`)),
+		drawBar(max ? (max - moved) / max : 0),
 		h("div", {class: "buttons"}, [[-5, "Back 5"], [5, "Move 5"], [10, "10"], [max - moved, "All"]].map(([feet, label]) => h("button", {"type": "button", "class": "button", "disabled": feet < 0 ? !moved : !(max - moved), "data-key": `move/${label}`, "onclick": () => move(feet)}, label))),
 	);
 }
