@@ -1,4 +1,5 @@
 import {drawAbilities, drawSkills} from "../creature.js";
+import {checksOf, chipsOf, drawChecks, drawChips, effectButton} from "./effects.js";
 import {drawCost, drawPart} from "./act.js";
 import {drawEditor, startEditing} from "./edit.js";
 import {factList, glyph, segments, signed} from "../view.js";
@@ -95,6 +96,11 @@ export function drawFighter (session, it, pane) {
 			),
 			h("div", {class: "tile"}, h("span", {}, glyph("shield-halved"), "Armor class"), h("b", {}, ac)),
 			!!speed && h("div", {class: "tile is-speed"}, h("span", {}, glyph("person-running"), "Speed"), h("strong", {}, speed)),
+		),
+		h("div", {class: "effects"},
+			drawChips(session, id, chipsOf(session, id)),
+			drawChecks(session, it, checksOf(session, id)),
+			effectButton(session, id, [icon("add"), "Condition, spell or tag"], {"class": "text-button add-effect", "title": "Condition, spell or tag (E)", "data-key": `${pane}/add-effect`}),
 		),
 		hero ? drawHero(it) : drawCreature(session, it, pane),
 	];

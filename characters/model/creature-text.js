@@ -1,4 +1,4 @@
-import {ABILITIES, ABILITY_NAMES} from "./rules.js";
+import {ABILITIES, ABILITY_NAMES, CONDITIONS} from "./rules.js";
 import {DAMAGE_TYPES} from "./equipment.js";
 import {readDice, shortDice} from "./dice.js";
 
@@ -142,7 +142,6 @@ export function toWords (txt) {
 	return out;
 }
 
-const CONDITIONS = "blinded|charmed|deafened|frightened|grappled|incapacitated|invisible|paralyzed|petrified|poisoned|prone|restrained|stunned|unconscious";
 const NAMES = Object.values(ABILITY_NAMES).join("|");
 /** And back: what can be rolled, and the conditions, become tags again. */
 export function toTags (words) {
@@ -163,5 +162,5 @@ export function toTags (words) {
 		.replace(/(?<=\{@atkr [^{}]*\} ?)([-+]?\d+)\b|([-+]\d+)(?= to hit\b)/g, (_, a, b) => `{@hit ${(a ?? b).replace("+", "")}}`)
 		.replace(/\bDC (\d+)\b/g, "{@dc $1}")
 		.replace(/\b\d*d\d+(?:\s*[+\-−×]\s*\d+(?!d))*\b/g, (dice, at, all) => `{@${/^[^.]*?\bdamage\b/.test(all.slice(at + dice.length)) ? "damage" : "dice"} ${dice.replace(/−/g, "-")}}`)
-		.replace(new RegExp(`\\b(?:${CONDITIONS})\\b`, "gi"), "{@condition $&}");
+		.replace(new RegExp(`\\b(?:${CONDITIONS.join("|")})\\b`, "gi"), "{@condition $&}");
 }

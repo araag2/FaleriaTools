@@ -116,7 +116,7 @@ button.pick-name:hover { text-decoration: underline; text-underline-offset: 3px;
 .option:hover, .option.is-active { background: var(--accent-soft); }
 .suggestions { max-width: min(460px, 92vw); max-height: 300px !important; scrollbar-width: thin; }
 .menu.bubble { padding: 12px; overflow: visible; }
-.menu .danger { color: var(--danger); }
+.menu:not(.bubble) .danger { color: var(--danger); }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 0; }
 
 dialog { width: min(440px, calc(100vw - 32px)); padding: 24px; background: var(--surface); color: var(--text); border: 0; border-radius: 14px; box-shadow: var(--shadow); }

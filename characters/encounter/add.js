@@ -50,15 +50,15 @@ export function showAdd (session) {
 	const sides = h("span", {});
 	const setSide = to => {
 		side = to;
-		sides.replaceChildren(segments([["foe", "Enemies"], ["ally", "Allies"]], side, setSide, {key: "add/side"}));
+		sides.replaceChildren(segments([["foe", "Enemies"], ["reserve", h("span", {title: "They are ready, and join the fight when you bring them in"}, "In reserve")], ["ally", "Allies"]], side, setSide, {key: "add/side"}));
 	};
 	setSide(side);
 
 	/** Gives the new ones. */
 	const add = (more, name) => {
 		let added;
-		join(session, it => { added = addCreatures(it, {count, side, ...more}); });
-		session.offerUndo(`${count > 1 ? `${count} × ` : ""}${name} added.`);
+		join(session, it => { added = addCreatures(it, {count, ...side === "reserve" ? {isReserve: true} : {side}, ...more}); });
+		session.offerUndo(`${count > 1 ? `${count} × ` : ""}${name} ${side === "reserve" ? "waiting in reserve" : "added"}.`);
 		setCount(1);
 		return added;
 	};

@@ -3,15 +3,17 @@ import {newEntry, setArmor, setHitPoints, withChanges} from "./monster.js";
 /**
  * The encounter file. Like a character, it stores what was decided, and build.js works out the rest.
  *
- *   fighters  everyone in it: {id, side, name, nth, ref, own, hero, changes, damage, temp, initiative, tie, used}
+ *   fighters  everyone in it: {id, side, name, nth, ref, own, hero, changes, damage, temp, initiative, tie, used, isReserve, hasCome}
  *     `side` is "party", "ally" or "foe".
  *     A creature of the books has its `ref`, "Goblin|MM", and `nth` tells several of a kind apart. `name` is only there if the DM gave it one.
  *     One that the DM typed in is in `own`, as a book entry. A player's character has its id in the party as `hero`, and a copy in `own`, for when it leaves the party.
  *     `changes` are the parts of its book entry that the DM changed: see monster.js. It is always replaced, never changed itself.
  *     `used` says how often it used what: see uses.js.
  *     `initiative` is null until there is one. Among equals, the higher `tie` goes first.
+ *     One that `isReserve` isn't in the fight yet. `hasCome` tells that it was in reserve when the fight started.
  *   party     the id of the party that plays it
  *   combat    null until it starts: {round, turn}, with the id of whose turn it is
+ *   effects   conditions, spells and tags, and `checks`, the saving throws that they ask for: see effects.js
  *   log       what happened: see log.js
  *   settings  {isRolledAlone, isHpRolled}: initiative for each creature instead of each kind, and rolled hit points
  *   view      how the DM looks at it. It isn't part of undo
@@ -27,6 +29,8 @@ export const newEncounter = () => ({
 	party: null,
 	fighters: [],
 	combat: null,
+	effects: [],
+	checks: [],
 	log: [],
 	settings: {},
 	view: {},
@@ -40,7 +44,7 @@ export function readEncounter (json) {
 	return {...newEncounter(), ...json, fighters: json.fighters.map(readFighter)};
 }
 
-export const newFighter = (more = {}) => ({id: crypto.randomUUID(), side: "foe", name: null, nth: 1, ref: null, own: null, hero: null, changes: {}, damage: 0, temp: 0, initiative: null, tie: 0, used: {}, ...more});
+export const newFighter = (more = {}) => ({id: crypto.randomUUID(), side: "foe", name: null, nth: 1, ref: null, own: null, hero: null, changes: {}, damage: 0, temp: 0, initiative: null, tie: 0, used: {}, isReserve: false, hasCome: false, ...more});
 /** The first version had only numbers as `changes`, and as hit points of one's own creatures. */
 function readFighter (json) {
 	const it = newFighter(json);
@@ -65,10 +69,12 @@ export function addCreatures (encounter, {count = 1, ...more}) {
 	return added;
 }
 
-/** More of one, with its name and all that the DM changed, but unhurt. */
+/** More of one, with its name, its tags and all that the DM changed, but unhurt. */
 export function duplicate (encounter, id, count = 1) {
-	const {side, name, ref, own, changes} = find(encounter, id);
-	return addCreatures(encounter, {count, side, name, ref, own, changes});
+	const {side, name, ref, own, changes, isReserve} = find(encounter, id);
+	const added = addCreatures(encounter, {count, side, name, ref, own, changes, isReserve});
+	for (const it of encounter.effects) if (it.kind === "tag" && it.on.includes(id)) it.on.push(...added.map(one => one.id));
+	return added;
 }
 
 const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);

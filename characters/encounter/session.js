@@ -53,9 +53,10 @@ export class EncounterSession extends Session {
 	get encounter () { return this.file; }
 	get table () { return this.result; }
 
-	fighter (id) { return this.table.fighters.find(it => it.id === id) ?? null; }
+	/** One of them, also if it is in reserve. */
+	fighter (id) { return [...this.table.fighters, ...this.table.reserve].find(it => it.id === id) ?? null; }
 	/** The one that the DM looks at. */
-	get shown () { return this.fighter(this.ui.shown) ?? this.table.current ?? this.table.fighters[0] ?? null; }
+	get shown () { return this.fighter(this.ui.shown) ?? this.table.current ?? this.table.fighters[0] ?? this.table.reserve[0] ?? null; }
 
 	/** Say what was done, with a way back as long as nothing else changes: turns go by fast. */
 	offerUndo (txt, ...actions) {

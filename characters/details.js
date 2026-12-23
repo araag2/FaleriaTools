@@ -134,6 +134,8 @@ export async function pShowLink ({page, source, hash}) {
 	}
 }
 
+export const showCondition = name => pShowLink({page: "conditionsdiseases.html", source: "PHB", hash: `${name}_phb`});
+
 /** Open what the links in texts lead to. */
 export function followLinks () {
 	document.addEventListener("click", evt => {

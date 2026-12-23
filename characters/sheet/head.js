@@ -5,12 +5,12 @@ import {colored, symbol} from "../../tools/shared/symbols.js";
 import {glyph, portrait, signed} from "../view.js";
 import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js";
 import {DAMAGE, HEAL, drawHitPointBar, pAskAmount} from "../hit-points.js";
-import {pShowLink, showEntry, showNumber} from "../details.js";
+import {showCondition, showEntry, showNumber} from "../details.js";
 import {MAX_LEVEL} from "../model/levels.js";
 import {drawPips} from "../uses.js";
 import {endConcentration} from "../model/lasting.js";
 import {restButtons} from "./rests.js";
-import {sentence} from "../model/rules.js";
+import {CONDITIONS, sentence} from "../model/rules.js";
 import {WAYS} from "./round.js";
 import {riddenBy, speedsNow, wayToMove} from "../model/round.js";
 import {showSummons} from "./summons.js";
@@ -113,9 +113,6 @@ function drawDeathSaves (session) {
 }
 
 /* ----- Rests, conditions and the like ----- */
-
-const CONDITIONS = ["blinded", "charmed", "deafened", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"];
-const showCondition = name => pShowLink({page: "conditionsdiseases.html", source: "PHB", hash: `${name}_phb`});
 
 /** Something the character is under, which can be read and taken away. */
 const stateChip = (kind, name, label, onRead, ...more) => {

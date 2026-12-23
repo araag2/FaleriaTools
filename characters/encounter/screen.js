@@ -1,5 +1,5 @@
 import {closeRoll, drawResult, endPicking, isPicking, rollText, togglePicking} from "./result.js";
-import {endCombat, nextTurn, previousTurn} from "../model/encounter/turns.js";
+import {endCombat, isTouched, nextTurn, previousTurn, resetFight} from "../model/encounter/turns.js";
 import {fill, glyph, keepPlace} from "../view.js";
 import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js";
 import {isLogOpen, layout, makeHandle, openLog, phone, setLayout, usual, wide} from "./layout.js";
@@ -17,7 +17,7 @@ import {themeButton} from "../../tools/shared/theme.js";
 /** On to the next turn, or back to the one before. */
 function go (session, turn) {
 	if (!session.encounter.combat) return;
-	Object.assign(session.ui, {shown: null, isOpen: false, roll: null, mode: null, editing: null});
+	clearUi(session);
 	let news;
 	session.change(it => { news = turn(it, session.table); });
 	if (news.length) toast(news.join(" "));
@@ -48,6 +48,18 @@ const drawEmpty = session => h("div", {class: "encounter-empty"},
 		h("button", {type: "button", class: "big-option", onclick: () => showAdd(session)}, glyph("dragon"), h("strong", {}, "Add monsters"), h("span", {}, "From all the books, or your own.")),
 	),
 );
+
+const clearUi = ({ui}) => Object.assign(ui, {shown: null, isOpen: false, roll: null, mode: null, editing: null});
+function endFight (session) {
+	clearUi(session);
+	session.change(it => endCombat(it, session.table));
+	session.offerUndo("The fight is over. Hit points stay as they are.");
+}
+function reset (session) {
+	clearUi(session);
+	session.change(resetFight);
+	session.offerUndo("Everyone is as before the fight.");
+}
 
 /** The line next to a column. `side` is 1 if the column gets wider by dragging it to the right. */
 function columnLine (session, screen, column, side) {
@@ -91,11 +103,8 @@ export function showEncounter (root, session, {go: goTo}) {
 				["Add your party", () => pAddParty(session)],
 				["Edit your party", () => showParty(session)],
 				null,
-				session.encounter.combat && ["End the fight", () => {
-					session.ui.roll = null;
-					session.change(it => endCombat(it, session.table));
-					session.offerUndo("The fight is over. Hit points stay as they are.");
-				}],
+				!!session.encounter.combat && ["End the fight, keep hit points", () => endFight(session)],
+				isTouched(session.encounter) && ["Reset the fight", () => reset(session)],
 				["Export as a file", () => session.store.pExport(session.encounter.id)],
 			], {class: "icon-button", title: "More", ariaLabel: "More"}),
 		),
@@ -108,7 +117,7 @@ export function showEncounter (root, session, {go: goTo}) {
 		session.endOffer();
 		undo.disabled = !session.canUndo;
 		if (name !== document.activeElement) name.value = session.encounter.name;
-		const {table: {fighters, current}, encounter: {combat}, ui} = session;
+		const {table: {current}, encounter: {fighters, combat}, ui} = session;
 		// What is typed in stays as it is
 		if (isTyping && screen.contains(document.activeElement)) {
 			return keepPlace(parts, () => {
@@ -147,6 +156,7 @@ export function showEncounter (root, session, {go: goTo}) {
 		"n": () => go(session, nextTurn),
 		"p": () => go(session, previousTurn),
 		"t": () => togglePicking(session),
+		"e": () => screen.querySelector(`[data-fighter="${session.shown?.id}"] .add-effect`)?.click(),
 		"l": () => toggleLog(),
 		"d": () => { toggleLog(true); log.focus(); },
 		"ctrl+z": () => session.undo(),

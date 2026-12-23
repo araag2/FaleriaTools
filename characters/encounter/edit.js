@@ -1,4 +1,4 @@
-import {ABILITIES, SKILLS, modifier, sentence} from "../model/rules.js";
+import {ABILITIES, CONDITIONS, SKILLS, modifier, sentence} from "../model/rules.js";
 import {COSTS, DEFENSES, LIMITS, WAYS, addDefense, addPart, defensesOf, namePart, removeDefense, removePart, setAbility, setArmor, setCasting, setHitPoints, setInitiativeBonus, setPartDamage, setPartEntries, setPartHit, setPartSave, setSavingThrow, setSkill, setSpeed, speedOf, splitName} from "../model/encounter/monster.js";
 import {changeMonsters, find, ofItsKind, rename} from "../model/encounter/encounter.js";
 import {checkOf, saveOf} from "../model/creatures.js";
@@ -121,10 +121,9 @@ function drawSkills (form) {
 	return form.list("add/skill", "Add a skill", known, Object.keys(SKILLS).filter(it => !(it in skills)), skill => form.change(ent => setSkill(ent, skill, checkOf(form.now, SKILLS[skill]) + prof)));
 }
 
-const CONDITIONS = ["blinded", "charmed", "deafened", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"];
 const drawDefenses = form => h("div", {class: "edit-defenses"}, DEFENSES.map(([prop, label]) => {
 	const known = defensesOf(form.fighter.ent, prop);
-	const all = prop === "conditionImmune" ? CONDITIONS : Object.values(DAMAGE_TYPES).sort();
+	const all = prop === "conditionImmune" ? [...CONDITIONS, "exhaustion"] : Object.values(DAMAGE_TYPES).sort();
 	return h("div", {},
 		h("span", {class: "label"}, label),
 		form.list(`add/${prop}`, "Add", known.map((it, i) => [sentence(it), () => form.change(ent => removeDefense(ent, prop, i))]), all.filter(it => !known.includes(it)), type => form.change(ent => addDefense(ent, prop, type))),

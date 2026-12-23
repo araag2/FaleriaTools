@@ -61,6 +61,7 @@ function placeMenu (menu, anchor) {
 	(anchor.closest("dialog") ?? document.body).append(menu);
 	menu.showPopover();
 	const place = () => {
+		if (!anchor.isConnected) return; // the page was drawn again: it stays where it is
 		const at = anchor.getBoundingClientRect();
 		const isBelow = at.bottom + Math.min(menu.offsetHeight, 300) + 8 < innerHeight || at.top < innerHeight / 2;
 		menu.style.maxHeight = `${(isBelow ? innerHeight - at.bottom : at.top) - 16}px`;
@@ -117,14 +118,19 @@ let closed = {};
  */
 export function bubble (anchor, draw, {class: className = ""} = {}) {
 	// A click on what opened it closes it: by now, that already happened
-	if (closed.anchor === anchor && performance.now() - closed.at < 400) return;
+	const key = anchor.dataset.key ?? anchor;
+	if (closed.key === key && performance.now() - closed.at < 400) return;
 	const el = h("div", {class: `menu bubble ${className}`, popover: "auto", role: "dialog"});
-	const close = () => { if (el.isConnected) el.hidePopover(); };
+	let isDone = false;
+	const close = () => {
+		isDone = true;
+		if (el.isConnected) el.hidePopover();
+	};
 	const fill = () => el.replaceChildren(...[draw(close, () => { fill(); place(); })].flat(Infinity).filter(Boolean));
 	fill();
 	el.addEventListener("toggle", evt => {
 		if (evt.newState !== "closed") return;
-		closed = {anchor, at: performance.now()};
+		if (!isDone) closed = {key, at: performance.now()};
 		el.remove();
 	});
 	const place = placeMenu(el, anchor);

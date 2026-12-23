@@ -1,5 +1,5 @@
 import {duplicate, find, rename} from "../model/encounter/encounter.js";
-import {removeFighter, rollInitiative, setInitiative} from "../model/encounter/turns.js";
+import {bringIn, keepInReserve, removeFighter, rollInitiative, setInitiative} from "../model/encounter/turns.js";
 import {linkToCreature} from "../texts.js";
 import {pAskText} from "../../tools/shared/dom.js";
 import {pShowLink} from "../details.js";
@@ -26,6 +26,17 @@ async function pRename (session, {id, name, base}) {
 	if (txt !== null && txt !== base) session.change(it => rename(it, id, txt.trim() || null));
 }
 
+/** Out of the reserve. */
+export function bringThem (session, ids) {
+	const [{name}] = ids.map(id => session.fighter(id));
+	join(session, it => bringIn(it, session.table, ids));
+	session.offerUndo(ids.length > 1 ? `${ids.length} creatures join the fight.` : `${name} joins the fight.`);
+}
+function putInReserve (session, {id, name}) {
+	session.change(it => keepInReserve(it, session.table, id));
+	session.offerUndo(`${name} is in reserve.`);
+}
+
 /** More that are just like it, with all that the DM changed. */
 function duplicateOne (session, {id, base}, count) {
 	join(session, it => duplicate(it, id, count));
@@ -40,9 +51,10 @@ export function removeOne (session, {id, name}) {
 const COPIES = [1, 2, 3, 4, 5, 6, 8, 10];
 
 export const menuOf = (session, fighter) => {
-	const {id, side, hero, ref, isMissing} = fighter;
+	const {id, side, hero, ref, isMissing, isReserve} = fighter;
 	return [
-		["Set initiative", () => pAskInitiative(session, fighter)],
+		isReserve ? ["Bring into the fight", () => bringThem(session, [id])] : ["Set initiative", () => pAskInitiative(session, fighter)],
+		!isReserve && ["Put in reserve", () => putInReserve(session, fighter)],
 		null,
 		!!ref && ["Read the whole stat block", () => pShowLink(linkToCreature(ref))],
 		!!hero && ["Edit your party", () => showParty(session)],

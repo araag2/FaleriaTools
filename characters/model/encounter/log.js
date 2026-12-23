@@ -11,9 +11,9 @@ const DROPPED = 100;
 
 const nameOf = it => it ? {id: it.id, name: it.name} : null;
 
-function write (encounter, {fighters, current}, {by = null, ...entry}) {
+function write (encounter, {fighters, reserve = [], current}, {by = null, ...entry}) {
 	const {log, combat} = encounter;
-	log.push({round: combat?.round ?? null, turn: nameOf(current), by: nameOf(fighters.find(it => it.id === by)), ...entry});
+	log.push({round: combat?.round ?? null, turn: nameOf(current), by: nameOf([...fighters, ...reserve].find(it => it.id === by)), ...entry});
 	if (log.length > MOST) log.splice(0, DROPPED);
 }
 

@@ -2,6 +2,7 @@ import {keptOf, rollD20, rollDice, shortDice} from "../dice.js";
 import {DAMAGE_TYPES} from "../equipment.js";
 import {find} from "./encounter.js";
 import {saveOf} from "../creatures.js";
+import {shakeConcentration} from "./effects.js";
 
 /**
  * All damage and healing goes the same way: a roll, those it is for, and what it does to each.
@@ -122,10 +123,12 @@ export function gainTemporary (it, amount) { it.temp = Math.max(it.temp, amount)
 const DO = {damage: hurt, heal, temp: (it, _, amount) => gainTemporary(it, amount)};
 
 /** Do a roll to all its targets. Gives what it did, for the log. */
-export const applyRoll = (encounter, {fighters}, roll, targets) => targets.map(target => {
-	const fighter = fighters.find(it => it.id === target.id);
+export const applyRoll = (encounter, table, roll, targets) => targets.map(target => {
+	const fighter = [...table.fighters, ...table.reserve].find(it => it.id === target.id);
 	const stored = find(encounter, target.id);
 	const {verdict, save, amount} = outcomeOf(roll, fighter, target);
 	if (amount) DO[roll.kind](stored, fighter.hp, amount);
-	return {id: fighter.id, name: fighter.name, verdict, save, amount, isDown: !fighter.isDown && stored.damage >= fighter.hp};
+	const isDown = stored.damage >= fighter.hp;
+	if (amount && roll.kind === "damage") shakeConcentration(encounter, table, fighter.id, {amount, isDown});
+	return {id: fighter.id, name: fighter.name, verdict, save, amount, isDown: isDown && !fighter.isDown};
 });

@@ -1,4 +1,5 @@
 import {keptOf, rollD20} from "../dice.js";
+import {leaveEffects, reachTurn} from "./effects.js";
 import {find} from "./encounter.js";
 import {logEvent} from "./log.js";
 import {renew} from "./uses.js";
@@ -56,28 +57,40 @@ export const hasTurn = it => it.side === "party" || !it.isDown;
 /** Whose turn it is now, and what comes with that. Gives what to tell the DM. */
 function begin (encounter, table, fighter, round, random) {
 	encounter.combat = {round, turn: fighter.id};
-	return renew(encounter, {...table, current: fighter}, fighter, random);
+	const now = {...table, current: fighter};
+	return [...reachTurn(encounter, now, fighter.id, "start"), ...renew(encounter, now, fighter, random)];
 }
 
 export function startCombat (encounter, table, {random} = {}) {
 	const first = table.fighters.find(hasTurn);
 	return first ? begin(encounter, table, first, 1, random) : [];
 }
-/** Hit points and the log stay as they are. */
+/** Hit points and the log stay as they are. What only lasts for a while is over. */
 export function endCombat (encounter, table) {
 	if (encounter.log.length) logEvent(encounter, table, "The fight ends");
 	encounter.combat = null;
+	encounter.effects = encounter.effects.filter(it => !it.until && !it.isConcentration);
+	encounter.checks = [];
 	for (const it of encounter.fighters) it.initiative = null;
 }
+/** As it was before the fight: everyone is unhurt, and who came later is in reserve again. What the DM changed about monsters stays, and so do the tags. */
+export function resetFight (encounter) {
+	Object.assign(encounter, {combat: null, log: [], checks: [], effects: encounter.effects.filter(it => it.kind === "tag")});
+	for (const it of encounter.fighters) Object.assign(it, {damage: 0, temp: 0, used: {}, initiative: null, tie: 0, isReserve: it.isReserve || it.hasCome, hasCome: false});
+}
+/** Whether there is something to reset. */
+export const isTouched = ({combat, log, effects, fighters}) => !!combat || log.length > 0 || effects.some(it => it.kind !== "tag") || fighters.some(it => it.damage || it.temp || it.hasCome || Object.keys(it.used).length);
 
-/** Who comes after whose turn it is, or before with a `step` of -1: {fighter, rounds}, with how many rounds that is further. */
+/** Who comes after whose turn it is, or before with a `step` of -1: {fighter, rounds, skipped}, with how many rounds that is further, and who was left out. */
 function findNext ({fighters, current}, step) {
 	const from = fighters.indexOf(current);
 	const count = fighters.length;
+	const skipped = [];
 	for (let i = 1; i <= count; i++) {
 		const at = from + step * i;
 		const fighter = fighters[((at % count) + count) % count];
-		if (hasTurn(fighter)) return {fighter, rounds: Math.floor(at / count)};
+		if (hasTurn(fighter)) return {fighter, rounds: Math.floor(at / count), skipped};
+		skipped.push(fighter);
 	}
 	return null;
 }
@@ -85,7 +98,12 @@ function findNext ({fighters, current}, step) {
 /** Gives what to tell the DM about the new turn. */
 export function nextTurn (encounter, table, {random} = {}) {
 	const next = findNext(table, 1);
-	return next ? begin(encounter, table, next.fighter, encounter.combat.round + next.rounds, random) : [];
+	if (!next) return [];
+	const {current} = table;
+	const news = reachTurn(encounter, table, current.id, "end");
+	// What lasts until the turn of one that is down ends all the same
+	for (const {id} of next.skipped) news.push(...reachTurn(encounter, table, id, "start"), ...reachTurn(encounter, table, id, "end"));
+	return [...news, ...begin(encounter, table, next.fighter, encounter.combat.round + next.rounds, random)];
 }
 /** Back to who was before, at most to the very first turn. What came with the turn stays: undo takes that back. */
 export function previousTurn ({combat}, table) {
@@ -94,9 +112,25 @@ export function previousTurn ({combat}, table) {
 	return [];
 }
 
-/** Someone leaves. If it is their turn, that goes on to the next. */
-export function removeFighter (encounter, table, id) {
+/** Someone isn't in the order of turns any more. If it is their turn, that goes on to the next. */
+function leaveTurns (encounter, table, id) {
 	if (encounter.combat?.turn === id) nextTurn(encounter, table);
+	if (encounter.combat?.turn === id) encounter.combat = null;
+}
+export function removeFighter (encounter, table, id) {
+	leaveTurns(encounter, table, id);
+	leaveEffects(encounter, table, id);
 	encounter.fighters = encounter.fighters.filter(it => it.id !== id);
-	if (encounter.combat?.turn === id || !encounter.fighters.length) encounter.combat = null;
+}
+
+/* ----- Reserve ----- */
+
+/** Some come into the fight. They need an initiative then: see rollInitiative. */
+export function bringIn (encounter, table, ids) {
+	for (const id of ids) Object.assign(find(encounter, id), {isReserve: false, hasCome: !!encounter.combat});
+	if (encounter.combat) for (const id of ids) logEvent(encounter, table, "joins the fight", {by: id});
+}
+export function keepInReserve (encounter, table, id) {
+	leaveTurns(encounter, table, id);
+	Object.assign(find(encounter, id), {isReserve: true, hasCome: false, initiative: null});
 }

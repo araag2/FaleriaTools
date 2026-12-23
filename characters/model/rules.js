@@ -4,6 +4,8 @@ export const sentence = txt => txt ? txt[0].toUpperCase() + txt.slice(1) : txt;
 
 export const ABILITIES = [["str", "Strength"], ["dex", "Dexterity"], ["con", "Constitution"], ["int", "Intelligence"], ["wis", "Wisdom"], ["cha", "Charisma"]];
 export const ABILITY_NAMES = Object.fromEntries(ABILITIES);
+/** Without exhaustion, which has levels. */
+export const CONDITIONS = ["blinded", "charmed", "deafened", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"];
 
 export const SKILLS = {
 	"acrobatics": "dex",
