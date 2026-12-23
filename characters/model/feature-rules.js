@@ -93,8 +93,10 @@ export const featureRules = {
 		...Object.fromEntries(Object.entries(fightingStyles).map(([name, rule]) => [`Fighting Style/${name}`, rule])),
 		...join("option"),
 	},
-	/** How a class or subclass casts: {schools, free, counted, isWithPoints}, see spellcasting.js. */
+	/** How a class or subclass casts: {schools, free, counted, points}, see spellcasting.js. */
 	casting: join("casting"),
+	/** The optional features that a class always has in Faleria. */
+	given: join("given"),
 };
 
 /** The rules of a feature at a level of its class. */

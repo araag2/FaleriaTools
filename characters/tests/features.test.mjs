@@ -176,6 +176,22 @@ test("sorcerers cast with points, unless the player wants slots", () => {
 	assert.equal(sheetOf(character).resources.find(it => it.name === "Font of Magic").max, 5);
 });
 
+test("sorcerers of Faleria: the table of the class", () => {
+	const table = [4, 8, 17, 21, 32, 38, 45, 52, 66, 74, 84, 90, 96, 101, 109, 116, 124, 132, 142, 153];
+	assert.deepEqual(table.map((_, i) => sheetOf(of("Sorcerer|PHB", i + 1, null)).spellcasting.points.max), table);
+	const names = sheetOf(of("Sorcerer|PHB", 5, null)).features.map(it => it.name);
+	assert.deepEqual([names.includes("Magical Guidance"), names.includes("Sorcerous Versatility"), names.includes("Font of Magic")], [true, true, false]);
+	const both = levels => sheetOf(make({levels})).spellcasting.points.max;
+	assert.equal(both({"Sorcerer|PHB": 12, "Fighter|PHB": 3}), 90);
+	assert.equal(both({"Sorcerer|PHB": 12, "Wizard|PHB": 1}), 83 + 12, "the spell points of caster level 13, and 12 for its levels");
+	const adept = of("Sorcerer|PHB", 4, null, {"/asi/4": ["Metamagic Adept|TCE"]});
+	assert.equal(sheetOf(adept).spellcasting.points.max, 21 + 2);
+	const old = of("Sorcerer|PHB", 20, null);
+	setUsed(old, sheetOf(old).spellcasting.points, 10);
+	takeRest(old, sheetOf(old), "short");
+	assert.equal(leftOf(old, sheetOf(old), "spell-points"), 147, "4 come back with Sorcerous Restoration");
+});
+
 test("points: spells of level 6 and higher once per long rest, metamagic from the same points, and other casters on request", () => {
 	const character = of("Sorcerer|PHB", 11, null);
 	const {spellcasting} = sheetOf(character);

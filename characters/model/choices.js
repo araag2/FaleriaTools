@@ -168,10 +168,11 @@ export class Reader {
 		}
 
 		this.#readProgressions(ent, source);
-		const optional = features.filter(it => it.isClassFeatureVariant);
+		const isOptional = it => it.isClassFeatureVariant && !featureRules.given[ref]?.includes(it.name);
+		const optional = features.filter(isOptional);
 		const replaced = this.#replacedBy(optional, source);
 		for (const feature of features) {
-			if (feature.isClassFeatureVariant || replaced.includes(baseName(feature.name)) || (feature.gainSubclassFeature && !feature.gainSubclassFeatureHasContent)) continue;
+			if (isOptional(feature) || replaced.includes(baseName(feature.name)) || (feature.gainSubclassFeature && !feature.gainSubclassFeatureHasContent)) continue;
 			if (/^ability score improvement$/i.test(feature.name)) this.#chooseIncrease(feature.level, source);
 			else this.#addFeature(feature, {...source, at: feature.level}, {kind: "class", ent: feature, all: featureRules.class[ref], hasProgression: !!ent.optionalfeatureProgression});
 		}

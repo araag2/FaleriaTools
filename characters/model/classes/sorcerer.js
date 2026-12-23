@@ -11,8 +11,10 @@ export const sorcerer = {
 			"Font of Magic": {...points(), pool: [POINT], activation: "bonus", gives: "slots", atLevel: {20: points({short: 4})}},
 		},
 	},
-	/** In Faleria, sorcerers cast with their points by default. */
-	casting: {"Sorcerer|PHB": {isWithPoints: true}},
+	/** In Faleria, sorcerers cast with points by default. This is the column of its table: spells, metamagic and everything else spend from the same pool. */
+	casting: {"Sorcerer|PHB": {points: [0, 4, 8, 17, 21, 32, 38, 45, 52, 66, 74, 84, 90, 96, 101, 109, 116, 124, 132, 142, 153]}},
+	/** Optional features that every sorcerer of Faleria has. */
+	given: {"Sorcerer|PHB": ["Sorcerous Versatility", "Magical Guidance"]},
 	subclass: {
 		"Sorcerer|PHB/Aberrant Mind|TCE": {
 			"Psychic Defenses": {resist: ["psychic"]},

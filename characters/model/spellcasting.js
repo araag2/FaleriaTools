@@ -12,7 +12,7 @@ import {shortDice} from "./dice.js";
  * What a class does in its own way is in `featureRules.casting`:
  *   schools       the schools its spells are from, and in `free` how many can be from any: {3: 1, 8: 2}
  *   counted       how many of its spells are picked elsewhere, by level
- *   isWithPoints  it casts with points unless the player wants slots
+ *   points        it casts with points unless the player wants slots: how many by level of the class
  */
 export function readSpellcasting (reader, sheet, {sum, evaluate, bonuses, free}) {
 	const casters = reader.classes.map(cls => {
@@ -66,15 +66,20 @@ const castingOf = ({casterId}) => featureRules.casting[casterId.replace(/^class\
 
 /**
  * Whether the character casts with points instead of slots, and then how many: something with uses, as in `sheet.resources`.
- * The points that a sorcerer has for other things are in the same pool; `replaces` are the features they come from.
+ * The points that a sorcerer has for other things are in the same pool; `replaces` are the features they come from, which there is no need for then.
+ * Next to another class that casts, a sorcerer has the spell points for both together and a point for each level of its own, if that is more.
  */
 function readPoints (casters, total, reader, sum) {
 	if (!total) return null;
 	const real = casters.filter(it => it.caster.casterProgression !== "pact");
-	const usual = real.find(it => castingOf(it)?.isWithPoints);
+	const usual = real.find(it => castingOf(it)?.points);
 	const name = usual ? "Sorcery points" : "Spell points";
 	const own = reader.features.filter(it => it.uses && it.pool?.includes("Sorcery Point"));
-	const parts = own.map(it => [it.name, typeof it.uses.max === "number" ? it.uses.max : it.classLevel]);
+	const add = list => list.reduce((sum, [, value]) => sum + value, 0);
+	const [ofFeats, ofLevels] = [true, false].map(isNumber => own.filter(it => (typeof it.uses.max === "number") === isNumber).map(it => [it.name, isNumber ? it.uses.max : it.classLevel]));
+	const together = [[`Caster level ${total}`, SPELL_POINTS[total]], ...ofLevels];
+	const alone = usual ? [[`${usual.ent.name} ${usual.level}`, castingOf(usual).points[usual.level]]] : [];
+	const parts = [...add(alone) >= add(together) ? alone : together, ...ofFeats];
 	const highest = SLOTS[total].length;
 	const [how] = reader.choose({
 		id: "spellcasting/with",
@@ -85,11 +90,11 @@ function readPoints (casters, total, reader, sum) {
 		usual: usual ? "points" : "slots",
 		options: () => [
 			{value: "slots", label: `Spell slots: ${SLOTS[total].join(", ")} by spell level`},
-			{value: "points", label: `${name}: ${SPELL_POINTS[total] + parts.reduce((sum, [, value]) => sum + value, 0)} for spells of any level you can cast. A spell costs ${POINT_COSTS.slice(1, highest + 1).join(", ")} by its level`},
+			{value: "points", label: `${name}: ${add(parts)} for spells of any level you can cast. A spell costs ${POINT_COSTS.slice(1, highest + 1).join(", ")} by its level`},
 		],
 	});
 	if (how !== "points") return null;
-	const max = sum("points", [`Caster level ${total}`, SPELL_POINTS[total]], ...parts);
+	const max = sum("points", ...parts);
 	return {id: POINTS_ID, name, per: "long", ...own.some(it => it.uses.short) && {short: own.find(it => it.uses.short).uses.short}, max: Math.max(0, max.value), total: max, pool: ["Spell Point", "Sorcery Point"], replaces: own.map(it => it.id), classId: null};
 }
 

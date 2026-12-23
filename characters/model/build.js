@@ -222,8 +222,11 @@ export function build (character, books) {
 		const {die} = sheet.resources.find(own => own.id === it.spends?.id) ?? {};
 		if (it.roll || die) it.dice = readRoll(it.roll ?? {die: "pool"}, formula => evaluate(formula, lookup(it)), die);
 	}
-	// With one pool of points for everything, there is nothing left to turn into each other
-	for (const it of features) if (points?.replaces.includes(it.id)) Object.assign(it, {gives: null, activation: character.changes[it.id]?.activation ?? "passive"});
+	// With one pool of points for everything, there is nothing left to turn into each other: Font of Magic goes, and Metamagic Adept only has its text
+	for (const it of features.filter(own => points?.replaces.includes(own.id))) {
+		if (it.gives === "slots") features.splice(features.indexOf(it), 1);
+		else it.activation = character.changes[it.id]?.activation ?? "passive";
+	}
 
 	return {
 		...sheet,
