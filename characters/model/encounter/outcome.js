@@ -6,11 +6,11 @@ import {saveOf} from "../creatures.js";
 /**
  * All damage and healing goes the same way: a roll, those it is for, and what it does to each.
  *
- * A roll is {name, by, hit, damage, save, kind}. `by` is the id of who does it, or null.
+ * A roll is {id, name, by, part, hit, damage, save, kind}. `by` is the id of who does it and `part` of what it does, or null.
  *   `hit`     {bonus, dice, mode}, or null if it isn't an attack. Two dice are always rolled, so that advantage can still be chosen afterwards.
  *   `damage`  [{type, dice, rolls, extra, plus}], where `extra` are the dice that a critical hit adds
  *   `save`    {ability, dc, isHalf}, or null
- *   `kind`    "damage", "heal" or "temp"
+ *   `kind`    "damage", "heal", "temp", or "check" for a d20 that isn't for anyone, such as a saving throw
  *   `isCritical` is only there if the DM decided that
  * A target is {id, die, verdict, share}. `die` is its d20 for a save. The last two are only there if the DM decided them:
  *   `verdict` is "hit", "critical", "miss", "saved" or "failed", and `share` how much of the damage it takes: 0, 0.5, 1 or 2.
@@ -22,14 +22,19 @@ const rollPart = ({dice, type}, random) => {
 };
 
 /** Roll something that a creature can do (one of its `parts`), or dice that the DM typed. `mode` is "Advantage", "Disadvantage" or null. */
-export const rollFor = ({name, hit = null, damage = [], save = null}, {by = null, mode = null, kind = "damage", random = Math.random} = {}) => ({
+export const rollFor = ({id: part = null, name, hit = null, damage = [], save = null, kind = "damage"}, {by = null, mode = null, random = Math.random} = {}) => ({
+	id: crypto.randomUUID(),
 	name,
 	by,
+	part,
 	hit: hit == null ? null : {bonus: hit, dice: [rollD20(random), rollD20(random)], mode},
 	damage: damage.map(it => rollPart(it, random)),
 	save,
 	kind,
 });
+
+/** The same dice once more. */
+export const rollAgain = ({part, name, hit, damage, save, kind, by}, {random = Math.random} = {}) => rollFor({id: part, name, hit: hit?.bonus, damage, save, kind}, {by, mode: hit?.mode, random});
 
 /** What the DM types: "14", "3d6 + 2", or with a type, "14 fire" or only "14 fi". Gives {dice, type}, or null if it can't be read. */
 export function readTyped (txt) {
@@ -37,6 +42,16 @@ export function readTyped (txt) {
 	const dice = shortDice(amount ?? "");
 	const types = typed ? Object.values(DAMAGE_TYPES).filter(it => it.startsWith(typed.toLowerCase())) : [null];
 	return dice !== "0" && types.length === 1 ? {dice, type: types[0]} : null;
+}
+
+/** Dice that the DM rolls for anything: "2d6 + 3 fire", or "d20 + 5 adv". Gives [part, opts] for rollFor, or null if there are no dice in it. */
+export function readDiceTyped (txt) {
+	const [, typed, how] = /^(.*?)(?:\s*\b(adv|dis)[a-z]*)?\s*$/i.exec(txt) ?? [];
+	const part = readTyped(typed ?? "");
+	if (!part || !/d\d/.test(part.dice)) return null;
+	const [, plus] = /^1d20(?: ([+-] \d+))?$/.exec(part.dice) ?? [];
+	if (!/^1d20\b/.test(part.dice) || part.type || (plus === undefined && part.dice !== "1d20")) return how ? null : [{name: part.dice, damage: [part]}, {}];
+	return [{name: part.dice.slice(1), hit: Number((plus ?? "0").replace(" ", "")), kind: "check"}, {mode: how && (how.toLowerCase() === "adv" ? "Advantage" : "Disadvantage")}];
 }
 
 export const newTarget = (id, random = Math.random) => ({id, die: rollD20(random).value});
@@ -106,11 +121,11 @@ export function gainTemporary (it, amount) { it.temp = Math.max(it.temp, amount)
 
 const DO = {damage: hurt, heal, temp: (it, _, amount) => gainTemporary(it, amount)};
 
-/** Do a roll to all its targets. */
-export function applyRoll (encounter, {fighters}, roll, targets) {
-	for (const target of targets) {
-		const fighter = fighters.find(it => it.id === target.id);
-		const {amount} = outcomeOf(roll, fighter, target);
-		if (amount) DO[roll.kind](find(encounter, target.id), fighter.hp, amount);
-	}
-}
+/** Do a roll to all its targets. Gives what it did, for the log. */
+export const applyRoll = (encounter, {fighters}, roll, targets) => targets.map(target => {
+	const fighter = fighters.find(it => it.id === target.id);
+	const stored = find(encounter, target.id);
+	const {verdict, save, amount} = outcomeOf(roll, fighter, target);
+	if (amount) DO[roll.kind](stored, fighter.hp, amount);
+	return {id: fighter.id, name: fighter.name, verdict, save, amount, isDown: !fighter.isDown && stored.damage >= fighter.hp};
+});

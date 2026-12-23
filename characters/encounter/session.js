@@ -2,6 +2,7 @@ import {Session} from "../session.js";
 import {buildEncounter} from "../model/encounter/build.js";
 import {describeCreature} from "../texts.js";
 import {hideToast, logError, toast} from "../../tools/shared/dom.js";
+import {keepHarmless} from "../model/encounter/log.js";
 import {newEncounter} from "../model/encounter/encounter.js";
 import {readCreature} from "../model/creatures.js";
 
@@ -10,7 +11,7 @@ import {readCreature} from "../model/creatures.js";
 /** Creatures as the books have them, read once. */
 const CREATURES = new WeakMap();
 function creatureOf (ent) {
-	if (!CREATURES.has(ent)) CREATURES.set(ent, {...readCreature(ent), ...describeCreature(ent)});
+	if (!CREATURES.has(ent)) CREATURES.set(ent, {...readCreature(ent), ...describeCreature(ent), ent});
 	return CREATURES.get(ent);
 }
 
@@ -22,6 +23,8 @@ function creatureOf (ent) {
  *   mode       "Advantage" or "Disadvantage" for the next roll
  *   roll       the last roll: see result.js
  *   openParts  what the DM opened or closed the text of
+ *   marked     the id of a part to point at, once
+ *   kept       the id of the last one that was shown without being pinned
  */
 export class EncounterSession extends Session {
 	ui = {shown: null, isOpen: false, picked: new Set(), mode: null, roll: null, openParts: new Set()};
@@ -35,6 +38,8 @@ export class EncounterSession extends Session {
 			},
 		});
 	}
+
+	restore (before) { return {...super.restore(before), log: keepHarmless(before.log, this.file.log)}; }
 
 	get encounter () { return this.file; }
 	get table () { return this.result; }

@@ -9,6 +9,7 @@
  *     `initiative` is null until there is one. Among equals, the higher `tie` goes first.
  *   party     the id of the party that plays it
  *   combat    null until it starts: {round, turn}, with the id of whose turn it is
+ *   log       what happened: see log.js
  *   settings  {isRolledAlone, isHpRolled}: initiative for each creature instead of each kind, and rolled hit points
  *   view      how the DM looks at it. It isn't part of undo
  */
@@ -23,6 +24,7 @@ export const newEncounter = () => ({
 	party: null,
 	fighters: [],
 	combat: null,
+	log: [],
 	settings: {},
 	view: {},
 });

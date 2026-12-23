@@ -117,14 +117,20 @@ export function diceButton (session, label, dice, {type = null, isHealing = fals
 	return type ? colored(el, "damage", type) : el;
 }
 
-/** Roll the dice in texts when they are tapped. */
+/**
+ * Roll the dice in texts when they are tapped. The page can do it in its own way: the element sends "textroll" first,
+ * with {name, dice, type, isD20, isHealing}, and `preventDefault` leaves out the box here.
+ */
 export function rollTextDice () {
 	document.addEventListener("click", evt => {
 		const el = evt.target.closest?.(".ve-roller[data-packed-dice]");
 		if (!el) return;
 		evt.stopPropagation();
-		const {toRoll, displayText, subType} = JSON.parse(el.dataset.packedDice);
-		const dice = subType === "d20" ? toRoll : displayText ?? toRoll;
-		if (/d\d/.test(dice)) rollAmount(null, dice, dice, {type: el.nextElementSibling?.dataset.type ?? null});
+		const {name, toRoll, displayText, subType} = JSON.parse(el.dataset.packedDice);
+		const isD20 = subType === "d20";
+		const dice = isD20 ? toRoll : displayText ?? toRoll;
+		if (!/d\d/.test(dice)) return;
+		const type = el.nextElementSibling?.dataset.type ?? null;
+		if (el.dispatchEvent(new CustomEvent("textroll", {bubbles: true, cancelable: true, detail: {name, dice, type, isD20, isHealing: el.matches(".is-healing")}}))) rollAmount(null, dice, dice, {type});
 	}, true); // before the site, which would open its own dice box
 }

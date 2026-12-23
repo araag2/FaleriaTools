@@ -44,9 +44,12 @@ export class Session {
 
 	/** Do the last change again, in another way. */
 	changeAgain (fn) {
-		this.file = {...structuredClone(this.mark), view: this.file.view};
+		this.file = this.restore(structuredClone(this.mark));
 		this.amend(fn);
 	}
+
+	/** The file from before a change, with what undo leaves as it is. */
+	restore (before) { return {...before, view: this.file.view}; }
 
 	/** Draw the page again, after a change of `ui`. */
 	show () { this.onChange({isTyping: false}); }
@@ -61,7 +64,7 @@ export class Session {
 
 	undo () {
 		if (!this.canUndo) return;
-		this.file = {...this.#before.pop(), view: this.file.view};
+		this.file = this.restore(this.#before.pop());
 		this.#typingIn = null;
 		this.#update({isTyping: false});
 	}

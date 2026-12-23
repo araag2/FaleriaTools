@@ -197,7 +197,11 @@ export async function pFollow ({page, source, hash}) {
 }
 function toBlock (page, ent) {
 	const draw = Renderer.hover.getFnRenderCompact(page, {isStatic: true});
-	return draw ? h("div", {class: "text"}, h("table", {class: "is-block"}, [...toNodes(`<table>${draw(ent)}</table>`).firstChild.childNodes])) : null;
+	if (!draw) return null;
+	const table = h("table", {class: "is-block"}, [...toNodes(`<table>${draw(ent)}</table>`).firstChild.childNodes]);
+	// That its book is switched off on the site doesn't matter for someone who chose it
+	table.querySelector("a[href='blocklist.html']")?.closest("tr").remove();
+	return h("div", {class: "text"}, table);
 }
 /** The whole of a creature, as the books print it. */
 export const statBlock = ent => toBlock(UrlUtil.PG_BESTIARY, ent);

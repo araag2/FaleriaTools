@@ -31,6 +31,25 @@ export const redraw = (el, ...children) => keepPlace(el, () => fill(el, children
 /** Put something in an element, in place of what was there. */
 export const fill = (el, ...children) => el.replaceChildren(...children.flat(Infinity).filter(Boolean));
 
+/**
+ * Keeps a long list up to date: only rows that show something else than before are drawn again. Gives the function that does it,
+ * which gets all that each row shows, and `draw` makes an element from that.
+ */
+export function makeRows (list, draw) {
+	let looks = [];
+	return rows => {
+		const before = looks;
+		looks = rows.map(it => JSON.stringify(it));
+		rows.forEach((it, i) => {
+			if (looks[i] === before[i]) return;
+			const row = draw(it);
+			if (list.children[i]) list.children[i].replaceWith(row);
+			else list.append(row);
+		});
+		while (list.children.length > rows.length) list.lastChild.remove();
+	};
+}
+
 /** A picture, or the first letters of a name in its place. */
 export function portrait (picture, name, props = {}) {
 	const letters = name.split(/\s+/).filter(Boolean).slice(0, 2).map(it => it[0].toUpperCase()).join("");

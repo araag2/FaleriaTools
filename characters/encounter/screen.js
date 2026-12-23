@@ -1,16 +1,18 @@
-import {closeRoll, drawResult, endPicking, isPicking} from "./result.js";
+import {closeRoll, drawResult, endPicking, isPicking, rollText, togglePicking} from "./result.js";
 import {endCombat, nextTurn, previousTurn} from "../model/encounter/turns.js";
 import {fill, glyph, keepPlace} from "../view.js";
 import {h, icon, iconButton, menuButton} from "../../tools/shared/dom.js";
+import {isLogOpen, layout, makeHandle, openLog, phone, setLayout, usual, wide} from "./layout.js";
 import {pAddParty, showParty} from "./party.js";
-import {drawFighter} from "./fighter.js";
 import {listenToKeys} from "./keys.js";
+import {makeLog} from "./log.js";
 import {makeOrder} from "./order.js";
+import {makeStage} from "./stage.js";
 import {showAdd} from "./add.js";
 import {showInitiative} from "./initiative.js";
 import {themeButton} from "../../tools/shared/theme.js";
 
-/** One screen to prepare a fight and to run it: the order of turns on the left, a fighter on the right, and the last roll at the bottom. */
+/** One screen to prepare a fight and to run it: the order of turns on the left, stat blocks in the middle, the log on the right, and the last roll at the bottom. */
 
 /** On to the next turn, or back to the one before. */
 function go (session, turn) {
@@ -45,13 +47,34 @@ const drawEmpty = session => h("div", {class: "encounter-empty"},
 	),
 );
 
+/** The line next to a column. `side` is 1 if the column gets wider by dragging it to the right. */
+function columnLine (session, screen, column, side) {
+	const name = `--${column}`;
+	return makeHandle(column === "order" ? "Width of the list" : "Width of the log", {
+		start: () => screen.querySelector(column === "order" ? ".turns" : ".fight-log").offsetWidth,
+		move: (width, by) => {
+			const {offsetWidth} = screen;
+			setLayout({[column]: Math.max(240, Math.min(offsetWidth * 0.6, width + by * side)) / offsetWidth});
+			screen.style.setProperty(name, `${layout[column] * 100}%`);
+		},
+		end: () => {},
+		reset: () => { setLayout({[column]: usual[column]}); session.show(); },
+	});
+}
+
 /** Gives the function that draws it again after a change. */
 export function showEncounter (root, session, {go: goTo}) {
 	const name = h("input", {type: "text", class: "name-input", placeholder: "Name this encounter", ariaLabel: "Name", maxLength: 80, oninput: () => session.change(it => { it.name = name.value; }, {key: "name"})});
 	const undo = iconButton("undo", "Undo (Ctrl+Z)", () => session.undo());
+	const toggleLog = (is = !isLogOpen()) => {
+		openLog(is);
+		session.show();
+	};
+	const logButton = h("button", {type: "button", class: "icon-button log-button", title: "Log and dice (L)", ariaLabel: "Log and dice", onclick: () => toggleLog()}, glyph("scroll"));
 	const turns = h("section", {class: "turns"});
 	const order = makeOrder(session);
-	const fighter = h("section", {"class": "fighter-pane", "data-scroll": "fighter"});
+	const stage = makeStage(session);
+	const log = makeLog(session);
 	const result = h("section", {class: "result", ariaLabel: "The last roll"});
 	const parts = h("main", {class: "encounter-parts"});
 	const screen = h("div", {class: "encounter"},
@@ -59,6 +82,7 @@ export function showEncounter (root, session, {go: goTo}) {
 			iconButton("back", "Your encounters", () => goTo("encounters")),
 			name,
 			undo,
+			logButton,
 			themeButton(),
 			menuButton(icon("more"), () => [
 				["Add monsters", () => showAdd(session)],
@@ -67,7 +91,7 @@ export function showEncounter (root, session, {go: goTo}) {
 				null,
 				session.encounter.combat && ["End the fight", () => {
 					session.ui.roll = null;
-					session.change(endCombat);
+					session.change(it => endCombat(it, session.table));
 					session.offerUndo("The fight is over. Hit points stay as they are.");
 				}],
 				["Export as a file", () => session.store.pExport(session.encounter.id)],
@@ -75,36 +99,48 @@ export function showEncounter (root, session, {go: goTo}) {
 		),
 		parts,
 	);
+	const lines = [columnLine(session, screen, "order", 1), columnLine(session, screen, "log", -1)];
 
-	let was = {};
+	let turnWas = null;
 	const draw = ({isTyping = false} = {}) => {
 		session.endOffer();
 		undo.disabled = !session.canUndo;
 		if (name !== document.activeElement) name.value = session.encounter.name;
 		if (isTyping && screen.contains(document.activeElement)) return;
-		const {table: {fighters, current}, encounter: {combat}, shown, ui} = session;
+		const {table: {fighters, current}, encounter: {combat}, ui} = session;
+		const isLogShown = isLogOpen();
 		screen.classList.toggle("is-empty", !fighters.length);
 		screen.classList.toggle("has-fighter", ui.isOpen);
+		screen.classList.toggle("has-log", isLogShown);
+		for (const column of ["order", "log"]) screen.style.setProperty(`--${column}`, `${layout[column] * 100}%`);
+		logButton.ariaPressed = `${isLogShown}`;
 		const strip = drawResult(session);
+		let news;
 		// All in one go: the browser then lays out the page only once
 		keepPlace(parts, () => {
 			if (!fighters.length) return fill(parts, drawEmpty(session));
 			fill(turns, drawTurns(session));
 			order.draw();
-			fill(fighter, drawFighter(session));
+			news = stage.draw();
+			if (isLogShown) log.draw();
 			fill(result, strip);
 			result.hidden = !strip;
-			if (!order.el.isConnected) fill(parts, turns, order.el, fighter, result);
+			if (!order.el.isConnected) fill(parts, turns, order.el, lines[0], stage.el, lines[1], log.el, result);
 		});
-		const now = {shown: shown?.id, turn: combat && `${combat.round}/${current?.id}`};
-		if (now.shown !== was.shown) fighter.scrollTo(0, 0);
-		if (now.turn && now.turn !== was.turn) order.el.querySelector(".is-current")?.scrollIntoView({block: "nearest"});
-		was = now;
+		if (!fighters.length) return;
+		stage.settle(news);
+		if (isLogShown) log.scroll();
+		const turnNow = combat && `${combat.round}/${current?.id}`;
+		if (turnNow && turnNow !== turnWas) order.el.querySelector(".is-current")?.scrollIntoView({block: "nearest"});
+		turnWas = turnNow;
 	};
 
 	listenToKeys(screen, {
 		"n": () => go(session, nextTurn),
 		"p": () => go(session, previousTurn),
+		"t": () => togglePicking(session),
+		"l": () => toggleLog(),
+		"d": () => { toggleLog(true); log.focus(); },
 		"ctrl+z": () => session.undo(),
 		"Escape": () => {
 			if (isPicking(session)) endPicking(session);
@@ -112,6 +148,13 @@ export function showEncounter (root, session, {go: goTo}) {
 			else if (session.ui.isOpen) { session.ui.isOpen = false; session.show(); }
 		},
 	});
+	screen.addEventListener("textroll", evt => {
+		evt.preventDefault();
+		rollText(session, evt.detail, evt.target);
+	});
+	// Other parts fit when the window gets larger or smaller
+	const controller = new AbortController();
+	for (const it of [phone, wide]) it.addEventListener("change", () => screen.isConnected ? draw() : controller.abort(), {signal: controller.signal});
 	root.replaceChildren(screen);
 	draw();
 	scrollTo(0, 0);

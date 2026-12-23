@@ -3,7 +3,6 @@ import {h, labelled, pAsk, pAskText} from "../../tools/shared/dom.js";
 import {removeFighter, rollInitiative, setInitiative} from "../model/encounter/turns.js";
 import {linkToCreature} from "../texts.js";
 import {pShowLink} from "../details.js";
-import {pTypeAmount} from "./result.js";
 import {showParty} from "./party.js";
 
 /** What the DM can change about a fighter, for its menu in the list and next to its name. */
@@ -47,7 +46,6 @@ export function removeOne (session, {id, name}) {
 export const menuOf = (session, fighter) => {
 	const {id, side, hero, ref, own} = fighter;
 	return [
-		["Damage and healing", () => pTypeAmount(session, [id])],
 		["Set initiative", () => pAskInitiative(session, fighter)],
 		null,
 		!!ref && ["Read the whole stat block", () => pShowLink(linkToCreature(ref))],

@@ -104,17 +104,18 @@ button.pick-name:hover { text-decoration: underline; text-underline-offset: 3px;
 .combo-symbol:not(:empty) + input { padding-left: 33px; }
 
 .menu { position: fixed; inset: auto; margin: 0; padding: 5px; min-width: 190px; overflow: auto; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
-.menu button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 6px 10px; text-align: left; border-radius: 6px; }
-.menu button > .icon { width: 16px; height: 16px; color: var(--muted); }
+.menu:not(.bubble) button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 6px 10px; text-align: left; border-radius: 6px; }
+.menu:not(.bubble) button > .icon { width: 16px; height: 16px; color: var(--muted); }
 .menu-more { flex: 1; }
 .menu-more + .icon { width: 14px !important; height: 14px !important; }
 .menu .dot { margin: 0 3px; }
 .menu [aria-current="true"] { color: var(--accent); font-weight: 600; }
 .menu .menu-back { font-weight: 600; }
-.menu button:hover, .menu button:focus-visible { background: var(--accent-soft); outline: 0; }
+.menu:not(.bubble) button:hover, .menu:not(.bubble) button:focus-visible { background: var(--accent-soft); outline: 0; }
 .option { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 6px; cursor: pointer; }
 .option:hover, .option.is-active { background: var(--accent-soft); }
 .suggestions { max-width: min(460px, 92vw); max-height: 300px !important; scrollbar-width: thin; }
+.menu.bubble { padding: 12px; overflow: visible; }
 .menu .danger { color: var(--danger); }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 0; }
 

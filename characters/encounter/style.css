@@ -5,7 +5,10 @@
 
 /* The parts scroll by themselves, so that the turns and the last roll are always there */
 :root:has(.encounter) { scrollbar-gutter: auto; }
-.encounter { display: grid; grid-template: "bar bar" auto "turns fighter" auto "order fighter" minmax(0, 1fr) "result result" auto / minmax(380px, 5fr) minmax(0, 8fr); gap: 0 14px; height: 100dvh; max-width: 1640px; margin: 0 auto; padding: 0 16px 14px; }
+.encounter { --left: clamp(340px, var(--order), 60%); display: grid; grid-template: "bar bar bar" auto "turns line stage" auto "order line stage" minmax(0, 1fr) "result result result" auto / var(--left) 14px minmax(0, 1fr); position: relative; height: 100dvh; padding: 0 16px 14px; }
+@media (min-width: 1240px) {
+	.encounter.has-log { grid-template: "bar bar bar bar bar" auto "turns line stage line2 log" auto "order line stage line2 log" minmax(0, 1fr) "result result result line2 log" auto / var(--left) 14px minmax(0, 1fr) 14px clamp(260px, var(--log), 40%); }
+}
 .encounter-parts { display: contents; }
 .encounter > .bar { grid-area: bar; margin: 0 -16px; }
 .encounter > .bar .name-input { margin-right: auto; }
@@ -18,9 +21,18 @@
 .turns-now ~ .icon-button { padding: 9px; background: var(--input); color: var(--text); }
 .turns-now ~ .main { margin: 0; }
 kbd { padding: 0 6px; border-radius: 5px; background: color-mix(in srgb, currentColor 18%, transparent); font: 600 12px/1.6 inherit; font-family: inherit; }
-.order-pane, .fighter-pane { overflow: auto; scrollbar-width: thin; }
-.order-pane { grid-area: order; padding: 0 8px 12px; border-radius: 0 0 16px 16px; background: var(--surface); }
-.fighter-pane { grid-area: fighter; container-type: inline-size; padding: 18px; border-radius: 16px; background: var(--surface); }
+.order-pane, .fighter-pane, .log-list { overflow: auto; scrollbar-width: thin; }
+.order-pane { grid-area: order; container-type: inline-size; padding: 0 8px 12px; border-radius: 0 0 16px 16px; background: var(--surface); }
+.stage { grid-area: stage; display: flex; min-width: 0; overflow-x: auto; }
+.fighter-pane { flex: 1 1 0; min-width: 280px; container-type: inline-size; padding: 18px; border-radius: 16px; background: var(--surface); }
+.fighter-pane.is-shown { box-shadow: inset 0 3px 0 var(--accent); }
+
+/* What can be dragged to resize shows itself under the mouse */
+.handle { grid-area: line; flex: 0 0 14px; position: relative; cursor: col-resize; touch-action: none; border-radius: 9px; }
+.fight-log ~ .handle, .handle ~ .handle { grid-area: line2; }
+.handle::after { content: ""; position: absolute; inset: calc(50% - 22px) 5px; height: 44px; border-radius: 9px; background: var(--line); transition: 0.12s; }
+.handle:hover::after, .handle.is-held::after, .handle:focus-visible::after { inset-block: 0; height: auto; background: var(--accent); }
+.handle:focus-visible { outline: 0; }
 
 .encounter.is-empty { display: block; }
 .encounter-empty { display: grid; gap: 18px; max-width: 640px; margin: clamp(20px, 14vh, 140px) auto 0; }
@@ -65,6 +77,11 @@ kbd { padding: 0 6px; border-radius: 5px; background: color-mix(in srgb, current
 .verdict.is-heal { background: light-dark(#dff2e6, #23402f); color: light-dark(#24784a, #7bd6a0); }
 .verdict.is-open { background: light-dark(#fbf0dc, #3a3122); color: light-dark(#7a5310, #e8c98f); }
 .verdict.is-amount { font-size: 14px; }
+
+@container (max-width: 420px) {
+	.fighter-hp { width: 82px; padding-inline: 4px; }
+	.fighter:has(.verdict) .fighter-ac { display: none; }
+}
 
 .drop-half { position: absolute; inset: 0 0 50%; pointer-events: none; }
 .drop-half.is-after { inset: 50% 0 0; }
@@ -121,6 +138,112 @@ kbd { padding: 0 6px; border-radius: 5px; background: color-mix(in srgb, current
 .act > .line > [aria-expanded="true"] .icon { rotate: 90deg; }
 .act .feature-text { margin-left: 2px; padding-bottom: 10px; }
 
+.fighter-head .pin { rotate: 45deg; color: var(--muted); }
+.fighter-head .pin[aria-pressed="true"] { rotate: 0deg; color: var(--accent); }
+.fighter-head .icon-button + .icon-button { margin-left: -10px; }
+
+/* A stat block as the site and the books have it */
+@font-face { font-family: Convergence; src: url("../../fonts/Convergence-Regular.woff2") format("woff2"); font-display: swap; }
+.book-style { --red: light-dark(#822000, #d9a441); --accent: light-dark(#1f64a8, #8fbdf0); padding: 8px 14px 14px; border: solid light-dark(#e0a040, #6b5a3a); border-width: 4px 0; background: light-dark(#fdf1dc, #26231e); }
+.book-style .text { font-family: Convergence, sans-serif; font-size: 14px; line-height: 1.45; }
+.book-style table { margin: 0; font-size: inherit; }
+.book-style .is-block { table-layout: fixed; overflow-wrap: break-word; }
+.book-style [class*="ability-scores"] { white-space: nowrap; }
+.book-style th, .book-style td { padding: 1px 2px; font-size: inherit; }
+.book-style .is-block > tbody > tr > * { padding-inline: 0; }
+.book-style .ve-stats__h-name { color: var(--red); font: 500 27px/1.2 "Times New Roman", serif; font-variant: small-caps; }
+.book-style .ve-split-v-end, .book-style .ve-split-v-center { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.book-style .ve-stats__wrp-h-source { font-size: 13px; font-weight: 400; white-space: nowrap; }
+.book-style .ve-tbl-border { height: 2px; margin: 2px 0 4px; background: var(--red); }
+.book-style .ve-summary-noback { margin: 6px 0; }
+.book-style .text table tbody tr:nth-child(odd) { background: none; }
+.book-style .ve-summary-noback th { color: var(--red); font-weight: 600; }
+.book-style .ve-stats__sect-header-inner { margin: 12px 0 2px; border-bottom: 1px solid var(--red); color: var(--red); font-size: 18px; font-weight: 400; font-variant: small-caps; }
+.book-style .ve-rd__h--3 { font-style: italic; }
+.book-style p { margin: 0.4em 0 0; }
+.book-style .ve-rd__compact-stat p { margin: 2px 0 0; }
+.book-style .ve-small-caps { font-variant: small-caps; }
+.book-style .ve-text-right { padding-right: 6px; text-align: right; }
+.book-style [class*="lbl-score"] { width: 7.5%; }
+.book-style [class*="lbl-spacer"] { width: 1.5%; }
+.book-style [class*="--physical"] { background: light-dark(#ece0c4, #37332b); }
+.book-style [class*="--mental"] { background: light-dark(#e2dad0, #302f36); }
+.book-style .ve-roller { color: var(--ink, var(--accent)); font-weight: 600; }
+
+/* ----- In a narrow place ----- */
+
+@container (max-width: 500px) {
+	.fighter-head { gap: 10px; }
+	.fighter-head .summon-token, .fighter-head .portrait { width: 44px; height: 44px; }
+	.fighter-head h2 { font-size: 18px; }
+	.fighter-numbers { grid-template-columns: minmax(0, 1fr) auto; }
+	.fighter-numbers .is-speed { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding-block: 7px; }
+	.summon-abilities { gap: 3px; }
+	.summon-abilities .ability { padding-inline: 0; }
+	.ability-save span { display: none; }
+	.book-style [class*="ability-scores"] { padding-inline: 0; font-size: 12px; }
+	.book-style .ve-text-right { padding-right: 2px; }
+	.fighter-tools .segments button { padding-inline: 9px; }
+	.fighter-tools .mode-name { display: none; }
+	.fighter-tools .segments .glyph:not(:last-child) { margin: 0; }
+}
+
+/* ----- The log ----- */
+
+.fight-log { grid-area: log; display: none; flex-direction: column; min-height: 0; border-radius: 16px; background: var(--surface); }
+.has-log .fight-log { display: flex; }
+.fight-log header { display: flex; align-items: center; padding: 8px 6px 4px 16px; }
+.fight-log h2 { margin-right: auto; font-size: 16px; }
+.log-button[aria-pressed="true"] { color: var(--accent); }
+.log-empty { padding: 4px 16px; }
+.log-list { flex: 1; min-height: 0; margin: 0; padding: 0 8px 10px; list-style: none; font-size: 14px; }
+.log-turn { position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 9px 8px 3px; background: var(--surface); color: var(--muted); font-size: 12.5px; }
+.log-turn strong { color: var(--text); font-size: 13px; }
+.log-entry { position: relative; margin-left: 8px; padding-left: 4px; border-left: 2px solid var(--line); }
+.log-entry p { padding: 4px 8px; overflow-wrap: anywhere; }
+.log-entry.is-event p { color: var(--muted); }
+.log-entry.is-note p { font-style: italic; }
+.log-main { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 10px; width: 100%; padding: 4px 8px; border-radius: 8px; text-align: left; }
+button.log-main:hover { background: var(--input); }
+.log-what { min-width: 0; font-weight: 550; }
+.log-by { --side: light-dark(#b3372c, #ee8f84); display: block; color: var(--side); font-size: 12px; font-weight: 600; }
+.log-by.is-party { --side: var(--accent); }
+.log-by.is-ally { --side: light-dark(#2f6db3, #8fbdf0); }
+.log-numbers { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 0 10px; flex: none; max-width: 65%; color: var(--muted); font-variant-numeric: tabular-nums; }
+.log-numbers b { color: var(--text); font-size: 15px; }
+.log-numbers small { font-size: 12px; font-weight: 400; color: var(--muted); }
+.log-numbers .is-best { color: light-dark(#2c8a52, #7bd6a0); }
+.log-numbers .is-worst { color: var(--danger); }
+.log-numbers .symbol, .log-numbers svg { margin-left: 3px; vertical-align: -2px; }
+.log-entry ul { display: grid; gap: 1px; margin: 0; padding: 0 8px 5px 18px; list-style: none; font-size: 13.5px; }
+.log-entry ul li { display: flex; align-items: baseline; gap: 7px; }
+.log-target { flex: 1; min-width: 0; }
+.log-entry ul b { font-variant-numeric: tabular-nums; }
+.log-entry ul .is-damage { color: var(--danger); }
+.log-entry .is-heal, .log-entry ul .is-temp { color: light-dark(#24784a, #7bd6a0); }
+.log-down { color: var(--danger); font-size: 12.5px; }
+.log-down .glyph { margin-right: 4px; font-size: 11px; }
+.log-line { position: relative; }
+.log-actions { position: absolute; top: 1px; right: 2px; display: flex; border-radius: 8px; background: var(--input-hover); box-shadow: 0 1px 4px #0003; opacity: 0; pointer-events: none; }
+.log-line:hover .log-actions, .log-line:focus-within .log-actions { opacity: 1; pointer-events: auto; }
+.log-actions .icon-button { padding: 5px 8px; font-size: 12.5px; }
+.log-dice { display: grid; gap: 7px; padding: 10px; border-top: 1px solid var(--line); }
+.log-dies { display: flex; gap: 4px; }
+.log-dies button { flex: 1; padding: 6px 0; border-radius: 9px; background: var(--input); font-size: 13px; font-weight: 650; text-align: center; }
+.log-dies button:hover { background: var(--accent-soft); color: var(--accent); }
+.log-input { display: flex; gap: 4px; }
+.log-input input { flex: 1; min-width: 0; }
+
+/* The box to type hit points in */
+.amount { display: grid; gap: 8px; width: 270px; }
+.amount .hint { font-size: 12.5px; }
+.amount .is-problem { color: var(--danger); }
+.amount .big-number[type="text"] { padding: 6px; font-size: 24px; }
+.amount-buttons { display: flex; gap: 5px; }
+.amount-buttons .button { flex: 1 1 auto; justify-content: center; gap: 6px; padding: 8px; font-size: 13.5px; }
+.amount-buttons .is-damage { background: light-dark(#fbe3e0, #4a2a27); color: var(--danger); }
+.amount-buttons .is-heal { background: light-dark(#dff2e6, #23402f); color: light-dark(#24784a, #7bd6a0); }
+
 /* ----- The last roll ----- */
 
 .result { grid-area: result; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin-top: 14px; padding: 12px 52px 12px 20px; position: relative; border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 1.5px var(--accent); }
@@ -151,9 +274,7 @@ kbd { padding: 0 6px; border-radius: 5px; background: color-mix(in srgb, current
 .result-ask { display: flex; align-items: center; gap: 8px; color: var(--accent); font-weight: 600; }
 .result-more { display: flex; gap: 8px; }
 .result-more .text-button { margin-left: -8px; }
-.result-more:empty { display: none; }
-/* What a check rolled is shown above it */
-body:has(.result:not([hidden])) .rolled { bottom: 170px; }
+.result-more .button { padding: 7px 14px; }
 body:has(.result:not([hidden])) .toast { bottom: 130px; }
 
 /* ----- Initiative, the party, and one's own creatures ----- */
@@ -177,16 +298,27 @@ body:has(.result:not([hidden])) .toast { bottom: 130px; }
 .own-creature { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .own-creature > :first-child { grid-column: 1 / -1; }
 
+@media (min-width: 901px) and (max-width: 1239px) {
+	/* There is no room for the log: it covers a part of the stat block */
+	.fight-log { grid-area: stage; justify-self: end; z-index: 3; width: min(380px, 100%); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
+}
+@media (hover: none) {
+	.log-actions { position: static; opacity: 1; pointer-events: auto; box-shadow: none; background: none; }
+	.log-line { display: flex; align-items: center; }
+}
 @media (max-width: 900px) {
-	.encounter { grid-template: "bar" auto "order" minmax(0, 1fr) "result" auto "turns" auto / minmax(0, 1fr); padding: 0 8px; }
+	.encounter { grid-template: "bar" auto "main" minmax(0, 1fr) "result" auto "turns" auto / minmax(0, 1fr); padding: 0 8px; }
 	.encounter > .bar { margin: 0 -8px; }
+	.handle, .pin { display: none; }
 	.order-pane { padding: 6px; border-radius: 14px; }
 	.turns { margin: 8px -8px 0; padding: 8px 12px max(8px, env(safe-area-inset-bottom)); border-radius: 0; box-shadow: 0 -1px 0 var(--line); }
 	.turns .main { padding: 11px 18px; }
 	kbd { display: none; }
-	/* A fighter opens over the list */
-	.fighter-pane { position: fixed; inset: 0; z-index: 5; display: none; border-radius: 0; }
-	.has-fighter .fighter-pane { display: block; }
+	/* A fighter, or the log, takes the place of the list */
+	.order-pane, .stage, .fight-log { grid-area: main; }
+	.stage, .has-fighter .order-pane, .has-log :is(.order-pane, .stage) { display: none; }
+	.has-fighter:not(.has-log) .stage { display: flex; }
+	.fighter-pane { padding: 12px; border-radius: 14px; }
 	.fighter-back { display: inline-flex; margin: 0 -8px 0 -10px; }
 	.result { gap: 8px 16px; margin-top: 8px; padding: 10px 44px 10px 12px; border-radius: 14px; }
 	.result-name { max-width: none; flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
@@ -201,9 +333,6 @@ body:has(.result:not([hidden])) .toast { bottom: 130px; }
 	.fighter { gap: 3px; }
 	.fighter-ac { min-width: 34px; }
 	.fighter-hp { width: 80px; padding: 4px; }
-	.fighter-numbers { grid-template-columns: minmax(0, 1fr) auto; }
-	.fighter-numbers .is-speed { grid-column: 1 / -1; }
-	.fighter-pane .summon-abilities { gap: 3px; }
 	.party { --cells: repeat(5, minmax(0, 1fr)) 32px; }
 	.party li { padding-bottom: 10px; }
 	.party .is-name { grid-column: 1 / -1; }

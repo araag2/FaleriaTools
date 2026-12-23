@@ -1,5 +1,6 @@
 import {keptOf, rollD20} from "../dice.js";
 import {find} from "./encounter.js";
+import {logEvent} from "./log.js";
 import {tieOf} from "./build.js";
 
 /** Initiative and turns. Each function changes an encounter; `table` is what build.js made of it before. */
@@ -55,7 +56,9 @@ export function startCombat (encounter, {fighters}) {
 	const first = fighters.find(hasTurn);
 	if (first) encounter.combat = {round: 1, turn: first.id};
 }
-export function endCombat (encounter) {
+/** Hit points and the log stay as they are. */
+export function endCombat (encounter, table) {
+	if (encounter.log.length) logEvent(encounter, table, "The fight ends");
 	encounter.combat = null;
 	for (const it of encounter.fighters) it.initiative = null;
 }

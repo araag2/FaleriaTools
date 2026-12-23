@@ -55,7 +55,7 @@ export function icon (name) {
 /** A button with only an icon; `label` is its tooltip and what screen readers say. */
 export const iconButton = (name, label, onclick, props = {}) => h("button", {type: "button", class: "icon-button", title: label, ariaLabel: label, onclick, ...props}, icon(name));
 
-/** Show a menu next to an element, on the side with room for it. Gives a function that moves it along. */
+/** Show a popover, such as a menu, next to an element, on the side with room for it. Gives a function that moves it along. */
 function placeMenu (menu, anchor) {
 	// Inside an open dialog, the menu has to be part of it to be usable
 	(anchor.closest("dialog") ?? document.body).append(menu);
@@ -107,6 +107,28 @@ export function menuButton (content, items, props = {}) {
 		(menu.querySelector("[aria-current]") ?? menu.querySelector("button"))?.focus();
 	};
 	return button;
+}
+
+/** The element that a bubble was closed at last, and when. */
+let closed = {};
+/**
+ * A small box next to an element, for a quick question or choice. A click anywhere else closes it, or Esc.
+ * `draw(close, again)` gives what is in it: `again()` draws that once more.
+ */
+export function bubble (anchor, draw, {class: className = ""} = {}) {
+	// A click on what opened it closes it: by now, that already happened
+	if (closed.anchor === anchor && performance.now() - closed.at < 400) return;
+	const el = h("div", {class: `menu bubble ${className}`, popover: "auto", role: "dialog"});
+	const close = () => { if (el.isConnected) el.hidePopover(); };
+	const fill = () => el.replaceChildren(...[draw(close, () => { fill(); place(); })].flat(Infinity).filter(Boolean));
+	fill();
+	el.addEventListener("toggle", evt => {
+		if (evt.newState !== "closed") return;
+		closed = {anchor, at: performance.now()};
+		el.remove();
+	});
+	const place = placeMenu(el, anchor);
+	el.querySelector("input, textarea, button")?.focus();
 }
 
 /**

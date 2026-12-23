@@ -1,9 +1,10 @@
 import {addCreatures, addParty, find, newEncounter, newMember, newParty, readEncounter} from "../model/encounter/encounter.js";
-import {applyRoll, damageOf, defenseFor, newTarget, outcomeOf, readHit, readTyped, rollFor} from "../model/encounter/outcome.js";
+import {applyRoll, damageOf, defenseFor, newTarget, outcomeOf, readDiceTyped, readHit, readTyped, rollAgain, rollFor} from "../model/encounter/outcome.js";
 import {endCombat, moveBefore, nextTurn, previousTurn, removeFighter, rollInitiative, setInitiative, startCombat} from "../model/encounter/turns.js";
 import assert from "node:assert/strict";
 import {books} from "./site.mjs";
 import {buildEncounter} from "../model/encounter/build.js";
+import {keepHarmless, logEvent, logRoll} from "../model/encounter/log.js";
 import {readCreature} from "../model/creatures.js";
 import {test} from "node:test";
 
@@ -204,6 +205,64 @@ test("numbers and dice that the DM types", () => {
 	assert.deepEqual(["14", "3d6", "2d6+3", " 7 ", "d8"].map(it => readTyped(it)?.dice), ["14", "3d6", "2d6 + 3", "7", "1d8"]);
 	assert.deepEqual(["14 fire", "14fi", "2d6 + 1 COLD", "5 th"].map(it => Object.values(readTyped(it)).join(" ")), ["14 fire", "14 fire", "2d6 + 1 cold", "5 thunder"]);
 	assert.deepEqual(["", "fire", "0", "3x6", "+", "14 p", "14 sweets"].map(readTyped), [null, null, null, null, null, null, null]);
+});
+
+test("dice for anything, with advantage if the DM says so", () => {
+	assert.deepEqual(readDiceTyped("2d6+3 cold"), [{name: "2d6 + 3", damage: [{dice: "2d6 + 3", type: "cold"}]}, {}]);
+	assert.deepEqual(readDiceTyped("d20 + 5 adv"), [{name: "d20 + 5", hit: 5, kind: "check"}, {mode: "Advantage"}]);
+	assert.deepEqual(readDiceTyped("d20-1"), [{name: "d20 - 1", hit: -1, kind: "check"}, {mode: undefined}]);
+	assert.deepEqual(readDiceTyped("d100")[0].damage, [{dice: "1d100", type: null}]);
+	for (const txt of ["14", "The bridge breaks", "3 dead goblins", ""]) assert.equal(readDiceTyped(txt), null, txt);
+});
+
+/* ----- The log ----- */
+
+test("the log says whose turn it was, who did it, and what came of it", () => {
+	const {encounter, of} = start(["Goblin|MM", 2]);
+	setInitiative(encounter, see(encounter), {[of("Mira").id]: 1});
+	const goblin = of("Goblin 1");
+	setInitiative(encounter, see(encounter), {[goblin.id]: 15});
+	startCombat(encounter, see(encounter));
+	const roll = rollFor(part(goblin, "Scimitar"), {by: goblin.id, random: dice(20, [15, 15])});
+	logRoll(encounter, see(encounter), roll);
+	assert.equal(encounter.log.length, 1);
+	const table = see(encounter);
+	logRoll(encounter, table, roll, applyRoll(encounter, table, roll, [newTarget(of("Mira").id)]));
+	const [entry, ...others] = encounter.log;
+	assert.equal(others.length, 0, "a roll has one entry, also once it has a target");
+	assert.deepEqual([entry.round, entry.turn.name, entry.by.name, entry.roll.name], [1, "Goblin 1", "Goblin 1", "Scimitar"]);
+	assert.deepEqual([entry.results[0].name, entry.results[0].verdict, entry.results[0].amount], ["Mira", "hit", 30 - of("Mira").left]);
+	const again = rollAgain(roll);
+	assert.deepEqual([again.name, again.hit.bonus, again.damage[0].dice, again.by], [roll.name, roll.hit.bonus, roll.damage[0].dice, goblin.id]);
+	assert.notEqual(again.id, roll.id);
+});
+
+test("whoever drops to 0 hit points is said to be down, once", () => {
+	const {encounter, of} = start(["Goblin|MM"]);
+	const hit = () => { const table = see(encounter); return applyRoll(encounter, table, rollFor({name: "Damage", damage: [{dice: "30", type: null}]}), [newTarget(of("Goblin").id)])[0]; };
+	assert.equal(hit().isDown, true);
+	assert.equal(hit().isDown, false);
+});
+
+test("undo keeps what changed nothing: dice, and the DM's notes", () => {
+	const {encounter, of} = start(["Goblin|MM"]);
+	const table = see(encounter);
+	const write = (name, results) => { const roll = rollFor({name}); logRoll(encounter, table, roll, results); return roll; };
+	write("before");
+	const before = structuredClone(encounter.log);
+	write("a hit", [{id: of("Goblin").id, name: "Goblin", amount: 3}]);
+	write("dice");
+	logEvent(encounter, table, "The fight ends");
+	logEvent(encounter, table, "The bridge breaks", {isNote: true});
+	assert.deepEqual(keepHarmless(before, encounter.log).map(it => it.roll?.name ?? it.text), ["before", "dice", "The bridge breaks"]);
+	assert.deepEqual(keepHarmless([], []), []);
+});
+
+test("a long log drops what is oldest", () => {
+	const {encounter} = start();
+	for (let i = 0; i < 450; i++) logEvent(encounter, see(encounter), `${i}`);
+	assert.equal(encounter.log.at(-1).text, "449");
+	assert.ok(encounter.log.length <= 400);
 });
 
 test("names say how something comes back", () => {

@@ -1,17 +1,19 @@
-import {applyRoll, damageOf, newTarget, outcomeOf, readHit, readTyped, rollFor} from "../model/encounter/outcome.js";
-import {DAMAGE, HEAL, pAskAmount} from "../hit-points.js";
+import {applyRoll, damageOf, newTarget, outcomeOf, readHit, rollFor} from "../model/encounter/outcome.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
 import {glyph, segments, signed} from "../view.js";
 import {h, iconButton} from "../../tools/shared/dom.js";
 import {ABILITY_NAMES} from "../model/rules.js";
+import {logRoll} from "../model/encounter/log.js";
+import {readDice, shortDice} from "../model/dice.js";
 import {tokenOf} from "./token.js";
 
 /**
- * Rolls, and who they are for. A roll waits in the strip at the bottom until the DM clicks its targets, and is done to them at once.
- * It can be changed there afterwards, such as to half the damage: that takes back what it did and does it again, all as one change.
+ * Rolls, and who they are for. The last one is in the strip at the bottom. If the DM wants, a click on "Choose target" and on a fighter does it to them.
+ * It can be changed there afterwards, such as to half the damage: that takes back what it did and does it again, all as one change. Each is in the log.
  *
- * `ui.roll` is {roll, targets, isPicking, mark}, with the roll and targets as in model/encounter/outcome.js.
- * While `isPicking`, a click on a fighter is for the roll. `mark` is the change that did it, once there is one: after another change, the roll is history.
+ * `ui.roll` is {roll, targets, isPicking, isQuiet, mark}, with the roll and targets as in model/encounter/outcome.js.
+ * While `isPicking`, a click on a fighter is for the roll. One that `isQuiet` isn't in the strip, only next to its targets.
+ * `mark` is the change that did it, once there is one: after another change, the roll is history.
  */
 
 const currentRoll = ({ui, mark}) => ui.roll && (!ui.roll.mark || ui.roll.mark === mark) ? ui.roll : null;
@@ -19,6 +21,7 @@ export const isPicking = session => !!currentRoll(session)?.isPicking;
 export const targetOf = (session, id) => currentRoll(session)?.targets.find(it => it.id === id) ?? null;
 /** An attack is for one. Anything else can be for several. */
 const isForMany = ({hit}) => !hit;
+const canHaveTargets = ({kind}) => kind !== "check";
 
 export function closeRoll (session) {
 	session.ui.roll = null;
@@ -32,26 +35,64 @@ export function endPicking (session) {
 	session.show();
 }
 
+/** Let the next clicks on fighters choose who the roll is for, or stop that. */
+export function togglePicking (session) {
+	const at = currentRoll(session);
+	if (!at || !canHaveTargets(at.roll)) return;
+	if (at.isPicking) return endPicking(session);
+	Object.assign(at, {isPicking: true, isQuiet: false});
+	session.ui.isOpen = false; // a phone shows the list for it
+	session.show();
+}
+
+/** Show a roll in the strip, and write it in the log. */
+export function showRoll (session, roll, {isPicking: isOn = false} = {}) {
+	Object.assign(session.ui, {roll: {roll, targets: [], isPicking: isOn, isQuiet: false, mark: null}, mode: null});
+	session.amend(it => logRoll(it, session.table, roll));
+}
+/** Choose who one of the log is for. If it was already for someone, it is written once more. */
+export function showOldRoll (session, {roll, results}) {
+	session.ui.roll = {roll: {...structuredClone(roll), ...results.length && {id: crypto.randomUUID()}}, targets: [], isPicking: false, isQuiet: false, mark: null};
+	togglePicking(session);
+}
+
 /** Do the roll to its targets, instead of what it did before. */
 function apply (session, more) {
 	const at = Object.assign(session.ui.roll, more);
-	const fn = encounter => applyRoll(encounter, session.table, at.roll, at.targets);
+	const fn = encounter => logRoll(encounter, session.table, at.roll, applyRoll(encounter, session.table, at.roll, at.targets));
 	if (at.mark) return session.changeAgain(fn);
 	session.change(fn);
 	at.mark = session.mark;
 }
 const changeRoll = (session, more) => {
 	const {roll, targets} = session.ui.roll;
-	if (targets.length) return apply(session, {roll: {...roll, ...more}});
-	Object.assign(roll, more);
-	session.show();
+	const changed = {...roll, ...more};
+	if (targets.length) return apply(session, {roll: changed});
+	session.ui.roll.roll = changed;
+	session.amend(it => logRoll(it, session.table, changed));
 };
 const changeTarget = (session, id, more) => apply(session, {targets: session.ui.roll.targets.map(it => it.id === id ? {...it, ...more} : it)});
 
 /** Something that a fighter can do: `mode` is with advantage or disadvantage. */
-export function rollPart (session, fighter, part, mode) {
-	Object.assign(session.ui, {roll: {roll: rollFor(part, {by: fighter.id, mode}), targets: [], isPicking: true, mark: null}, mode: null, isOpen: false});
-	session.show();
+export const rollPart = (session, fighter, part, mode) => showRoll(session, rollFor(part, {by: fighter.id, mode}));
+/** An ability check, a skill or a saving throw. */
+export const rollCheck = (session, fighter, name, bonus, mode) => rollPart(session, fighter, {name, hit: bonus, kind: "check"}, mode);
+
+const shortName = name => name?.split(" (")[0];
+/** What the DM reads: its bite, for dice in that text. A stat block in the style of the books only has the names. */
+function partOf (fighter, el) {
+	const id = el.closest("[data-part]")?.dataset.part;
+	const name = shortName(el.closest("[data-roll-name-ancestor]")?.dataset.rollNameAncestor);
+	return fighter?.parts.find(it => id ? it.id === id : shortName(it.name) === name);
+}
+/** Dice in the text of a fighter: as `textroll` in rolls.js gives them. */
+export function rollText (session, {name = null, dice, type, isD20, isHealing}, el) {
+	const fighter = session.fighter(el.closest("[data-fighter]")?.dataset.fighter);
+	const part = partOf(fighter, el);
+	// An attack rolls with its damage
+	if (isD20 && part?.hit != null) return rollPart(session, fighter, part, session.ui.mode);
+	const more = isD20 ? {hit: readDice(dice).plus, kind: "check"} : {damage: [{dice: shortDice(dice), type}], kind: isHealing ? "heal" : "damage"};
+	showRoll(session, rollFor({id: part?.id, name: part?.name ?? name ?? dice, ...more}, {by: fighter?.id, mode: session.ui.mode}));
 }
 
 /** Click one while picking. */
@@ -61,21 +102,23 @@ export function pickTarget (session, id) {
 	apply(session, {targets: targets.some(it => it.id === id) ? targets.filter(it => it.id !== id) : [...targets, newTarget(id)]});
 }
 
-/** Type damage or healing for some of them. */
-export async function pTypeAmount (session, ids) {
-	const names = ids.map(id => session.fighter(id).name);
-	const [kind, typed] = await pAskAmount(names.length > 3 ? `${names.length} creatures` : names.join(", "), [DAMAGE, HEAL, ["temp", [glyph("shield"), "Temporary"]]], {read: readTyped, problem: "Enter a number, or dice such as 3d6. The type of damage can follow, such as 14 fire.", placeholder: "14, 3d6 or 14 fire", inputMode: "text"}) ?? [];
-	if (!kind) return;
-	const name = {damage: "Damage", heal: "Healing", temp: "Temporary hit points"}[kind];
-	session.ui.roll = {roll: rollFor({name, damage: [typed]}, {kind}), targets: ids.map(id => newTarget(id)), isPicking: false, mark: null};
+const KINDS = {damage: "Damage", heal: "Healing", temp: "Temporary hit points"};
+/** Damage or healing that the DM typed as {dice, type}, for some of them. */
+export function rollTyped (session, ids, kind, typed) {
+	session.ui.roll = {roll: rollFor({name: KINDS[kind], damage: [typed], kind}), targets: ids.map(id => newTarget(id)), isPicking: false, isQuiet: true, mark: null};
 	session.ui.picked.clear();
 	apply(session);
+}
+/** Show it in the strip after all, such as to halve it. */
+export function openRoll (session) {
+	session.ui.roll.isQuiet = false;
+	session.show();
 }
 
 /* ----- What it says ----- */
 
-const VERDICTS = {hit: ["Hit", "is-hit"], critical: ["Critical hit", "is-hit"], miss: ["Miss", "is-miss"], saved: ["Saved", "is-miss"], failed: ["Failed", "is-hit"]};
-const SIGNS = {damage: "−", heal: "+", temp: "+"};
+export const VERDICTS = {hit: ["Hit", "is-hit"], critical: ["Critical hit", "is-hit"], miss: ["Miss", "is-miss"], saved: ["Saved", "is-miss"], failed: ["Failed", "is-hit"]};
+export const SIGNS = {damage: "−", heal: "+", temp: "+"};
 
 /** For the list: whether an attack would hit, or what a target got, as [text, class]. Null if there is nothing to say. */
 export function verdictOf (session, fighter) {
@@ -97,7 +140,7 @@ function drawHit (session, roll) {
 	return h("div", {class: `result-part ${isCritical ? "is-best" : isFumble ? "is-worst" : ""}`},
 		h("b", {class: "result-total"}, total),
 		h("div", {},
-			h("span", {class: "result-line"}, h("strong", {}, isCritical ? "Critical hit" : "to hit"), dice.map(it => drawDie(it, it !== kept)), h("span", {class: "hint"}, signed(bonus))),
+			h("span", {class: "result-line"}, h("strong", {}, roll.kind === "check" ? `on ${kept.value}` : isCritical ? "Critical hit" : "to hit"), dice.map(it => drawDie(it, it !== kept)), h("span", {class: "hint"}, signed(bonus))),
 			segments([["Disadvantage", "Disadv."], [null, "Normal"], ["Advantage", "Adv."]], mode, to => changeRoll(session, {hit: {...roll.hit, mode: to}}), {key: "result/mode"}),
 		),
 	);
@@ -114,7 +157,7 @@ function drawDamage (session, roll) {
 	return h("div", {class: "result-part"},
 		h("b", {class: "result-total"}, total),
 		h("div", {},
-			h("span", {class: "result-line"}, roll.kind === "damage" ? h("strong", {}, "damage") : null, parts.map(drawType)),
+			h("span", {class: "result-line"}, h("strong", {}, {damage: "damage", heal: "healing"}[roll.kind] ?? "temporary"), parts.map(drawType)),
 			!!roll.hit && h("label", {class: "check"}, h("input", {"type": "checkbox", "checked": isCritical, "data-key": "result/critical", "onchange": evt => changeRoll(session, {isCritical: evt.target.checked})}), "Critical"),
 		),
 	);
@@ -148,21 +191,21 @@ function drawTarget (session, roll, target) {
 /** The strip at the bottom, or null without a roll. */
 export function drawResult (session) {
 	const at = currentRoll(session);
-	if (!at) return null;
+	if (!at || at.isQuiet) return null;
 	const {roll, targets, isPicking: isOn} = at;
 	const isMany = isForMany(roll);
+	const choose = targets.length ? isMany ? "More targets" : "Other target" : isMany ? "Choose targets" : "Choose target";
 	const by = session.fighter(roll.by);
 	return [
-		h("div", {class: "result-name"}, h("strong", {}, roll.name), by && h("span", {class: "hint"}, by.name)),
+		h("div", {class: "result-name"}, h("strong", {}, roll.name), h("span", {class: "hint"}, by?.name)),
 		!!roll.hit && drawHit(session, roll),
 		!!roll.damage.length && drawDamage(session, roll),
 		!!roll.save && h("div", {class: "result-save"}, h("strong", {}, `${ABILITY_NAMES[roll.save.ability]} save, DC ${roll.save.dc}`), h("span", {class: "hint"}, roll.hit ? "If it hits: read the text" : roll.save.isHalf ? "Half damage if saved" : "")),
 		h("div", {class: "result-for"},
 			!!targets.length && h("ul", {}, targets.map(it => drawTarget(session, roll, it))),
 			isOn && h("p", {class: "result-ask"}, glyph("bullseye"), targets.length ? "Click others, or again to leave one out" : isMany ? "Click everyone it is for" : "Click the target"),
-			h("div", {class: "result-more"},
-				isOn && !!targets.length && h("button", {"type": "button", "class": "button main", "data-key": "result/done", "onclick": () => endPicking(session)}, "Done"),
-				!isOn && h("button", {"type": "button", "class": "text-button", "data-key": "result/more", "onclick": () => { at.isPicking = true; session.show(); }}, isMany ? "More targets" : "Other target"),
+			canHaveTargets(roll) && (!isOn || targets.length > 0) && h("div", {class: "result-more"},
+				h("button", {"type": "button", "class": targets.length && !isOn ? "text-button" : "button main", "data-key": "result/pick", "title": "Key T", "onclick": () => togglePicking(session)}, isOn ? "Done" : [glyph("bullseye"), choose]),
 			),
 		),
 		iconButton("close", "Close (Esc)", () => closeRoll(session), {"data-key": "result/close"}),

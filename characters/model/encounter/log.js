@@ -1,0 +1,41 @@
+/**
+ * What happened in the fight, in `encounter.log`. An entry is one of
+ *   {id, round, turn, by, roll, results}  a roll, and what it did to its targets: [{id, name, verdict, save, amount, isDown}]. It has the id of the roll.
+ *   {id, round, turn, by, text}           anything else. With `isNote`, the DM wrote it
+ * `turn` is whose turn it was and `by` who did it, both as {id, name} or null, so that the log can still be read once they are gone.
+ */
+
+/** So that a long campaign doesn't slow down the page. Some are dropped at once, as each time the whole list moves. */
+const MOST = 400;
+const DROPPED = 100;
+
+const nameOf = it => it ? {id: it.id, name: it.name} : null;
+
+function write (encounter, {fighters, current}, {by = null, ...entry}) {
+	const {log, combat} = encounter;
+	log.push({round: combat?.round ?? null, turn: nameOf(current), by: nameOf(fighters.find(it => it.id === by)), ...entry});
+	if (log.length > MOST) log.splice(0, DROPPED);
+}
+
+/** Write a roll, or bring its entry up to date once it has targets. */
+export function logRoll (encounter, table, roll, results = []) {
+	const known = encounter.log.find(it => it.id === roll.id);
+	if (known) Object.assign(known, {roll, results});
+	else write(encounter, table, {id: roll.id, by: roll.by, roll, results});
+}
+
+export const logEvent = (encounter, table, text, more = {}) => write(encounter, table, {id: crypto.randomUUID(), text, ...more});
+
+/** Dice that nobody was hit by, and notes, change nothing in the fight. */
+const isHarmless = it => it.isNote || (!!it.roll && !it.results.length);
+
+/** The log after undo, `before` being the one from then: what changed nothing is still there. */
+export function keepHarmless (before, now) {
+	const kept = new Map(now.filter(isHarmless).map(it => [it.id, it]));
+	const log = before.map(it => {
+		const own = kept.get(it.id);
+		kept.delete(it.id);
+		return own ?? it;
+	});
+	return [...log, ...kept.values()];
+}
