@@ -2,6 +2,7 @@ import {Session} from "../session.js";
 import {buildEncounter} from "../model/encounter/build.js";
 import {describeCreature} from "../texts.js";
 import {hideToast, logError, toast} from "../../tools/shared/dom.js";
+import {layout} from "./layout.js";
 import {keepHarmless} from "../model/encounter/log.js";
 import {newEncounter} from "../model/encounter/encounter.js";
 import {readCreature} from "../model/creatures.js";
@@ -83,7 +84,7 @@ const booksOf = ({fighters}) => [...new Set(fighters.filter(it => it.ref).map(it
 /** Open an encounter, with what it needs. Null if there is none. Without internet, a creature of a book that isn't on the device shows as missing. */
 export async function pLoadEncounter (id, {isNew, books, pBooks, stores}) {
 	const [known] = await Promise.all([stores.encounter.pLoad(id), pBooks]);
-	const encounter = known ?? (isNew ? {...newEncounter(), id} : null);
+	const encounter = known ?? (isNew ? {...newEncounter(), id, folder: layout.folder ?? ""} : null);
 	if (!encounter) return null;
 	const [party] = await Promise.all([encounter.party && stores.party.pLoad(encounter.party), books.pLoadCreatures(booksOf(encounter)).catch(logError)]);
 	return new EncounterSession(encounter, {books, store: stores.encounter, parties: stores.party, party: party || null});

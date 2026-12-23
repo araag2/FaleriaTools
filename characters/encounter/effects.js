@@ -207,7 +207,7 @@ function openEffect (session, id, fighterId, anchor) {
 				h("button", {type: "button", class: "button danger", onclick: () => finish(file => endEffect(file, session.table, id))}, it.kind === "tag" ? "Remove" : it.on.length > 1 ? "End it for all" : "End it"),
 			),
 		];
-	}, {class: "effect-box is-open"});
+	}, {class: "effect-box is-one"});
 }
 
 /** The button to put something on a fighter. */

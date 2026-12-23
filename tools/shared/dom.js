@@ -65,7 +65,8 @@ function placeMenu (menu, anchor) {
 		const at = anchor.getBoundingClientRect();
 		const isBelow = at.bottom + Math.min(menu.offsetHeight, 300) + 8 < innerHeight || at.top < innerHeight / 2;
 		menu.style.maxHeight = `${(isBelow ? innerHeight - at.bottom : at.top) - 16}px`;
-		menu.style.left = `${Math.max(8, Math.min(at.left, document.documentElement.clientWidth - menu.offsetWidth - 8))}px`;
+		// The page is as wide as its body: next to that is the scrollbar
+		menu.style.left = `${Math.max(8, Math.min(at.left, document.body.offsetWidth - menu.offsetWidth - 8))}px`;
 		menu.style.top = isBelow ? `${at.bottom + 4}px` : `${at.top - menu.offsetHeight - 4}px`;
 	};
 	place();

@@ -6,6 +6,7 @@ import {followLinks, refreshDetails} from "./details.js";
 import {keepOnDevice} from "./install.js";
 import {newCharacter} from "./model/character.js";
 import {pLoadEncounter} from "./encounter/session.js";
+import {pShowEncounters} from "./encounter/home.js";
 import {pShowList} from "./list.js";
 import {paint} from "./looks.js";
 import {rollTextDice} from "./rolls.js";
@@ -71,7 +72,7 @@ async function pShow () {
 	session = null;
 	paint(root, "");
 	document.title = first ? "Faleria Encounters" : "Faleria Characters";
-	return pShowList(root, {kind: first ? "encounter" : "character", stores, go});
+	return first ? pShowEncounters(root, {stores, books, pBooks, go}) : pShowList(root, {stores, go});
 }
 
 async function pStart () {

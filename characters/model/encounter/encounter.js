@@ -1,3 +1,4 @@
+import {cleanPath, cleanTags} from "./library.js";
 import {newEntry, setArmor, setHitPoints, withChanges} from "./monster.js";
 
 /**
@@ -11,6 +12,7 @@ import {newEntry, setArmor, setHitPoints, withChanges} from "./monster.js";
  *     `used` says how often it used what: see uses.js.
  *     `initiative` is null until there is one. Among equals, the higher `tie` goes first.
  *     One that `isReserve` isn't in the fight yet. `hasCome` tells that it was in reserve when the fight started.
+ *   folder    where the DM keeps it, and `tags`: see library.js
  *   party     the id of the party that plays it
  *   combat    null until it starts: {round, turn}, with the id of whose turn it is
  *   effects   conditions, spells and tags, and `checks`, the saving throws that they ask for: see effects.js
@@ -26,6 +28,8 @@ export const newEncounter = () => ({
 	version: VERSION,
 	id: crypto.randomUUID(),
 	name: "",
+	folder: "",
+	tags: [],
 	party: null,
 	fighters: [],
 	combat: null,
@@ -41,7 +45,7 @@ const WRONG = "This file isn't a Faleria encounter.";
 export function readEncounter (json) {
 	if (json?.type !== "faleria-encounter" || !Array.isArray(json.fighters)) throw new Error(WRONG);
 	if (json.version > VERSION) throw new Error("This encounter was saved by a newer version of the app. Reload the app to update it.");
-	return {...newEncounter(), ...json, fighters: json.fighters.map(readFighter)};
+	return {...newEncounter(), ...json, folder: cleanPath(json.folder), tags: cleanTags(json.tags), fighters: json.fighters.map(readFighter)};
 }
 
 export const newFighter = (more = {}) => ({id: crypto.randomUUID(), side: "foe", name: null, nth: 1, ref: null, own: null, hero: null, changes: {}, damage: 0, temp: 0, initiative: null, tie: 0, used: {}, isReserve: false, hasCome: false, ...more});
