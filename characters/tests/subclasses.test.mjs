@@ -2,7 +2,7 @@ import {applyFeature, canUse, enterCombat, isRenewing, leftOf, setUsed, takeForm
 import {make, sheetOf, worn} from "./help.mjs";
 import assert from "node:assert/strict";
 import {books} from "./site.mjs";
-import {readCreature} from "../model/summons.js";
+import {readCreature} from "../model/creatures.js";
 import {readSpellDice, bonusesOn} from "../model/spellcasting.js";
 import {test} from "node:test";
 

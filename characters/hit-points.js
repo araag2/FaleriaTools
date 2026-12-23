@@ -1,5 +1,5 @@
-import {glyph} from "../view.js";
-import {h, pAsk} from "../../tools/shared/dom.js";
+import {glyph} from "./view.js";
+import {h, pAsk} from "../tools/shared/dom.js";
 
 /** Hit points, of the character and of the creatures it summoned. */
 

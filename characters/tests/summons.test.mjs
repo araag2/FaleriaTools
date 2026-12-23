@@ -1,4 +1,5 @@
-import {abilityRows, addMember, changeCreature, creaturesIn, hurt, isSummoning, memberName, newCreature, pointsLeft, readCreature, readMounts, removeMember, setMount, summon, typeOf} from "../model/summons.js";
+import {addMember, changeCreature, creaturesIn, hurt, isSummoning, memberName, pointsLeft, readMounts, removeMember, setMount, summon} from "../model/summons.js";
+import {abilityRows, newCreature, readCreature, typeOf} from "../model/creatures.js";
 import {applyDeathSave, castSpell, setHeroDice, spendHeroDie, takeRest} from "../model/play.js";
 import {canGoIn, equip} from "../model/slots.js";
 import {end, passRounds} from "../model/lasting.js";

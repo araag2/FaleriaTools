@@ -2,7 +2,8 @@ import {applyFeature, canUse, castSpell, getUsableSlots, leaveForm, leftOf, next
 import {endInfusion, infuse} from "../model/infusions.js";
 import {make, pickAll, sheetOf, worn} from "./help.mjs";
 import {movementOf, ride, setWayToMove, startCombat} from "../model/round.js";
-import {readCreature, summon} from "../model/summons.js";
+import {readCreature} from "../model/creatures.js";
+import {summon} from "../model/summons.js";
 import assert from "node:assert/strict";
 import {books} from "./site.mjs";
 import {canBecome} from "../model/shape.js";

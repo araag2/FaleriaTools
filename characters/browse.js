@@ -1,7 +1,7 @@
-import {bookShort, entriesOf, factsOf, pageOf, toText} from "../texts.js";
-import {factList, linkButton, searchInput} from "../view.js";
-import {h, icon} from "../../tools/shared/dom.js";
-import {showDetails} from "../details.js";
+import {bookShort, entriesOf, factsOf, pageOf, toText} from "./texts.js";
+import {factList, linkButton, searchInput} from "./view.js";
+import {h, icon} from "../tools/shared/dom.js";
+import {showDetails} from "./details.js";
 
 /** A list of the books to add things from: search, read, and add as many as needed. */
 

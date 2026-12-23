@@ -51,7 +51,7 @@ export function showSheet (root, session, {go, id}) {
 			!ui.isArranging && ["Arrange cards and tabs", () => arrange(true)],
 			!!session.character.levels.length && [`Take back level ${session.character.levels.length}`, () => takeLevelBack(session)],
 			!session.sheet.spellcasting.sources.length && ["Add a spell", () => addSpells(session)],
-			[session.character.view.isRollOff ? "Roll dice by tapping numbers" : "Don't roll dice in the app", () => session.look(view => { view.isRollOff = !view.isRollOff; })],
+			[session.isRollOff ? "Roll dice by tapping numbers" : "Don't roll dice in the app", () => session.look(view => { view.isRollOff = !view.isRollOff; })],
 			["Export as a file", () => session.store.pExport(id)],
 			["How it works", showGuide],
 		], {class: "icon-button", title: "More", ariaLabel: "More"}),

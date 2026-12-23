@@ -1,7 +1,7 @@
 import {h, toast} from "../../tools/shared/dom.js";
 import {hitDiceLeft, hitPointsOf, spendHitDie, takeRest} from "../model/play.js";
 import {averageOf} from "../model/rules.js";
-import {drawPips} from "./uses.js";
+import {drawPips} from "../uses.js";
 import {glyph, signed} from "../view.js";
 import {goBack, showDetails} from "../details.js";
 import {rollDice} from "../model/dice.js";

@@ -1,6 +1,6 @@
-import {RESTS} from "../model/bonuses.js";
-import {h, pAskText} from "../../tools/shared/dom.js";
-import {setUsed} from "../model/play.js";
+import {RESTS} from "./model/bonuses.js";
+import {h, pAskText} from "../tools/shared/dom.js";
+import {setUsed} from "./model/play.js";
 
 /** What can be used a number of times: tap a point to use it, or an empty one to get it back. */
 

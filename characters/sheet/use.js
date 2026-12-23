@@ -7,7 +7,6 @@ import {rollAmount, rollTotal} from "../rolls.js";
 
 /** On the Round tab, doing something starts the combat. */
 export const isInCombat = ({character}) => !!character.state.combat || character.view.tab === "round";
-const isRollOff = ({character}) => !!character.view.isRollOff;
 
 /** `unit` is what it takes, such as "bonus", and `fn(character)` what else changes. */
 export function use (session, {unit, name, note}, fn = null) {
@@ -25,7 +24,7 @@ export function use (session, {unit, name, note}, fn = null) {
 export function attack (session, id, {unit = null} = {}) {
 	const {name, unit: usual, hit, critical} = attackOf(session, id);
 	use(session, {unit: unit ?? usual, name});
-	if (!isRollOff(session)) rollTotal(session, name, hit, {bestFrom: critical.from, next: {label: "Damage", fn: isCritical => rollDamage(session, id, {isCritical})}});
+	if (!session.isRollOff) rollTotal(session, name, hit, {bestFrom: critical.from, next: {label: "Damage", fn: isCritical => rollDamage(session, id, {isCritical})}});
 }
 const attackOf = ({sheet}, id) => sheet.attacks.find(it => it.id === id);
 
@@ -81,7 +80,7 @@ export function useFeature (session, feature, fn = null) {
 		if (isAtOnce) HEALING[feature.dice.is][1](it, session, Number(feature.dice.dice));
 	});
 	if (isAtOnce) toast(`${name}: ${describeDice(feature)}.`, ["Undo", () => session.undo()]);
-	else if (isNow && !isRollOff(session)) rollFeature(session, feature);
+	else if (isNow && !session.isRollOff) rollFeature(session, feature);
 }
 
 /** "2 focus points", "1 to 9 sorcery points", or "a spell slot of level 2 or higher" */

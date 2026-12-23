@@ -1,42 +1,46 @@
+import {HERO_DIE, spendHeroDie} from "./model/play.js";
+import {addResult, isInRound} from "./model/round.js";
 import {build} from "./model/build.js";
+import {rollDice} from "./model/dice.js";
 
 const MAX_UNDO = 50;
 
 /**
- * The character that is open. Everything changes through `change`: it works out the sheet again, saves, and tells the page.
+ * The file that is open, such as a character. Everything changes through `change`: it works out what follows from the file, saves, and tells the page.
  * `ui` is what the page has to remember while it is drawn again, such as what is typed in a search. It isn't saved.
+ * Each kind of file has its own class, with `work(file)`: what is shown, such as the sheet. It has a `title` for the list of files.
  */
 export class Session {
 	ui = {};
 	#before = [];
 	#typingIn = null;
 
-	constructor (character, {books, store, onChange}) {
-		Object.assign(this, {character, books, store, onChange});
+	constructor (file, {books, store, onChange = () => {}}) {
+		Object.assign(this, {file, books, store, onChange});
 		this.refresh();
 	}
 
-	/** Work out the sheet again, for example once more of the books is loaded. */
-	refresh () { this.sheet = build(this.character, this.books); }
+	/** Work out everything again, for example once more of the books is loaded. */
+	refresh () { this.result = this.work(this.file); }
 
 	/** `key` names the input that is typed in: that counts as one change, and only parts of the page that don't hold it are drawn again. */
 	change (fn, {key = null} = {}) {
-		if (!key || key !== this.#typingIn) this.#before.push(structuredClone(this.character));
+		if (!key || key !== this.#typingIn) this.#before.push(structuredClone(this.file));
 		if (this.#before.length > MAX_UNDO) this.#before.shift();
 		this.#typingIn = key;
-		fn(this.character);
+		fn(this.file);
 		this.#update({isTyping: !!key});
 	}
 
 	/** Add to the last change, such as what the dice said: undo takes back both together. */
 	amend (fn) {
-		fn(this.character);
+		fn(this.file);
 		this.#update({isTyping: false});
 	}
 
-	/** Change how the player looks at the sheet, such as which tab is open: `fn(view)`. Undo leaves it as it is. */
+	/** Change how the user looks at it, such as which tab is open: `fn(view)`. Undo leaves it as it is. */
 	look (fn) {
-		fn(this.character.view);
+		fn(this.file.view);
 		this.#update({isTyping: false});
 	}
 
@@ -44,16 +48,32 @@ export class Session {
 
 	undo () {
 		if (!this.canUndo) return;
-		this.character = {...this.#before.pop(), view: this.character.view};
+		this.file = {...this.#before.pop(), view: this.file.view};
 		this.#typingIn = null;
 		this.#update({isTyping: false});
 	}
 
 	#update (how) {
 		this.refresh();
-		this.store.save(this.character, this.sheet.title);
+		this.store.save(this.file, this.result.title);
 		this.onChange(how);
 	}
+
+	/* ----- For rolls.js ----- */
+
+	/** Whether the user has real dice, and only wants to see the numbers. */
+	get isRollOff () { return !!this.file.view.isRollOff; }
+	/** How many hero dice can be added to a roll. */
+	get heroDice () { return 0; }
+	/** Keep what the dice said about something, if there is a place for it. */
+	record () {}
+}
+
+/** The character that is open, with its sheet. */
+export class CharacterSession extends Session {
+	work (character) { return build(character, this.books); }
+	get character () { return this.file; }
+	get sheet () { return this.result; }
 
 	/** Store what is picked for a choice. */
 	pick (id, values) {
@@ -61,5 +81,17 @@ export class Session {
 			if (values.length) picks[id] = values;
 			else delete picks[id];
 		});
+	}
+
+	get heroDice () { return this.character.state.heroDice; }
+	/** Spend a hero die: gives what it rolled. */
+	rollHeroDie () {
+		this.change(spendHeroDie);
+		return rollDice(HERO_DIE);
+	}
+
+	/** In combat, the log has the result of what was used. */
+	record (name, result) {
+		if (isInRound(this.character, name)) this.amend(it => addResult(it, name, result));
 	}
 }

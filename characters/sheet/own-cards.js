@@ -2,7 +2,7 @@ import {RESTS} from "../model/bonuses.js";
 import {areaOf, selectField, textField} from "./forms.js";
 import {drawAttack} from "./actions.js";
 import {changeCard} from "../model/layout.js";
-import {describeUses, drawStepper, drawUses, pAskLeft} from "./uses.js";
+import {describeUses, drawStepper, drawUses, pAskLeft} from "../uses.js";
 import {drawFeature, shownFeatures} from "./features.js";
 import {drawItem} from "./items.js";
 import {allSpells, drawSpellRow} from "./spells.js";

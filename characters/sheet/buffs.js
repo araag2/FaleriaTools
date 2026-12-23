@@ -6,7 +6,7 @@ import {factList, glyph, searchInput} from "../view.js";
 import {gainTemporary, startBuff} from "../model/play.js";
 import {goBack, showDetails} from "../details.js";
 import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js";
-import {drawStepper} from "./uses.js";
+import {drawStepper} from "../uses.js";
 import {symbol} from "../../tools/shared/symbols.js";
 
 /** Buffs: what helps or hinders the character for a while. They are turned on from a list, and are shown at the top of the sheet. */

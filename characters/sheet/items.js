@@ -6,7 +6,7 @@ import {bookShort, pageOf} from "../texts.js";
 import {lookFields, ownGlyph, paint} from "../looks.js";
 import {canWear} from "../model/summons.js";
 import {colored} from "../../tools/shared/symbols.js";
-import {drawStepper, drawUses} from "./uses.js";
+import {drawStepper, drawUses} from "../uses.js";
 import {entryDetails, entrySubtitle, goBack, showDetails} from "../details.js";
 import {drawBar} from "./use.js";
 import {glyph} from "../view.js";
@@ -14,7 +14,7 @@ import {makeDraggable} from "../drag.js";
 import {h, icon, menuButton, toast} from "../../tools/shared/dom.js";
 import {infuseMenu} from "./infusions.js";
 import {markButtons, marksOf} from "./weapons.js";
-import {showBrowser} from "./browse.js";
+import {showBrowser} from "../browse.js";
 
 /** The inventory: what is carried, coins, and adding, changing and making items. What is worn is in equipment.js. */
 

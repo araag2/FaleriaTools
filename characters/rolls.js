@@ -1,9 +1,7 @@
 import {colored, symbol} from "../tools/shared/symbols.js";
-import {addResult, isInRound} from "./model/round.js";
-import {HERO_DIE, spendHeroDie} from "./model/play.js";
 import {glyph, signed} from "./view.js";
 import {h, iconButton} from "../tools/shared/dom.js";
-import {rollDice} from "./model/dice.js";
+import {keptOf, rollD20, rollDice} from "./model/dice.js";
 import {showNumber} from "./details.js";
 
 /** Rolling dice: the result stays at the bottom of the page for a while, with what can follow, such as advantage or the damage. */
@@ -40,8 +38,6 @@ function show ({label, total, rolls, plus, type = null, isBest = false, isWorst 
 	hideLater();
 }
 
-const d20 = () => rollDice("1d20").rolls[0];
-
 /**
  * Roll a check, save or attack, with `plusDice` such as " + 1d4", and with advantage or disadvantage as the `mode`.
  * `next(isCritical)` rolls what follows, such as the damage: {label, fn}. `onTotal(total, value)` gets the result and the number on the die, again after each change of it.
@@ -51,7 +47,7 @@ export function rollCheck (label, bonus, {next = null, plusDice = "", mode: usua
 	const more = rollDice(plusDice);
 	let hero = null;
 	const draw = (dice, mode) => {
-		const kept = dice.reduce((best, it) => (mode === "Disadvantage" ? it.value < best.value : it.value > best.value) ? it : best);
+		const kept = keptOf(dice, mode);
 		const isBest = kept.value >= bestFrom;
 		const total = Math.max(kept.value, least) + bonus + more.total + (hero?.total ?? 0);
 		show({
@@ -62,10 +58,9 @@ export function rollCheck (label, bonus, {next = null, plusDice = "", mode: usua
 			isBest,
 			isWorst: kept.value === 1,
 			actions: [
-				...(mode ? [[`Without ${mode.toLowerCase()}`, () => draw(dice.slice(0, 1), null)]] : ["Advantage", "Disadvantage"].map(it => [it, () => draw([dice[0], d20()], it)])),
-				session?.character.state.heroDice > 0 && !hero && ["Hero die", () => {
-					hero = rollDice(HERO_DIE);
-					session.change(spendHeroDie);
+				...(mode ? [[`Without ${mode.toLowerCase()}`, () => draw(dice.slice(0, 1), null)]] : ["Advantage", "Disadvantage"].map(it => [it, () => draw([dice[0], rollD20()], it)])),
+				session?.heroDice > 0 && !hero && ["Hero die", () => {
+					hero = session.rollHeroDie();
 					draw(dice, mode);
 				}],
 				next && [isBest ? `Critical ${next.label}` : next.label, () => next.fn(isBest)],
@@ -73,16 +68,11 @@ export function rollCheck (label, bonus, {next = null, plusDice = "", mode: usua
 		});
 		onTotal(total, kept.value);
 	};
-	draw(usualMode ? [d20(), d20()] : [d20()], usualMode);
-}
-
-/** Keep a result in the log of the combat, if this was used in it. */
-function record (session, name, result) {
-	if (isInRound(session.character, name)) session.amend(it => addResult(it, name, result));
+	draw(usualMode ? [rollD20(), rollD20()] : [rollD20()], usualMode);
 }
 
 /** Roll a number of the sheet (a Total), with the dice and the advantage that come with it. */
-export const rollTotal = (session, label, total, opts = {}) => rollCheck(label, total.value, {session, plusDice: total.plusDice, mode: total.mode, least: total.least, onTotal: hit => record(session, label, {hit}), ...opts});
+export const rollTotal = (session, label, total, opts = {}) => rollCheck(label, total.value, {session, plusDice: total.plusDice, mode: total.mode, least: total.least, onTotal: hit => session.record(label, {hit}), ...opts});
 
 /** Roll damage, healing or any other dice. `actions` are what can follow, as [label, fn(total)], and `more` are dice that a critical hit doesn't double. */
 export function rollAmount (session, label, dice, {type = null, isCritical = false, more = null, actions = []} = {}) {
@@ -97,13 +87,13 @@ export function rollAmount (session, label, dice, {type = null, isCritical = fal
 		type,
 		actions: [...actions.map(([txt, fn]) => [txt, () => { close(); fn(total); }]), ["Again", () => rollAmount(session, label, dice, {type, isCritical, more, actions})]],
 	});
-	if (session) record(session, label, {damage: total, type});
+	session?.record(label, {damage: total, type});
 	return total;
 }
 
 /** A number that rolls when it is tapped, or shows where it comes from if the player doesn't roll in the app. `roll` does more than rolling. */
 export function checkButton (session, label, get, {key, roll = null, ...opts} = {}) {
-	const {isRollOff} = session.character.view;
+	const {isRollOff} = session;
 	const total = get(session.sheet);
 	return h("button", {
 		"type": "button",
@@ -122,7 +112,7 @@ export function diceButton (session, label, dice, {type = null, isHealing = fals
 		"class": `roll-button is-dice ${isHealing ? "is-healing" : ""}`,
 		"title": type ? `${label}: ${type} damage` : label,
 		"data-key": `dice/${label}/${dice}`,
-		"onclick": () => { if (!session.character.view.isRollOff) roll(); },
+		"onclick": () => { if (!session.isRollOff) roll(); },
 	}, dice, sign);
 	return type ? colored(el, "damage", type) : el;
 }

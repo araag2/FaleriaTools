@@ -1,23 +1,24 @@
-import {abilityRows, addMember, canRide, canWear, changeCreature, creaturesIn, hurt, isSteed, isSummoning, memberName, newCreature, pointsLeft, readCreature, readMounts, removeMember, setMount, summon, typeOf} from "../model/summons.js";
+import {DAMAGES, TYPES, drawAbilities, drawPart, drawSkills, drawToken} from "../creature.js";
+import {addMember, canRide, canWear, changeCreature, creaturesIn, hurt, isSteed, isSummoning, memberName, pointsLeft, readMounts, removeMember, setMount, summon} from "../model/summons.js";
 import {areaField, textField} from "./forms.js";
 import {bookShort, factsOf, linkToCreature, shortSpell, speedOf, statBlock, subtitleOf, toText, tokenOf} from "../texts.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
-import {DAMAGE, HEAL, drawHitPointBar, pAskAmount} from "./hit-points.js";
+import {DAMAGE, HEAL, drawHitPointBar, pAskAmount} from "../hit-points.js";
 import {applyFeature, leaveForm, takeForm} from "../model/play.js";
 import {canBecome} from "../model/shape.js";
 import {describeRounds, end, roundsOf} from "../model/lasting.js";
 import {ride, riddenBy} from "../model/round.js";
-import {factList, glyph, portrait, segments, signed} from "../view.js";
+import {factList, glyph, segments, signed} from "../view.js";
+import {newCreature, readCreature, typeOf} from "../model/creatures.js";
 import {goBack, pShowLink, showDetails, showNumber} from "../details.js";
 import {h, icon, iconButton, logError, menuButton, toast} from "../../tools/shared/dom.js";
 import {rollAmount, rollCheck, rollTotal} from "../rolls.js";
-import {DAMAGE_TYPES} from "../model/equipment.js";
 import {drawGear} from "./equipment.js";
 import {drawGroup, shownFeatures} from "./features.js";
-import {drawStepper} from "./uses.js";
+import {drawStepper} from "../uses.js";
 import {manualFor} from "../books.js";
-import {ABILITY_NAMES, sentence} from "../model/rules.js";
-import {showBrowser} from "./browse.js";
+import {sentence} from "../model/rules.js";
+import {showBrowser} from "../browse.js";
 import {attack, use} from "./use.js";
 import {useMark} from "../marks.js";
 
@@ -72,8 +73,6 @@ function bring (session, creature, {count = 1, origin = null, isMount = false} =
 	session.change(it => summon(it, creature, {count, isMount, ...spell && {spell: spell.name, left: roundsOf(spell), isMine: shortSpell(spell).isConcentration}}));
 	toast(`${creature.name}${count > 1 ? ` × ${count}` : ""} ${count > 1 ? "are" : "is"} here.`, ["Undo", () => session.undo()], session.character.view.tab !== "summons" && ["Show", () => openTab(session)]);
 }
-
-const TYPES = ["aberration", "beast", "celestial", "construct", "dragon", "elemental", "fey", "fiend", "giant", "humanoid", "monstrosity", "ooze", "plant", "undead"];
 
 const OWN = "Your spells and features";
 const USUAL = "Usual mounts";
@@ -210,8 +209,6 @@ export function summonWith (session, cast) {
 
 /* ----- Changing one ----- */
 
-const DAMAGES = [[null, "No type"], ...Object.values(DAMAGE_TYPES).sort().map(it => [it, sentence(it)])];
-
 function showForm (session, id) {
 	const find = () => session.character.state.summons.find(it => it.id === id);
 	const set = fn => (character, val) => changeCreature(character, id, it => fn(it, val));
@@ -253,12 +250,6 @@ function showForm (session, id) {
 /* ----- Rolling for one ----- */
 
 const total = value => ({value, plusDice: "", mode: null});
-const isRollOff = ({character}) => !!character.view.isRollOff;
-
-/** A number that rolls, or only the number if the player doesn't roll in the app. */
-const rollButton = (session, label, value, roll) => isRollOff(session)
-	? h("b", {class: "roll-button"}, signed(value))
-	: h("button", {"type": "button", "class": "roll-button", "title": `Roll ${label}`, "data-key": `roll/${label}`, "onclick": roll}, signed(value));
 
 const labelOf = (creature, part) => `${creature.name}: ${part.name}`;
 
@@ -273,20 +264,17 @@ function rollDamage (session, creature, part, {isCritical = false, at = 0} = {})
 function act (session, creature, part) {
 	if (creature.isForm && part.hit != null) return attack(session, part.id);
 	use(session, {unit: "summon", name: labelOf(creature, part)});
-	if (isRollOff(session)) return;
+	if (session.isRollOff) return;
 	if (part.hit != null) rollTotal(session, labelOf(creature, part), total(part.hit), {session: null, next: part.damage && {label: "Damage", fn: isCritical => rollDamage(session, creature, part, {isCritical})}});
 	else if (part.damage) rollDamage(session, creature, part);
 }
 
-const drawSave = ({save: {ability, dc}}) => colored(h("span", {class: "save-chip", title: `The target makes a ${ABILITY_NAMES[ability]} save against ${dc}`}, ability.toUpperCase(), h("b", {}, dc)), "ability", ABILITY_NAMES[ability]);
-
-function drawDamage (session, creature, part) {
-	return part.damage.map(({dice, type}, at) => {
-		const sign = type && symbol("damage", type);
-		const el = isRollOff(session) ? h("b", {class: "roll-button is-dice"}, dice, sign) : h("button", {"type": "button", "class": "roll-button is-dice", "title": `Roll the damage of ${part.name}`, "data-key": `dice/${part.id}/${at}`, "onclick": () => rollDamage(session, creature, part, {at})}, dice, sign);
-		return type ? colored(el, "damage", type) : el;
-	});
-}
+/** What a tap on its numbers does, or null if the player doesn't roll in the app. */
+const playOf = (session, creature) => session.isRollOff ? null : {
+	check: (name, bonus) => rollCheck(`${creature.name}: ${name}`, bonus),
+	use: part => act(session, creature, part),
+	damage: (part, at) => rollDamage(session, creature, part, {at}),
+};
 
 /* ----- Riding ----- */
 
@@ -334,56 +322,19 @@ function drawMember (session, creature, member) {
 	);
 }
 
-function drawAbilities (session, creature) {
-	const roll = (label, value) => rollButton(session, `${creature.name}: ${label}`, value, () => rollCheck(`${creature.name}: ${label}`, value));
-	const bonus = session.sheet.gear[creature.id].save;
-	return h("div", {class: "summon-abilities"}, abilityRows(creature).map(({save: own, ...it}) => ({...it, save: own + bonus})).map(({id, name, check, save}) => colored(h("div", {class: "ability"},
-		h("span", {class: "ability-name", title: name}, id.toUpperCase()),
-		roll(name, check),
-		h("div", {class: `ability-save ${save === check ? "" : "is-proficient"}`}, h("span", {}, "Save"), roll(`${name} save`, save)),
-	), "ability", name)));
-}
-
-function drawPart (session, creature, part) {
-	const open = session.ui.openParts ??= new Set();
-	const el = h("div", {class: "feature"});
-	const text = () => h("div", {class: "feature-text"}, toText(part.entries));
-	const button = h("button", {"type": "button",
-		"class": "line-main",
-		"ariaExpanded": `${open.has(part.id)}`,
-		"data-key": `part/${part.id}`,
-		"disabled": !part.entries.length,
-		"onclick": () => {
-			const shown = el.querySelector(".feature-text");
-			if (shown) shown.remove();
-			else el.append(text());
-			open[shown ? "delete" : "add"](part.id);
-			button.ariaExpanded = `${!shown}`;
-		}}, !!part.entries.length && icon("open"), h("span", {class: "line-name"}, part.name));
-	el.append(h("div", {class: "line"},
-		button,
-		!!part.save && drawSave(part),
-		part.hit != null && rollButton(session, labelOf(creature, part), part.hit, () => act(session, creature, part)),
-		!!part.damage && drawDamage(session, creature, part),
-	));
-	if (open.has(part.id)) el.append(text());
-	return el;
-}
-
 function drawCreature (session, creature) {
-	const {id, name, ref, type, kind, picture, speed, spell, left, isMine, isMount, isForm, note, members, skills, facts} = creature;
+	const {id, name, ref, type, kind, speed, spell, left, isMine, isMount, isForm, note, members, facts} = creature;
 	const gear = session.sheet.gear[id];
 	const {ac, speed: walking} = isForm ? {ac: session.sheet.ac, speed: session.sheet.speeds.walk} : gear;
 	const parts = [...gear.attacks, ...creature.parts];
 	const number = (title, get) => showNumber(session, `${name}: ${title}`, sheet => isForm ? get({ac: sheet.ac, speed: sheet.speeds.walk}) : get(sheet.gear[id] ?? {}), {isPlain: true});
 	const isTied = isMine && session.character.state.concentration === spell;
 	const units = [...new Set(parts.map(it => it.unit))];
-	const badge = h("span", {class: "summon-token"}, picture ? portrait(picture, name) : symbol("creature", type ?? "") ?? glyph("sparkles"));
-	// Without the picture, for example offline, its letters are there
-	badge.querySelector("img")?.addEventListener("error", () => badge.replaceChildren(portrait(null, name)));
+	const play = playOf(session, creature);
+	const open = session.ui.openParts ??= new Set();
 	return colored(h("section", {class: "card summon"},
 		h("header", {class: "summon-head"},
-			badge,
+			drawToken(creature, glyph("sparkles")),
 			h("div", {},
 				h("h2", {}, name, members.length > 1 && h("small", {}, ` × ${members.length}`)),
 				(isMount || isForm || !!kind) && h("p", {class: "hint"}, isMount && h("b", {class: "mount-mark"}, glyph("horse-saddle"), "Mount"), isForm && h("b", {class: "mount-mark"}, glyph("paw"), "Your form"), kind),
@@ -407,10 +358,10 @@ function drawCreature (session, creature) {
 			h("button", {type: "button", title: "Where it comes from", onclick: () => number("speed", it => it.speed)}, glyph("person-running"), `${speed}`.replace(/\d+/, walking.value)),
 			isMount && rideButton(session, creature),
 		),
-		!isForm && drawAbilities(session, creature),
+		!isForm && drawAbilities(creature, play, {bonus: gear.save}),
 		(canWear(creature) || !!Object.keys(gear.slots).length) && drawGroup(session, `gear/${id}`, "Equipment", Object.values(gear.slots).flat().length || "", () => drawGear(session, creature), {isOpen: isMount || !!Object.keys(gear.slots).length}),
-		units.map(unit => h("div", {class: "part"}, h("h3", {}, useMark(unit)), parts.filter(it => it.unit === unit).map(it => drawPart(session, creature, it)))),
-		!isForm && !!Object.keys(skills).length && h("div", {class: "summon-skills"}, Object.entries(skills).map(([skill, value]) => h("span", {}, sentence(skill), rollButton(session, `${name}: ${sentence(skill)}`, value, () => rollCheck(`${name}: ${sentence(skill)}`, value))))),
+		units.map(unit => h("div", {class: "part"}, h("h3", {}, useMark(unit)), parts.filter(it => it.unit === unit).map(it => drawPart(creature, it, play, open)))),
+		!isForm && drawSkills(creature, play),
 		!!facts?.length && factList(facts),
 		!!note && h("p", {class: "own-note"}, note),
 	), "creature", type);

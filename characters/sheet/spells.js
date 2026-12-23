@@ -9,10 +9,10 @@ import {goBack, showDetails, showEntry, showNumber} from "../details.js";
 import {h, icon, menuButton, toast} from "../../tools/shared/dom.js";
 import {describeCost, drawBar, isInCombat, use} from "./use.js";
 import {ABILITY_NAMES, spellLevelName} from "../model/rules.js";
-import {drawPips, drawStepper, pAskLeft} from "./uses.js";
+import {drawPips, drawStepper, pAskLeft} from "../uses.js";
 import {bonusesOn, costOf, readSpellDice} from "../model/spellcasting.js";
 import {refOf} from "../model/character.js";
-import {showBrowser} from "./browse.js";
+import {showBrowser} from "../browse.js";
 import {showBuffs} from "./buffs.js";
 import {glyph} from "../view.js";
 import {spellMarks} from "../marks.js";
@@ -46,7 +46,7 @@ export const diceOf = ({sheet, books}, {ent, level}, source, slotLevel = level) 
 
 function cast (session, spell, source, {slot, use: own, isRitual}) {
 	const {ent} = spell;
-	const {state, view} = session.character;
+	const {state} = session.character;
 	const before = state.concentration;
 	const {isConcentration, unit} = shortSpell(ent);
 	const buffs = buffsOf(ent.name).map(it => ({...it, left: roundsOf(ent)}));
@@ -65,9 +65,9 @@ function cast (session, spell, source, {slot, use: own, isRitual}) {
 		["Undo", () => session.undo()],
 		!isSelf && !!buffs.length && ["Buff yourself", () => buffs.length > 1 || buffs[0].pick ? showBuffs(session, {search: buffs[0].spell ?? ent.name, isMine: true}) : session.change(it => start(it, buffs[0]))],
 		!!summons && !summons.isMain && ["Summon", summons.open],
-		!!dice && !ent.spellAttack && !view.isRollOff && [`Roll ${dice.dice}`, () => rollDamage(false)],
+		!!dice && !ent.spellAttack && !session.isRollOff && [`Roll ${dice.dice}`, () => rollDamage(false)],
 	);
-	if (ent.spellAttack?.length && !view.isRollOff) rollTotal(session, ent.name, source.attack, {next: dice && !dice.isHealing ? {label: "Damage", fn: rollDamage} : null});
+	if (ent.spellAttack?.length && !session.isRollOff) rollTotal(session, ent.name, source.attack, {next: dice && !dice.isHealing ? {label: "Damage", fn: rollDamage} : null});
 	if (summons?.isMain) summons.open();
 }
 

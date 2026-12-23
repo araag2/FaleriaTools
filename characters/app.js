@@ -8,7 +8,7 @@ import {pShowList} from "./list.js";
 import {paint} from "./looks.js";
 import {newCharacter} from "./model/character.js";
 import {rollTextDice} from "./rolls.js";
-import {Session} from "./session.js";
+import {CharacterSession} from "./session.js";
 import {showSheet} from "./sheet/sheet.js";
 import {Store} from "./store.js";
 
@@ -17,7 +17,7 @@ import {Store} from "./store.js";
  */
 
 const root = document.body;
-const store = new Store();
+const store = new Store("character");
 const books = new Books();
 const pBooks = books.pLoad();
 /** The open character. */
@@ -37,7 +37,7 @@ async function pShow () {
 		const [character] = await Promise.all([store.pLoad(id), pBooks]);
 		if (!character && view !== "create") return go();
 		if (location.hash.slice(1).split("/")[0] !== id) return; // the user went elsewhere meanwhile
-		session = new Session(character ?? {...newCharacter(), id, levels: [{class: null}]}, {books, store, onChange: () => {}});
+		session = new CharacterSession(character ?? {...newCharacter(), id, levels: [{class: null}]}, {books, store});
 	}
 	const show = {create: showCreator, level: showLevelUp}[view] ?? showSheet;
 	const draw = show(root, session, {step, go, id});

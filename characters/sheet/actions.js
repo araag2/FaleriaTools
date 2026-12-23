@@ -6,7 +6,7 @@ import {TURN} from "../model/round.js";
 import {attack, rollDamage} from "./use.js";
 import {markButtons, marksOf} from "./weapons.js";
 import {drawSpellRow} from "./spells.js";
-import {drawUses} from "./uses.js";
+import {drawUses} from "../uses.js";
 import {shortSpell, toText} from "../texts.js";
 import {showItem} from "./items.js";
 import {signed} from "../view.js";

@@ -18,7 +18,7 @@ import {mountsOf, rideOn, summonActs} from "./summons.js";
 import {castButton, diceOf} from "./spells.js";
 import {drawDice, featuresFor, startFeature, usingNotes} from "./features.js";
 import {typeOf} from "../model/equipment.js";
-import {describeUses} from "./uses.js";
+import {describeUses} from "../uses.js";
 
 /** The Round tab: what the character can do this turn, what is used up, and what happened in each round. */
 
@@ -96,7 +96,7 @@ function useUp (session, item) {
 		if (item.count > 1) changeItem(it, session.sheet, item.id, own => { own.count--; });
 		else removeItem(it, session.sheet, item.id);
 	});
-	if (dice && !session.character.view.isRollOff) rollAmount(session, item.name, dice, {actions: isHealing ? [["Heal yourself", total => session.change(it => heal(it, session.sheet, total))]] : []});
+	if (dice && !session.isRollOff) rollAmount(session, item.name, dice, {actions: isHealing ? [["Heal yourself", total => session.change(it => heal(it, session.sheet, total))]] : []});
 }
 const itemWays = session => [
 	...session.sheet.items.filter(it => ["P", "SC"].includes(typeOf(it))).map(item => ({item, note: item.count > 1 ? `${item.count} left` : "The last one", label: "Use", fn: () => useUp(session, item)})),
@@ -256,12 +256,12 @@ export const roundBar = {
 					class: "button main",
 					onclick: () => {
 						const {initiative} = session.sheet;
-						if (session.character.view.isRollOff) begin(session);
+						if (session.isRollOff) begin(session);
 						else {
 							begin(session);
 							rollCheck("Initiative", initiative.value, {session, plusDice: initiative.plusDice, mode: initiative.mode, onTotal: total => session.amend(it => { if (it.state.combat) it.state.combat.initiative = total; })});
 						}
-					}}, glyph("dice-d20"), session.character.view.isRollOff ? "Start combat" : "Roll initiative"),
+					}}, glyph("dice-d20"), session.isRollOff ? "Start combat" : "Roll initiative"),
 			),
 		] : [
 			h("div", {class: "round-number"}, h("span", {}, "Round"), h("strong", {}, combat.round), combat.initiative !== null && h("span", {class: "hint"}, `Initiative ${combat.initiative}`)),

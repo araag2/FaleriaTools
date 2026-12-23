@@ -33,3 +33,7 @@ export function rollDice (txt, {isCritical = false, random = Math.random} = {}) 
 	const rolls = dice.flatMap(({count, faces, sign}) => Array.from({length: count * (isCritical ? 2 : 1)}, () => ({faces, value: sign * (1 + Math.floor(random() * faces))})));
 	return {total: rolls.reduce((sum, it) => sum + it.value, plus), rolls, plus};
 }
+
+export const rollD20 = (random = Math.random) => ({faces: 20, value: 1 + Math.floor(random() * 20)});
+/** The d20 that counts: the higher one with advantage, the lower one with disadvantage. */
+export const keptOf = (dice, mode) => dice.reduce((best, it) => (mode === "Disadvantage" ? it.value < best.value : it.value > best.value) ? it : best);

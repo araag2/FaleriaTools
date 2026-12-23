@@ -4,10 +4,10 @@ import {checkButton, rollAmount, rollCheck, rollTotal} from "../rolls.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
 import {glyph, portrait, signed} from "../view.js";
 import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js";
-import {DAMAGE, HEAL, drawHitPointBar, pAskAmount} from "./hit-points.js";
+import {DAMAGE, HEAL, drawHitPointBar, pAskAmount} from "../hit-points.js";
 import {pShowLink, showEntry, showNumber} from "../details.js";
 import {MAX_LEVEL} from "../model/levels.js";
-import {drawPips} from "./uses.js";
+import {drawPips} from "../uses.js";
 import {endConcentration} from "../model/lasting.js";
 import {restButtons} from "./rests.js";
 import {sentence} from "../model/rules.js";
@@ -125,11 +125,11 @@ const stateChip = (kind, name, label, onRead, ...more) => {
 
 /** Dice from the DM, to add to a d20 roll: the box with the result offers it, and they can also be spent here. */
 function drawHeroDice (session) {
-	const {character: {state: {heroDice}, view}} = session;
+	const {heroDice} = session;
 	const set = count => () => session.change(it => setHeroDice(it, count));
 	const spend = () => {
 		session.change(spendHeroDie);
-		if (!view.isRollOff) rollAmount(session, "Hero die", HERO_DIE);
+		if (!session.isRollOff) rollAmount(session, "Hero die", HERO_DIE);
 	};
 	return h("span", {class: `state-chip is-hero ${heroDice > 0 ? "" : "is-none"}`},
 		h("button", {"type": "button", "title": "Roll one, a d6. After a d20 roll, the result also offers to add one", "disabled": !(heroDice > 0), "data-key": "hero", "onclick": spend}, glyph("dice-d6"), "Hero dice", h("b", {}, heroDice)),

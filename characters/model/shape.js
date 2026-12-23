@@ -1,4 +1,4 @@
-import {ratingOf, typeOf} from "./summons.js";
+import {ratingOf, typeOf} from "./creatures.js";
 
 /** Taking the form of a beast. It is one of `state.summons`, with `isForm` and without members: its hit points are the character's own. */
 export const formOf = ({state}) => state.summons.find(it => it.isForm) ?? null;
