@@ -5,6 +5,7 @@
  *   weapons    {abilities, die, filter, when}: other abilities or damage for weapons
  *   unarmed    {abilities, die, when}: a better unarmed strike
  *   masteries  how many kinds of weapons the character has mastered
+ *   whileOn    what else it gives while it is on, such as resistances
  *   atLevel    {5: {...}}: what replaces the above from a level of the class on
  * The entries of the custom books have the same in `foundryFlags.faleria`, which the Faleria Editor writes.
  */
@@ -30,6 +31,7 @@ export const featureRules = {
 			"Rage": {
 				...uses("'Rages'", "long"),
 				isSwitch: true,
+				whileOn: {resist: ["bludgeoning", "piercing", "slashing"]},
 				bonuses: [{to: "damage.melee.str", value: "'Rage Damage'", when: ["on", "no heavy armor"]}],
 			},
 			"Unarmored Defense": {bonuses: [{to: "ac.base", value: "10 + dex + con", when: "no armor"}]},

@@ -1,0 +1,21 @@
+/** Dice: "2d6 + 3", also as the books write it: "{@dice 1d6 + 4}". */
+
+const PART = /([+\-−]?)\s*(?:(\d*)d(\d+)|(\d+))/g;
+
+/** {dice: [{count, faces, sign}], plus} */
+export function readDice (txt) {
+	const out = {dice: [], plus: 0};
+	for (const [, sign, count, faces, number] of `${txt}`.replace(/\{@\w+ ([^|}]*)[^}]*\}/g, "$1").matchAll(PART)) {
+		const by = sign && sign !== "+" ? -1 : 1;
+		if (faces) out.dice.push({count: Number(count || 1), faces: Number(faces), sign: by});
+		else out.plus += by * Number(number);
+	}
+	return out;
+}
+
+/** Roll them: {total, rolls: [{faces, value}], plus}. With `isCritical`, every die is rolled twice. `random` gives a number from 0 up to 1. */
+export function rollDice (txt, {isCritical = false, random = Math.random} = {}) {
+	const {dice, plus} = readDice(txt);
+	const rolls = dice.flatMap(({count, faces, sign}) => Array.from({length: count * (isCritical ? 2 : 1)}, () => ({faces, value: sign * (1 + Math.floor(random() * faces))})));
+	return {total: rolls.reduce((sum, it) => sum + it.value, plus), rolls, plus};
+}

@@ -1,7 +1,8 @@
 import {Total, calculate} from "./bonuses.js";
+import {activationOf} from "./activation.js";
 import {classesOf} from "./character.js";
 import {Reader} from "./choices.js";
-import {DAMAGE_TYPES, hasProperty, isActive, isArmor, isProficientWith, isShield, isWeapon, kindOf, matchesWeapon, readStartingEquipment, typeOf} from "./equipment.js";
+import {DAMAGE_TYPES, RECHARGES, hasProperty, isActive, isArmor, isProficientWith, isShield, isWeapon, kindOf, matchesWeapon, readStartingEquipment, typeOf, weightOf} from "./equipment.js";
 import {ABILITIES, ABILITY_NAMES, POINTS, SKILLS, averageOf, isBonusComplete, isStandardArray, modifier, pointsSpent, proficiencyBonus, requirementsOf, sentence} from "./rules.js";
 import {readSpellcasting} from "./spellcasting.js";
 
@@ -18,13 +19,17 @@ export function build (character, books) {
 	const items = character.items ?? start.items;
 
 	for (const own of character.own) features.push({kind: "own", from: "Your own", entries: [], classId: null, ...own});
-	for (const feature of features) applyChanges(feature, character.changes[feature.id]);
+	for (const feature of features) {
+		feature.activation = activationOf(feature);
+		applyChanges(feature, character.changes[feature.id]);
+	}
 
 	/* ----- Bonuses ----- */
 
 	const worn = items.filter(isActive);
 	const armor = worn.find(isArmor) ?? null;
 	const shield = worn.find(isShield) ?? null;
+	for (const it of worn) for (const kind of ["resist", "immune", "conditionImmune"]) for (const name of it[kind] ?? []) if (typeof name === "string") reader.grants.push({kind, name, from: it.name});
 	const conditions = {
 		"armor": !!armor, "no armor": !armor, "no heavy armor": !armor || typeOf(armor) !== "HA", "shield": !!shield, "no shield": !shield,
 	};
@@ -120,10 +125,11 @@ export function build (character, books) {
 
 	const attackContext = {sheet, reader, features, sum, books, prof, lookup, holds};
 	sheet.attacks = [...items.filter(it => it.isWorn && isWeapon(it)).map(it => getAttack(it, attackContext)), getUnarmedStrike(attackContext)];
-	sheet.spellcasting = readSpellcasting(reader, sheet, sum);
-	sheet.resources = [...features, ...items.filter(it => it.charges && it.isWorn).map(it => ({...it, uses: {max: it.charges, per: "day"}}))]
-		.filter(it => it.uses && !it.isHidden)
-		.map(it => ({id: it.id, name: it.name, ...it.uses, max: evaluate(it.uses.max, lookup(it)), icon: it.icon, color: it.color}))
+	sheet.spellcasting = readSpellcasting(reader, sheet, sum, formula => evaluate(formula, lookup({})));
+	// The charges of an item count wherever it is: a wand in the backpack also gets them back
+	sheet.resources = [...features, ...items.filter(it => it.charges).map(it => ({...it, uses: {max: it.charges, per: RECHARGES[it.recharge] ?? "never", regain: it.rechargeAmount}}))]
+		.filter(it => it.uses)
+		.map(it => ({id: it.id, name: it.name, ...it.uses, max: evaluate(it.uses.max, lookup(it))}))
 		.filter(it => it.max > 0);
 
 	return {
@@ -137,6 +143,8 @@ export function build (character, books) {
 		features,
 		grants: reader.grants,
 		items,
+		load: {weight: weightOf(items), max: 15 * sheet.abilities.str.score, attuned: items.filter(it => it.reqAttune && it.isAttuned).length},
+		statBonuses: reader.statBonuses,
 		coins: character.items ? character.coins : start.coins,
 		conditions,
 		choices: reader.choices,
@@ -265,7 +273,7 @@ function getWarnings (character, reader, sheet) {
 	else if (method === "points" && spent > POINTS) out.push({step: "stats", text: `${spent - POINTS} points too many are spent.`});
 	else if (method === "points" && spent < POINTS) out.push({step: "stats", text: `${POINTS - spent} points are left.`, isOpen: true});
 	if (method === "array" && !isStandardArray(base)) out.push({step: "stats", text: "The standard array is 15, 14, 13, 12, 10 and 8.", isOpen: true});
-	if (!isBonusComplete(bonus)) out.push({step: "stats", text: "The bonus is +2 and +1, or +1 three times.", isOpen: true});
+	if (!isBonusComplete(bonus, reader.statBonuses)) out.push({step: "stats", text: "The bonus is +2 and +1, or +1 three times.", isOpen: true});
 	if (reader.classes.length > 1) {
 		for (const {ent} of reader.classes) {
 			const groups = requirementsOf(ent);

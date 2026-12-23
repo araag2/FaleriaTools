@@ -13,18 +13,21 @@ import {ABILITIES, ABILITY_NAMES, SKILLS, TOOLS, atLevel, sentence} from "./rule
  *  kind     how to show it: "feat" and "spell" have long lists, "asi" is a stat increase or a feat
  */
 
+/** Where something is from that the player added. */
+const ADDED = "Added by you";
+
 const lower = txt => `${txt}`.toLowerCase();
 const isRef = val => val.includes("|");
 
 /** The keys with which races, backgrounds, feats and rules give proficiencies, and what they are for. */
 const PROFICIENCIES = {skillProficiencies: "skill", toolProficiencies: "tool", languageProficiencies: "language", armorProficiencies: "armor", weaponProficiencies: "weapon", savingThrowProficiencies: "save"};
-const KIND_LABELS = {skill: "Skills", tool: "Tools", language: "Languages", armor: "Armor", weapon: "Weapons", save: "Saving throws"};
+const KIND_LABELS = {skill: "Skills", tool: "Tools", language: "Languages", armor: "Armor", weapon: "Weapons", save: "Saving throws", expertise: "Expertise"};
 const ANY_LABELS = {anyArtisansTool: "Artisan's tools", anyGamingSet: "Gaming set", anyMusicalInstrument: "Musical instrument", anyProficientSkill: "Expertise", anyProficientTool: "Expertise"};
 const DEFENSES = ["resist", "immune", "vulnerable", "conditionImmune"];
 const SENSES = ["darkvision", "blindsight", "tremorsense", "truesight"];
 
 /** Parts of a race that only describe it, so they don't need a card of their own. */
-const RACE_BASICS = /^(age|alignment|size|speed|size and speed|creature type|languages?|.*ability score.*)$/i;
+const RACE_BASICS = /^(age|alignment|size|speed|size and speed|creature type|languages?|mortal subtype|.*ability score.*)$/i;
 
 export class Reader {
 	features = [];
@@ -38,6 +41,8 @@ export class Reader {
 	/** Spells that are added to the list of a class: [{id, refs, filter}] */
 	extraSpells = [];
 	speeds = {};
+	/** What the mortal type allows instead of the usual stat bonus: [{con: 3}] */
+	statBonuses = [];
 	/** [{ref, ent, level, isFirst, subclass, id}] */
 	classes = [];
 	/** Refs that aren't in the books (any more): [{kind, ref}] */
@@ -51,13 +56,16 @@ export class Reader {
 		this.#readRace();
 		this.#readBackground();
 		for (const [i, {ref, level}] of classesOf(character).entries()) this.#readClass(ref, level, i === 0);
+		for (const {kind, name} of character.grants) this.grants.push({kind, name, from: ADDED, isOwn: true});
+		for (const {ref, to} of character.spells) this.spells.push({ref, mode: "added", use: null, ability: null, from: ADDED, id: this.classes.some(it => it.id === to) ? to : "added"});
 	}
 
 	/* ----- Choices ----- */
 
-	/** Ask for something, and give what is picked so far. Picks beyond the count stay stored: they return with the level they came with. */
+	/** Ask for something, and give what is picked so far. Picks beyond the count stay stored: they return with the level they came with. With `canExceed`, they all count. */
 	choose ({id, count = 1, ...choice}) {
-		const picked = (this.character.picks[id] ?? []).slice(0, count);
+		const all = this.character.picks[id] ?? [];
+		const picked = choice.canExceed ? all : all.slice(0, count);
 		const missing = choice.isOptional ? 0 : Math.max(0, count - picked.length);
 		this.choices.push({count, missing, ...choice, id, picked});
 		return picked;
@@ -103,8 +111,10 @@ export class Reader {
 		for (const [i, rules] of (isSame ? [own] : [inherited, own]).entries()) {
 			this.#readGrants(rules, source);
 			this.#addBonuses(rules, {...source, id: i ? "race/sub" : "race"});
+			this.statBonuses.push(...rules?.statBonuses ?? []);
 		}
-		for (const entry of ent.entries ?? []) if (entry.name && !RACE_BASICS.test(entry.name)) this.#addFeature(entry, source, {kind: "race", ent});
+		// What it does was read above, for the mortal type as a whole
+		for (const entry of ent.entries ?? []) if (entry.name && !RACE_BASICS.test(entry.name)) this.#addFeature(entry, source, {kind: "race", ent, rules: null});
 	}
 
 	#readBackground () {
@@ -116,7 +126,7 @@ export class Reader {
 		this.#readGrants(ent.ability ? {...ent, feats: null} : ent, source);
 		this.#readGrants(getOwnRules(ent), source);
 		for (const entry of ent.entries ?? []) {
-			if (entry.name && /^feature:/i.test(entry.name)) this.#addFeature({...entry, name: entry.name.replace(/^feature:\s*/i, "")}, source, {kind: "background", ent});
+			if (entry.name && /^feature:/i.test(entry.name)) this.#addFeature({...entry, name: entry.name.replace(/^feature:\s*/i, "")}, source, {kind: "background", ent, rules: null});
 		}
 	}
 
@@ -291,6 +301,7 @@ export class Reader {
 		if (rules) {
 			this.#addBonuses(rules, source, feature);
 			this.#readGrants(rules, {...source, id, label: name});
+			if (this.character.state.on.includes(id)) this.#readGrants(rules.whileOn, {...source, id, label: name});
 		}
 		this.#readOptions(feature, source, {kind, hasProgression});
 	}

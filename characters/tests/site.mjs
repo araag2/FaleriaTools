@@ -14,7 +14,7 @@ const files = readJson("homebrew/index.json").toImport.map(it => `homebrew/${it}
 site.BrewUtil2._storage = {pGet: async () => null, syncGet: () => null, pSet: async () => {}, syncSet: () => {}};
 site.BrewUtil2._cache_brewsLocal = [
 	...files.map(url => toBook(readJson(url), url)),
-	toBook({_meta: {sources: [{json: "FBG", full: "Test"}]}, charoption: [YOUNG_ADVENTURER], feat: FEATS}, "homebrew/test.json"),
+	toBook({_meta: {sources: [{json: "TEST", full: "Test"}]}, charoption: [YOUNG_ADVENTURER], feat: FEATS}, "homebrew/test.json"),
 ];
 site.BrewUtil2._cache_brews = site.BrewUtil2._cache_brewsLocal;
 site.BrewUtil2.pInit = () => BrewDocContentMigrator.pInit();

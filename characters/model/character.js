@@ -6,8 +6,12 @@
  *   picks    what was picked for each choice, by the choice's id (see choices.js)
  *   items    null until play starts: until then, they follow from the equipment picks
  *   changes  the player's changes to features and numbers, by id: {name, color, icon, text, uses, isHidden, ...}
- *   own      features and cards the player made
+ *   own      features the player made or added
+ *   spells   spells the player added, next to those that the class lets them pick: {ref, to}, with the class it is used with
+ *   grants   proficiencies, defenses and senses the player added: {kind, name}
+ *   notes    {id, title, text}
  *   layout   tabs and cards, once the player has arranged them
+ *   view     how the player looks at the sheet, such as which tab is open. It isn't part of undo
  */
 
 export const VERSION = 1;
@@ -32,7 +36,11 @@ export const newCharacter = () => ({
 	state: newState(),
 	changes: {},
 	own: [],
+	spells: [],
+	grants: [],
+	notes: [],
 	layout: null,
+	view: {},
 	details: {},
 });
 

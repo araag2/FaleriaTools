@@ -1,5 +1,4 @@
 import {h, icon} from "../tools/shared/dom.js";
-import {toText} from "./texts.js";
 
 /** Small parts that the list, the creator and the sheet share. */
 
@@ -13,7 +12,7 @@ export const signed = value => `${value < 0 ? "−" : "+"}${Math.abs(value)}`;
 export function redraw (el, ...children) {
 	const active = el.contains(document.activeElement) ? document.activeElement : null;
 	const key = active?.dataset.key;
-	const cursor = active?.type === "search" ? active.selectionStart : null;
+	const cursor = ["search", "text", "textarea"].includes(active?.type) ? active.selectionStart : null;
 	const {scrollY} = window;
 	const scrolled = new Map([...el.querySelectorAll("[data-scroll]")].map(it => [it.dataset.scroll, it.scrollTop]));
 	el.replaceChildren(...children.flat(Infinity).filter(Boolean));
@@ -32,14 +31,20 @@ export function portrait (picture, name, props = {}) {
 
 export const factList = facts => facts.length ? h("dl", {class: "facts"}, facts.map(([label, val]) => h("div", {}, h("dt", {}, label), h("dd", {}, val)))) : null;
 
-/** A name that unfolds to a text. `entries` are only drawn once they are shown. */
-export function foldable (name, {note = "", entries, isOpen = false}) {
-	const box = h("details", {class: "foldable", open: isOpen}, h("summary", {}, icon("open"), h("span", {class: "foldable-name"}, name), note && h("small", {}, note)));
-	const fill = () => { if (box.open && !box.querySelector(".text")) box.append(toText(entries)); };
-	box.addEventListener("toggle", fill);
+/** A name that unfolds. `draw` gives what is in it, once it is shown. */
+export function foldable (name, {note = "", draw, isOpen = false, onToggle = () => {}, ...props}) {
+	const box = h("details", {class: "foldable", open: isOpen, ...props}, h("summary", {}, icon("open"), h("span", {class: "foldable-name"}, name), note && h("small", {}, note)));
+	const fill = () => { if (box.open && box.childElementCount === 1) box.append(h("div", {class: "foldable-body"}, draw())); };
 	fill();
+	box.addEventListener("toggle", () => { fill(); if (box.open !== isOpen) { isOpen = box.open; onToggle(isOpen); } });
 	return box;
 }
+
+/** A link to the page of an entry on the site, in a new tab. */
+export const linkButton = href => href && h("a", {class: "icon-button", href, target: "_blank", rel: "noopener", title: "Open in FaleriaTools", ariaLabel: "Open in FaleriaTools"}, icon("site"));
+
+/** One of a few: [[id, label]]. */
+export const segments = (options, current, pick) => h("div", {class: "segments", role: "tablist"}, options.map(([id, label]) => h("button", {"type": "button", "role": "tab", "ariaSelected": `${id === current}`, "data-key": `segment/${id}`, "onclick": () => pick(id)}, label)));
 
 /** A search above a list. `onSearch` gets what is typed, in lower case. */
 export const searchInput = (placeholder, value, onSearch, props = {}) => h("div", {class: "search"}, icon("search"), h("input", {type: "search", placeholder, ariaLabel: placeholder, value, oninput: evt => onSearch(evt.target.value.trim().toLowerCase()), ...props}));

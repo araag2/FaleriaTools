@@ -14,7 +14,7 @@ A character file stores **decisions, not results** (`model/character.js`): what 
 Three small formats carry everything:
 - **Choice** (`model/choices.js`): `{id, step, label, kind, count, options, picked}`. One component, `creator/choice.js`, draws them all. The `id` is where the picks are stored: never change how an id is made without an upgrade in `character.js`.
 - **Bonus** (`model/bonuses.js`): `{to: "ac", value: "10 + dex + con", when: "no armor"}`.
-- **Uses**: `{max: "prof", per: "long"}`.
+- **Uses**: `{max: "prof", per: "long"}`, with `short`, `long` or `dawn`. A long rest doesn't bring back what returns at dawn: that is "Pass dawn".
 
 The books only describe in words what most features do. For official ones, `model/feature-rules.js` has the bonuses and uses; for our own books they are on the entry, in `foundryFlags.faleria`, which the Faleria Editor writes ("In the character app").
 
@@ -23,13 +23,14 @@ The books only describe in words what most features do. For official ones, `mode
 | File | What it does |
 |---|---|
 | `app.js` | Starts, and shows what the address says: the list, `#<id>` a sheet, `#<id>/create/<step>` the creator. |
-| `session.js` | The open character. Everything changes through `session.change(fn)`: it builds, saves, draws again, and can be undone. |
-| `store.js` | The only file that saves (in the browser, IndexedDB). Online saving would go here. |
+| `session.js` | The open character. Everything changes through `session.change(fn)`: it builds, saves, draws again, and can be undone. `session.look(fn)` is for how the player looks at it (`character.view`: open tab, folded groups, dice off), which undo leaves alone. |
+| `store.js` | The only file that saves (in the browser, IndexedDB; a change that is too late for it when the page closes waits in `localStorage`). Online saving would go here. |
 | `books.js`, `texts.js` | The only files that use the site's code: entries, and their texts, facts and pictures. |
-| `model/` | The rules. Nothing here touches the page, so the tests run it in Node. |
+| `model/` | The rules. Nothing here touches the page, so the tests run it in Node. `play.js` has everything that happens in play (damage, rests, slots, items), `activation.js` reads from a feature's text whether it takes an action, `dice.js` rolls. |
 | `creator/` | `steps.js` lists the steps; one file for each kind of step. |
-| `sheet/` | The header, and the cards (`CARDS` in `cards.js`). |
-| `details.js` | The panel that shows a text, or where a number comes from. |
+| `sheet/` | `head.js` is the header, `cards.js` lists the tabs (`TABS`) and their cards (`CARDS`), and there is one file for each kind of card. `browse.js` adds things from the books, `forms.js` has the fields for the player's own things, `uses.js` the points to tick off. |
+| `details.js` | The panel that shows a text, or where a number comes from (`showNumber`, where it can also be set by hand). With `draw` instead of `content`, it is drawn again after a change. |
+| `rolls.js` | Rolling, and the box with the result. `checkButton` and `diceButton` are numbers that roll; dice in the books' texts roll too. |
 | `view.js`, `../tools/shared/` | Small parts of the page; the latter are shared with the editor. |
 | `tests/` | `build.test.mjs` has numbers checked by hand against the books. `classes.test.mjs` builds every class and subclass at every level. |
 
@@ -40,9 +41,11 @@ The books only describe in words what most features do. For official ones, `mode
 - Refs are "Name|SOURCE", and subclasses go by their short name. An entry that is hidden or gone still opens the character, with a note in `sheet.missing`.
 - Everything is drawn again after a change (`redraw` in `view.js`). Give what can have the focus a `data-key`, and keep what the page must remember in `session.ui`.
 - **A character file can come from someone else.** Texts only reach the page through `toText`, which removes everything that could run. Never put text from a character in `innerHTML`.
+- What was hidden or changed by the player keeps the feature's id (`changes`), and stays findable at the end of the Features tab.
+- Items are found among what the site shows. The checkbox in `browse.js` also finds those of books that are switched off in `faleria-config.json`, such as the DMG'14.
 - The page has `<base href="../">`, as the site's code looks for its data from the root: `<a href="#...">` doesn't work, set `location.hash`.
 - A change should show within 0.1 seconds, also with all spells listed. Check at full, half and phone width, light and dark.
 
 ## Planned
 
-Levels 2–20 with rules for all classes and subclasses; the other tabs, rests, spell slots, rolls; arranging and recoloring cards, own cards and items; offline use and installing. Later: an encounter tracker that uses `books.js` and `build`.
+Levels 2–20 with rules for all classes and subclasses; arranging and recoloring cards, own cards; offline use and installing. Later: an encounter tracker that uses `books.js` and `build`.

@@ -4,9 +4,9 @@ import {ABILITY_NAMES, SLOTS, atLevel, casterLevel, pactSlots} from "./rules.js"
 
 /**
  * The spells of a character: its slots, the spells to pick for each class, and the ones it has.
- * `sheet` has the abilities and `prof`; `sum(target, ...parts)` adds the bonuses to a number.
+ * `sheet` has the abilities and `prof`; `sum(target, ...parts)` adds the bonuses to a number, and `evaluate(formula)` works one out.
  */
-export function readSpellcasting (reader, sheet, sum) {
+export function readSpellcasting (reader, sheet, sum, evaluate) {
 	const casters = reader.classes.map(cls => {
 		const ent = [cls.ent, cls.subclass].find(it => it?.casterProgression || it?.spellcastingAbility);
 		return ent && {...cls, caster: ent, casterId: ent === cls.ent ? cls.id : `${cls.id}/${ent.shortName}|${ent.source}`};
@@ -33,11 +33,11 @@ export function readSpellcasting (reader, sheet, sum) {
 		if (!picked) continue;
 		const own = granted.filter(grant => grant.id === it.casterId || grant.id.startsWith(`${it.id}/`));
 		own.forEach(grant => granted.splice(granted.indexOf(grant), 1));
-		sources.push({id: it.id, label: it.ent.name, ...numbers(it.caster.spellcastingAbility ?? "int"), ...picked, spells: collect(reader, [...picked.spells, ...own])});
+		sources.push({id: it.id, casterId: it.casterId, label: it.ent.name, ...numbers(it.caster.spellcastingAbility ?? "int"), ...picked, spells: collect(reader, it.id, [...picked.spells, ...own], evaluate)});
 	}
 	for (const id of new Set(granted.map(it => it.id))) {
 		const list = granted.filter(it => it.id === id);
-		sources.push({id, label: list[0].from, ...numbers(list[0].ability ?? sources[0]?.ability ?? bestMental(sheet)), spells: collect(reader, list)});
+		sources.push({id, label: list[0].from, ...numbers(list[0].ability ?? sources[0]?.ability ?? bestMental(sheet)), spells: collect(reader, id, list, evaluate)});
 	}
 	return {sources, slots, pact};
 }
@@ -92,13 +92,29 @@ function pickSpells (cls, reader, sheet) {
 	return {highest, spells, cantrips, known, prepared};
 }
 
-/** The spells themselves, by level and name, each once. */
-function collect (reader, list) {
+/** The spells themselves, by level and name, each once. A spell with uses of its own gets an id for them. */
+function collect (reader, id, list, evaluate) {
+	const readUse = ({ref, use}, ent) => use?.max ? {...use, id: `spell/${id}/${ref}`, name: ent.name, max: evaluate(use.max === "pb" ? "prof" : use.max)} : use;
 	const out = new Map();
 	for (const it of list) {
 		const ent = reader.books.get("spell", it.ref);
 		if (!ent && reader.books.isLoaded("spell")) reader.missing.push({kind: "spell", ref: it.ref});
-		if (ent && !out.has(ent)) out.set(ent, {...it, ent, level: ent.level});
+		if (ent && !out.has(ent)) out.set(ent, {...it, ent, level: ent.level, use: readUse(it, ent)});
 	}
 	return [...out.values()].sort((a, b) => a.level - b.level || a.ent.name.localeCompare(b.ent.name));
+}
+
+/**
+ * The dice of a spell, from its text: {dice: "8d6", type: "fire", isHealing}, or null. Cantrips grow with the character's level,
+ * and healing often adds the ability modifier.
+ */
+export function readSpellDice ({entries, scalingLevelDice, miscTags, damageInflict}, level, mod) {
+	const text = JSON.stringify(entries ?? []);
+	const scaling = [scalingLevelDice].flat()[0]?.scaling;
+	const isHealing = !damageInflict && !!miscTags?.includes("HL");
+	const reached = scaling && Object.keys(scaling).map(Number).filter(it => it <= Math.max(level, 1));
+	const dice = scaling ? scaling[Math.max(...reached)] : (/\{@damage ([^|}]+)/.exec(text) ?? (isHealing ? /\{@dice ([^|}]+)/.exec(text) : null))?.[1];
+	if (!dice) return null;
+	const plus = isHealing && /spellcasting ability modifier/.test(text) ? mod : 0;
+	return {dice: `${dice}${plus ? ` ${plus < 0 ? "−" : "+"} ${Math.abs(plus)}` : ""}`, type: damageInflict?.length === 1 ? damageInflict[0] : null, isHealing};
 }

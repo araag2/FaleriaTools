@@ -6,52 +6,89 @@ import {readCharacter} from "./model/character.js";
  */
 
 const SAVE_DELAY = 300;
+/** Where the last change waits if the page closes before the database has it. */
+const UNSAVED = "faleria-characters-unsaved";
 
 export class Store {
 	#db = globalThis.localforage.createInstance({name: "faleria-characters"});
 	#waiting = null;
 	#timer = null;
+	/** The last change, until the database has it. */
+	#unsaved = null;
+	/** The record that was read or written last, so that saving can start at once when the page closes. */
+	#last = null;
 
 	constructor () {
-		// Phones close pages without asking
-		document.addEventListener("visibilitychange", () => { if (document.hidden) this.pSaveNow(); });
-		addEventListener("pagehide", () => this.pSaveNow());
+		// Phones close pages without asking, and the database may be too slow for a page that closes
+		const saveLast = () => {
+			if (!this.#unsaved) return;
+			try { localStorage.setItem(UNSAVED, JSON.stringify({...this.#unsaved, changed: Date.now()})); } catch { /* there is no room for it */ }
+			this.pSaveNow();
+		};
+		document.addEventListener("visibilitychange", () => { if (document.hidden) saveLast(); });
+		addEventListener("pagehide", saveLast);
+		this.#pRecovered = this.#pRecover();
+	}
+
+	#pRecovered;
+	/** Save what the page couldn't when it was closed. */
+	async #pRecover () {
+		const unsaved = JSON.parse(localStorage.getItem(UNSAVED));
+		if (!unsaved) return;
+		const known = await this.#db.getItem(unsaved.character.id);
+		if (!(known?.changed >= unsaved.changed)) await this.pPut({exported: null, ...known, ...unsaved});
+		localStorage.removeItem(UNSAVED);
 	}
 
 	/** All records, the one that was used last first. */
 	async pList () {
+		await this.#pRecovered;
 		await this.pSaveNow();
 		const out = [];
 		await this.#db.iterate(it => { out.push(it); });
 		return out.sort((a, b) => b.changed - a.changed);
 	}
 
-	pGet (id) { return this.#db.getItem(id); }
+	async pGet (id) {
+		await this.#pRecovered;
+		return this.#last?.character.id === id ? this.#last : this.#last = await this.#db.getItem(id);
+	}
 
 	async pLoad (id) {
 		const record = await this.pGet(id);
 		return record && readCharacter(record.character);
 	}
 
-	/** Save soon: several changes in a row are saved together. */
+	/** Save now, and what changes shortly after that together. */
 	save (character, title) {
-		this.#waiting = {character, title};
-		clearTimeout(this.#timer);
-		this.#timer = setTimeout(() => this.pSaveNow(), SAVE_DELAY);
+		this.#waiting = this.#unsaved = {character, title};
+		if (this.#timer) return;
+		this.pSaveNow();
+		this.#timer = setTimeout(() => { this.#timer = null; this.pSaveNow(); }, SAVE_DELAY);
 	}
 
 	async pSaveNow () {
 		if (!this.#waiting) return;
-		const {character, title} = this.#waiting;
+		const saving = this.#waiting;
+		const {character, title} = saving;
 		this.#waiting = null;
-		const known = await this.pGet(character.id);
+		const known = this.#last?.character.id === character.id ? this.#last : await this.pGet(character.id);
 		if (!known) navigator.storage?.persist?.(); // so that the browser doesn't clear it when it needs room
 		await this.pPut({...known, character, title, changed: Date.now()});
+		if (this.#unsaved !== saving) return;
+		this.#unsaved = null;
+		localStorage.removeItem(UNSAVED);
 	}
 
-	pPut (record) { return this.#db.setItem(record.character.id, record); }
+	pPut (record) {
+		this.#last = record;
+		return this.#db.setItem(record.character.id, record);
+	}
 
-	pDelete (id) { return this.#db.removeItem(id); }
+	pDelete (id) {
+		this.#last = null;
+		return this.#db.removeItem(id);
+	}
 
 	/** Give the character as a file. */
 	async pExport (id) {

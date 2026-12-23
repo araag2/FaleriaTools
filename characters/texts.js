@@ -1,17 +1,26 @@
-import {h} from "../tools/shared/dom.js";
 import {ABILITY_NAMES, requirementsOf, sentence} from "./model/rules.js";
+import {colored} from "../tools/shared/symbols.js";
+import {DAMAGE_TYPES} from "./model/equipment.js";
+import {h} from "../tools/shared/dom.js";
 
 /** The texts of the books as elements, and short facts about entries. Only this file and books.js use the site's own code. */
 
-const {DataLoader, Parser, Renderer} = globalThis;
+const {DataLoader, Parser, Renderer, UrlUtil} = globalThis;
 
-const FORBIDDEN = "script, style, link, meta, base, iframe, object, embed, form, .ve-rd__h-toggle";
+const FORBIDDEN = "script, style, link, meta, base, iframe, object, embed, form, svg, math, .ve-rd__h-toggle";
+const isSafeAddress = txt => {
+	try {
+		return ["http:", "https:"].includes(new URL(txt, document.baseURI).protocol) || /^data:image\/(png|jpeg|gif|webp);/.test(txt);
+	} catch {
+		return false;
+	}
+};
 /** Leave out everything that does something by itself: a character can come from someone else, and links open here instead of on the site. */
 function clean (root) {
 	root.querySelectorAll(FORBIDDEN).forEach(it => it.remove());
 	for (const el of root.querySelectorAll("*")) {
 		for (const {name, value} of [...el.attributes]) {
-			if (/^on/i.test(name) || name === "title" || (/^(href|src|action|formaction|xlink:href)$/i.test(name) && /^\s*(javascript|data:text)/i.test(value))) el.removeAttribute(name);
+			if (/^on/i.test(name) || name === "title" || (/^(href|src|action|formaction)$/i.test(name) && !isSafeAddress(value))) el.removeAttribute(name);
 		}
 		if (el.tagName === "A") Object.assign(el, {target: "_blank", rel: "noopener"});
 		if (el.tagName === "IMG") el.loading = "lazy";
@@ -25,10 +34,53 @@ function toNodes (html) {
 	return clean(template.content);
 }
 
+/* ----- Damage in color ----- */
+
+const TYPES = Object.values(DAMAGE_TYPES).join("|");
+/** "8 fire" and the like, also in lists that end with "damage", and after "resistance to". Other uses of the words stay as they are. */
+const DAMAGE = new RegExp(`(?:\\b\\d+ )?\\b(${TYPES})\\b(?=(?:,? (?:or |and )?(?:${TYPES})\\b)*,?(?: \\w+)? damage\\b)|(?<=\\b(?:resistance|resistant|immunity|immune|vulnerability|vulnerable) to )(${TYPES})\\b`, "gi");
+const ANY_TYPE = new RegExp(`\\b(${TYPES})\\b`, "gi");
+
+const damageSpan = (type, txt) => colored(h("span", {class: "damage"}, txt), "damage", type);
+
+/** The damage type that dice are for: the first one after them in the sentence. */
+function typeAfter (el) {
+	for (let it = el.nextSibling; it; it = it.nextSibling) {
+		if (it.nodeType === Node.ELEMENT_NODE) return it.matches(".damage") ? it.dataset.type : null;
+		if (it.textContent.includes(".")) return null;
+	}
+	return null;
+}
+
+function colorDamage (root) {
+	const texts = [];
+	const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+	while (walker.nextNode()) if (!walker.currentNode.parentElement?.closest("a, .ve-roller")) texts.push(walker.currentNode);
+	for (const node of texts) {
+		const txt = node.textContent;
+		const out = [];
+		let at = 0;
+		for (const it of txt.matchAll(/\b(?:damage types?|types? of damage)\b/i.test(txt) ? ANY_TYPE : DAMAGE)) {
+			const type = (it[1] ?? it[2]).toLowerCase();
+			const span = damageSpan(type, it[0]);
+			span.dataset.type = type;
+			out.push(txt.slice(at, it.index), span);
+			at = it.index + it[0].length;
+		}
+		if (out.length) node.replaceWith(...out, txt.slice(at));
+	}
+	for (const el of root.querySelectorAll(".ve-roller")) {
+		const type = typeAfter(el);
+		if (type) colored(el, "damage", type);
+		else if (/\bhit points\b/.test(el.parentElement?.textContent ?? "") && !/"subType":"(damage|d20)"/.test(el.dataset.packedDice)) el.classList.add("is-healing");
+	}
+	return root;
+}
+
 /** The text of an entry. */
 export function toText (entries) {
 	const el = h("div", {class: "text"});
-	if (entries?.length) el.append(toNodes(Renderer.get().setFirstSection(true).render({type: "entries", entries})));
+	if (entries?.length) el.append(colorDamage(toNodes(Renderer.get().setFirstSection(true).render({type: "entries", entries}))));
 	return el;
 }
 
@@ -88,9 +140,37 @@ const SUBTITLES = {
 };
 export const subtitleOf = (kind, ent) => SUBTITLES[kind]?.(ent) ?? "";
 
+/* ----- Spells in short ----- */
+
+const TIMES = {action: "Action", bonus: "Bonus action", reaction: "Reaction", minute: "min.", hour: "h"};
+/** {time: "Bonus action", unit: "bonus", range: "60 ft.", isConcentration, isRitual} */
+export function shortSpell (ent) {
+	const [{number, unit} = {}] = ent.time ?? [];
+	const {type, distance = {}} = ent.range ?? {};
+	const feet = distance.amount ? `${distance.amount} ${distance.type === "miles" ? "mi." : "ft."}` : sentence(distance.type ?? type ?? "");
+	return {
+		unit,
+		time: unit === "minute" || unit === "hour" ? `${number} ${TIMES[unit]}` : TIMES[unit] ?? sentence(unit ?? ""),
+		range: type === "point" || !distance.amount ? feet : `${feet} ${type}`,
+		isConcentration: !!ent.duration?.some(it => it.concentration),
+		isRitual: !!ent.meta?.ritual,
+	};
+}
+
 export const entriesOf = ent => ent._fullEntries ?? ent.entries ?? [];
 
 /* ----- What links and pictures lead to ----- */
+
+const PAGES = {spell: UrlUtil.PG_SPELLS, item: UrlUtil.PG_ITEMS, race: UrlUtil.PG_RACES, class: UrlUtil.PG_CLASSES, background: UrlUtil.PG_BACKGROUNDS, feat: UrlUtil.PG_FEATS, optionalfeature: UrlUtil.PG_OPT_FEATURES, aspiration: UrlUtil.PG_CHAR_CREATION_OPTIONS, action: UrlUtil.PG_ACTIONS};
+/** The address of an entry on the site, or null if it has none. A character's copy of an item leads to the original, and a subclass opens on the page of its class. */
+export function pageOf (kind, ent, {subclass = null} = {}) {
+	if (kind === "subclass") return pageOf("class", {name: ent.className, source: ent.classSource}, {subclass: ent});
+	const page = PAGES[kind];
+	const [name, source] = "ref" in (ent ?? {}) ? ent.ref?.split("|") ?? [] : [ent?.name, ent?.source];
+	if (!page || !source) return null;
+	const state = subclass ? `${globalThis.HASH_PART_SEP}${UrlUtil.getClassesPageStatePart({subclass})}` : "";
+	return `${page}#${UrlUtil.URL_TO_HASH_BUILDER[page]({...ent, name, source})}${state}`;
+}
 
 const KINDS = {"spells.html": "spell", "items.html": "item", "races.html": "race", "feats.html": "feat", "backgrounds.html": "background"};
 

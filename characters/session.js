@@ -28,11 +28,17 @@ export class Session {
 		this.#update({isTyping: !!key});
 	}
 
+	/** Change how the player looks at the sheet, such as which tab is open: `fn(view)`. Undo leaves it as it is. */
+	look (fn) {
+		fn(this.character.view);
+		this.#update({isTyping: false});
+	}
+
 	get canUndo () { return !!this.#before.length; }
 
 	undo () {
 		if (!this.canUndo) return;
-		this.character = this.#before.pop();
+		this.character = {...this.#before.pop(), view: this.character.view};
 		this.#typingIn = null;
 		this.#update({isTyping: false});
 	}

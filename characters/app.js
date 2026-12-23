@@ -1,9 +1,10 @@
 import {h, logError} from "../tools/shared/dom.js";
 import {Books} from "./books.js";
 import {showCreator} from "./creator/creator.js";
-import {followLinks} from "./details.js";
+import {followLinks, refreshDetails} from "./details.js";
 import {pShowList} from "./list.js";
 import {newCharacter} from "./model/character.js";
+import {rollTextDice} from "./rolls.js";
 import {Session} from "./session.js";
 import {showSheet} from "./sheet/sheet.js";
 import {Store} from "./store.js";
@@ -35,12 +36,14 @@ async function pShow () {
 		session = new Session(character ?? {...newCharacter(), id, levels: [{class: null}]}, {books, store, onChange: () => {}});
 	}
 	const show = view === "create" ? showCreator : showSheet;
-	session.onChange = show(root, session, {step, go: (...parts) => go(...parts), id});
+	const draw = show(root, session, {step, go, id});
+	session.onChange = how => { draw(how); refreshDetails(how); };
 	document.title = `${session.character.name || "New character"} · Faleria Characters`;
 }
 
 async function pStart () {
 	followLinks();
+	rollTextDice();
 	addEventListener("hashchange", () => pShow().catch(onError));
 	await pShow();
 	await pBooks;

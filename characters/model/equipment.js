@@ -24,6 +24,11 @@ export const isArmor = item => ["LA", "MA", "HA"].includes(typeOf(item));
 export const isShield = item => typeOf(item) === "S";
 export const isWeapon = item => ["M", "R"].includes(typeOf(item)) && !!(item.dmg1 || item.weaponCategory);
 export const hasProperty = (item, letter) => (item.property ?? []).some(it => (it.uid ?? it).split("|")[0] === letter);
+/** Something that does nothing until it is worn or held. */
+export const isWearable = item => isArmor(item) || isShield(item) || isWeapon(item) || !!(item.reqAttune || item.bonuses?.length || item.charges || item.bonusAc || item.bonusSavingThrow || item.resist);
+/** When the charges of an item come back, in our words (see RESTS). */
+export const RECHARGES = {dawn: "day", dusk: "day", midnight: "day", restLong: "long", restShort: "short"};
+export const weightOf = items => Math.round(items.reduce((sum, it) => sum + (Number(it.weight) || 0) * it.count, 0) * 100) / 100;
 /** Whether two items can't be worn together: two armors, or two shields. */
 export const isSameSlot = (a, b) => (isArmor(a) && isArmor(b)) || (isShield(a) && isShield(b));
 /** Whether an item does what it does: it is worn or held, and attuned to if it has to be. */
@@ -79,12 +84,18 @@ export function readStartingEquipment (reader) {
 	const items = [];
 	let copper = 0;
 
+	// The list is made again after each change, so an item is known by its place in it
+	const push = item => {
+		const same = item.ref && !isWearable(item) && items.find(it => it.ref === item.ref && it.name === item.name);
+		if (same) same.count += item.count;
+		else items.push({...item, id: `start/${items.length}`});
+	};
 	const add = (ref, count = 1, name = undefined) => {
 		const ent = books.get("item", ref);
 		if (ent?.packContents) return ent.packContents.forEach(it => typeof it === "string" ? add(it, count) : it.special ? addOther(it, count) : add(it.item, (it.quantity ?? 1) * count));
-		items.push(ent ? copyItem(ent, {count, name}) : {id: crypto.randomUUID(), ref: null, name: name ?? sentence(nameOfRef(ref)), count, entries: []});
+		push(ent ? copyItem(ent, {count, name}) : {ref: null, name: name ?? sentence(nameOfRef(ref)), count, entries: []});
 	};
-	const addOther = ({special, quantity = 1}, count = 1) => items.push({id: crypto.randomUUID(), ref: null, name: sentence(special), count: quantity * count, entries: []});
+	const addOther = ({special, quantity = 1}, count = 1) => push({ref: null, name: sentence(special), count: quantity * count, entries: []});
 
 	const read = (rows, source, step) => rows.forEach((row, i) => {
 		const keys = Object.keys(row);

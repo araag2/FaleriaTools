@@ -42,8 +42,12 @@ export function pointsSpent (base) {
 	return costs.includes(undefined) ? null : costs.reduce((a, b) => a + b, 0);
 }
 export const isStandardArray = base => ABILITIES.map(([id]) => base[id]).sort((a, b) => b - a).join() === STANDARD_ARRAY.join();
-/** The Faleria bonus: +2 and +1, or +1 three times, on any scores. */
-export const isBonusComplete = bonus => ["1,1,1", "1,2"].includes(Object.values(bonus).filter(Boolean).sort().join());
+const valuesOf = bonus => Object.values(bonus).filter(Boolean).sort().join();
+const pairsOf = bonus => Object.entries(bonus).filter(([, value]) => value).map(it => it.join()).sort().join(";");
+/** The Faleria bonus: +2 and +1, or +1 three times, on any scores. `others` are what the mortal type allows instead, such as {con: 3}. */
+export const isBonusComplete = (bonus, others = []) => ["1,1,1", "1,2"].includes(valuesOf(bonus)) || others.some(it => pairsOf(it) === pairsOf(bonus));
+/** Whether it still leads to one of these. */
+export const isBonusPossible = (bonus, others = []) => ["", "1", "2", "1,1"].includes(valuesOf(bonus)) || isBonusComplete(bonus, others);
 
 export const modifier = score => Math.floor((score - 10) / 2);
 export const proficiencyBonus = level => 2 + Math.floor((Math.max(level, 1) - 1) / 4);

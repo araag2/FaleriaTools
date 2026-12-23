@@ -1,43 +1,73 @@
-import {h, iconButton, logError, toast} from "../tools/shared/dom.js";
-import {bookName, entriesOf, factsOf, pFollow, pGetPicture, subtitleOf, toText} from "./texts.js";
-import {factList, signed} from "./view.js";
+import {bookName, entriesOf, factsOf, pFollow, pGetPicture, pageOf, subtitleOf, toText} from "./texts.js";
+import {factList, linkButton, redraw, signed} from "./view.js";
+import {h, iconButton, labelled, logError, toast} from "../tools/shared/dom.js";
 
 /**
  * The panel with the details of something: beside the page on a computer, and from below on a phone.
  * Links in a text open in the same panel, with a way back.
  */
 
+/** What is open, the last one on top: {title, subtitle, href, isWide, content, draw}. */
 let trail = [];
 let dialog = null;
 
-function draw () {
-	const {title, subtitle, content} = trail.at(-1);
+const valueOf = it => typeof it === "function" ? it() : it;
+
+function draw ({isAgain = false} = {}) {
+	const {title, subtitle, href, isWide, content, draw: drawContent} = trail.at(-1);
+	const body = drawContent ? drawContent() : content;
+	if (!body) return goBack(); // what it was about is gone
 	if (!dialog) {
-		dialog = h("dialog", {class: "panel"});
-		dialog.onclose = () => { dialog.remove(); dialog = null; trail = []; };
-		dialog.onclick = evt => { if (evt.target === dialog) dialog.close(); }; // next to it
+		const el = dialog = h("dialog", {class: "panel"}, h("div", {class: "panel-in"}));
+		el.onclose = () => { if (dialog === el) close(); }; // Esc; another one may be open by the time this comes
+		el.onclick = evt => { if (evt.target === el) close(); }; // next to it
 		document.body.append(dialog);
 		dialog.showModal();
 	}
-	dialog.replaceChildren(h("div", {class: "panel-in"},
+	const {scrollTop} = dialog;
+	dialog.classList.toggle("is-wide", !!isWide);
+	redraw(dialog.firstChild,
 		h("header", {},
-			trail.length > 1 && iconButton("back", "Back", () => { trail.pop(); draw(); }),
-			h("div", {class: "panel-title"}, h("h2", {}, title), subtitle && h("p", {class: "hint"}, subtitle)),
-			iconButton("close", "Close", () => dialog.close()),
+			trail.length > 1 && iconButton("back", "Back", goBack),
+			h("div", {class: "panel-title"}, h("h2", {}, valueOf(title)), subtitle && h("p", {class: "hint"}, valueOf(subtitle))),
+			linkButton(href),
+			iconButton("close", "Close", close),
 		),
-		content,
-	));
-	dialog.scrollTop = 0;
+		h("div", {class: "panel-body"}, body),
+	);
+	dialog.scrollTop = isAgain ? scrollTop : 0;
 }
 
-/** Show something in the panel: `content` are elements. */
-export function showDetails ({title, subtitle = "", content}) {
-	trail.push({title, subtitle, content: h("div", {class: "panel-body"}, content)});
+function close () {
+	const was = dialog;
+	dialog = null;
+	trail = [];
+	was?.close();
+	was?.remove();
+}
+
+export function goBack () {
+	trail.pop();
+	if (trail.length) draw();
+	else close();
+}
+
+/**
+ * Show something in the panel: `content` are elements. What can change while it is open has a function `draw` instead,
+ * which gives the elements again after each change, or null once there is nothing left to show.
+ */
+export function showDetails (page) {
+	trail.push(page);
 	draw();
 }
 
-/** Show an entry of the books, or one like it. `kind` is as in books.js. */
-export function showEntry (kind, ent, {title = ent.name, subtitle = null, before = null, content = null} = {}) {
+/** After a change of the character. While the user types, the panel stays as it is. */
+export function refreshDetails ({isTyping}) {
+	if (dialog && !isTyping && trail.at(-1).draw) draw({isAgain: true});
+}
+
+/** The text of an entry, with its facts and picture. */
+export function entryDetails (kind, ent, {content = null} = {}) {
 	const picture = h("div", {class: "panel-picture", hidden: true});
 	if (kind) {
 		pGetPicture(kind, ent).then(url => {
@@ -45,40 +75,66 @@ export function showEntry (kind, ent, {title = ent.name, subtitle = null, before
 			picture.append(h("img", {src: url, alt: "", onload: () => { picture.hidden = false; }}));
 		}).catch(logError);
 	}
+	return [factList(factsOf(kind, ent)), content ?? toText(entriesOf(ent)), ent.entriesHigherLevel && toText(ent.entriesHigherLevel), picture];
+}
+export const entrySubtitle = (kind, ent) => [subtitleOf(kind, ent), ent.source && bookName(ent.source)].filter(Boolean).join(" · ");
+
+/** Show an entry of the books, or one like it. `kind` is as in books.js. */
+export const showEntry = (kind, ent, {before = null, content = null} = {}) => showDetails({
+	title: ent.name,
+	subtitle: entrySubtitle(kind, ent),
+	href: pageOf(kind, ent),
+	content: [before, entryDetails(kind, ent, {content})],
+});
+
+/**
+ * Show where a number comes from. `get(sheet)` gives its total, and `key` is its name in the character's changes, with which the player can set it.
+ * `isPlain` is for one that isn't added to a roll, such as armor class. `more(sheet)` gives what else to show.
+ */
+export function showNumber (session, title, get, {isPlain = false, key = null, more = () => null} = {}) {
+	const format = val => isPlain ? `${val}` : signed(val);
+	const setTo = value => session.change(({changes}) => {
+		if (value === null) delete changes[`number/${key}`];
+		else changes[`number/${key}`] = {value};
+	});
 	showDetails({
 		title,
-		subtitle: subtitle ?? [subtitleOf(kind, ent), ent.source && bookName(ent.source)].filter(Boolean).join(" · "),
-		content: [before, factList(factsOf(kind, ent)), content ?? toText(entriesOf(ent)), ent.entriesHigherLevel && toText(ent.entriesHigherLevel), picture],
+		draw: () => {
+			const total = get(session.sheet);
+			const isSet = !!session.character.changes[`number/${key}`];
+			const input = h("input", {type: "text", inputMode: "numeric", placeholder: `${total.value}`, onchange: () => { if (/^[+-]?\d{1,4}$/.test(input.value.trim())) setTo(Number(input.value)); }});
+			return [
+				h("div", {class: "number-total"}, format(total.value)),
+				h("ul", {class: "number-parts"}, total.parts.map(([from, val], i) => h("li", {}, h("span", {}, from), h("b", {}, isPlain && !i ? `${val}` : signed(val))))),
+				more(session.sheet),
+				!!key && h("div", {class: "set-by-hand"},
+					labelled("Set it by hand", input),
+					isSet && h("button", {type: "button", class: "button", onclick: () => setTo(null)}, "Work it out again"),
+				),
+			];
+		},
 	});
 }
 
-/** Show where a number comes from. `isPlain` is for one that isn't added to a roll, such as armor class. */
-export function showNumber (title, total, {isPlain = false, more = null} = {}) {
-	const format = val => isPlain ? `${val}` : signed(val);
-	showDetails({
-		title,
-		content: [
-			h("div", {class: "number-total"}, format(total.value)),
-			h("ul", {class: "number-parts"}, total.parts.map(([from, val], i) => h("li", {}, h("span", {}, from), h("b", {}, isPlain && !i ? `${val}` : signed(val))))),
-			more,
-		],
-	});
+/** Show what a link of the books leads to. */
+export async function pShowLink ({page, source, hash}) {
+	try {
+		const found = await pFollow({page, source, hash});
+		if (found) showEntry(found.kind, found.ent, {content: found.content});
+		else toast("This entry isn't in the books.");
+	} catch (e) {
+		toast("This entry couldn't be loaded.");
+		logError(e);
+	}
 }
 
 /** Open what the links in texts lead to. */
 export function followLinks () {
-	document.addEventListener("click", async evt => {
+	document.addEventListener("click", evt => {
 		const link = evt.target.closest?.("[data-vet-page]");
 		if (!link) return;
 		evt.preventDefault();
 		const {vetPage: page, vetSource: source, vetHash: hash} = link.dataset;
-		try {
-			const found = await pFollow({page, source, hash});
-			if (found) showEntry(found.kind, found.ent, {content: found.content});
-			else toast("This entry isn't in the books.");
-		} catch (e) {
-			toast("This entry couldn't be loaded.");
-			logError(e);
-		}
+		pShowLink({page, source, hash});
 	});
 }

@@ -1,6 +1,7 @@
 import {h, icon, menuButton, pAsk, pTell, toast} from "../tools/shared/dom.js";
 import {newCharacter} from "./model/character.js";
 import {portrait} from "./view.js";
+import {themeButton} from "../tools/shared/theme.js";
 
 /** The first screen: the characters on this device. */
 
@@ -61,6 +62,7 @@ export async function pShowList (root, {store, open}) {
 		h("header", {class: "home-head"},
 			h("div", {}, h("h1", {}, "Your characters"), h("p", {class: "hint"}, "They are saved on this device. Export one to keep a copy, or to move it to another device.")),
 			h("div", {class: "buttons"},
+				themeButton(),
 				h("button", {type: "button", class: "button", onclick: () => file.click()}, "Import"),
 				!!records.length && h("button", {type: "button", class: "button main", onclick: create}, icon("add"), "New character"),
 			),

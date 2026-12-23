@@ -136,7 +136,7 @@ test("Faleria: a dwarf's constitution can reach 22", () => {
 });
 
 test("Aspiration: playable at level 0, and what is left of it later", () => {
-	const character = make({scores: [10, 14, 12, 10, 10, 10], aspiration: "Young Adventurer|FBG"});
+	const character = make({scores: [10, 14, 12, 10, 10, 10], aspiration: "Young Adventurer|TEST"});
 	character.items = null;
 	let sheet = sheetOf(character);
 	check(sheet, {hp: 6 + 1 + 1, ac: 12, attacks: ["Unarmed strike 3 1d4 + 2"]});
@@ -155,7 +155,7 @@ test("Aspiration: playable at level 0, and what is left of it later", () => {
 	check(sheet, {hp: 7, ac: 12, attacks: ["Unarmed strike 2 1"]});
 	assert.deepEqual([sheet.prof, sheet.skills.athletics.rank, sheet.saves.dex.isProficient], [2, 0, false]);
 	assert.deepEqual(sheet.choices.find(it => it.id === "aspiration/feat").options().map(it => it.label), ["Athlete (Aspiration)", "Tavern Brawler (Aspiration)"]);
-	character.picks["aspiration/feat"] = ["Tavern Brawler (Aspiration)|FBG"];
+	character.picks["aspiration/feat"] = ["Tavern Brawler (Aspiration)|TEST"];
 	sheet = sheetOf(character);
 	assert.equal(sheet.attacks.at(-1).dice, "1d4");
 	assert.ok(sheet.features.some(it => it.name === "From Whence You Came") && !sheet.features.some(it => it.name === "Young Blood"));
@@ -221,4 +221,18 @@ test("character files", () => {
 	assert.deepEqual(readCharacter({...old, state: {damage: 3}}).state, {...state, damage: 3}, "what is new gets a value");
 	assert.throws(() => readCharacter({name: "A list"}), /isn't a Faleria character/);
 	assert.throws(() => readCharacter({...character, version: 99}), /newer version/);
+});
+
+test("a mortal type can allow another stat bonus", () => {
+	const warnings = (race, bonus) => sheetOf({...make({levels: {"Fighter|PHB": 1}, race}), stats: {method: "free", base: {str: 10, dex: 10, con: 15, int: 10, wis: 10, cha: 10}, bonus}}).warnings.length;
+	assert.equal(warnings("Dwarf (Ironroot)|FBG", {con: 3}), 0);
+	assert.equal(warnings("Dwarf (Ironroot)|FBG", {con: 2, str: 1}), 0);
+	assert.equal(warnings("Dwarf (Ironroot)|FBG", {con: 3, str: 1}), 1);
+	assert.equal(warnings("Dwarf (Ironroot)|FBG", {str: 3}), 1);
+	assert.equal(warnings("Dwarf (Forged)|FBG", {con: 3}), 1);
+});
+
+test("an Ironroot dwarf has one more hit point for each level, the first included", () => {
+	const hp = (race, count) => sheetOf(make({levels: {"Fighter|PHB": count}, race})).hp.value;
+	assert.deepEqual([1, 5].map(count => hp("Dwarf (Ironroot)|FBG", count) - hp("Dwarf (Forged)|FBG", count)), [1, 5]);
 });

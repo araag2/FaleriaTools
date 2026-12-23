@@ -1,7 +1,7 @@
 import {h, icon, logError} from "../../tools/shared/dom.js";
 import {refOf} from "../model/character.js";
-import {bookName, bookShort, entriesOf, factsOf, pGetPicture, toText} from "../texts.js";
-import {factList, foldable, searchInput} from "../view.js";
+import {bookName, bookShort, entriesOf, factsOf, pGetPicture, pageOf, toText} from "../texts.js";
+import {factList, foldable, linkButton, searchInput} from "../view.js";
 import {drawChoices} from "./choice.js";
 
 /** The steps in which something from the books is picked: an Aspiration, a mortal type, a class, a background. */
@@ -34,6 +34,7 @@ function drawPicker (session, {kind, step = kind, current, pick, draw, empty}) {
 				h("header", {class: "entity-head"},
 					h("div", {}, h("h2", {}, ent.name), h("p", {class: "hint"}, bookName(ent.source))),
 					h("button", {type: "button", class: "button change", onclick: () => { state.isBrowsing = true; session.onChange({isTyping: false}); }}, "Change"),
+					linkButton(pageOf(kind, ent)),
 				),
 				drawPicture(kind, ent),
 				factList(factsOf(kind, ent)),
@@ -114,7 +115,7 @@ export const drawClass = session => drawPicker(session, {
 	pick: ref => session.change(it => { for (const row of it.levels) row.class = ref; }),
 	draw: () => {
 		const features = session.sheet.features.filter(it => it.kind === "class");
-		return !!features.length && h("section", {class: "about"}, h("h3", {}, "What you get"), features.map(it => foldable(it.name, {note: it.level > 1 ? `Level ${it.level}` : "", entries: it.entries, isOpen: true})));
+		return !!features.length && h("section", {class: "about"}, h("h3", {}, "What you get"), features.map(it => foldable(it.name, {note: it.level > 1 ? `Level ${it.level}` : "", draw: () => toText(it.entries), isOpen: true})));
 	},
 	empty: "There are no classes in the books.",
 });

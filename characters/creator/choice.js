@@ -1,8 +1,8 @@
 import {h, icon, iconButton, pAskText, toast} from "../../tools/shared/dom.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
 import {ABILITY_NAMES, sentence} from "../model/rules.js";
-import {bookShort, entriesOf, factsOf, schoolOf, spellLevelName, toText} from "../texts.js";
-import {factList, searchInput} from "../view.js";
+import {bookShort, entriesOf, factsOf, pageOf, schoolOf, shortSpell, spellLevelName, toText} from "../texts.js";
+import {factList, linkButton, searchInput} from "../view.js";
 
 /**
  * Draws any choice (see model/choices.js): chips for names, rows with a text for features, feats and spells, and dropdowns for items.
@@ -28,10 +28,10 @@ export function drawChoice (choice, session, {isUntitled = false} = {}) {
 export const drawChoices = (session, step, isLike = () => true) => session.sheet.choices.filter(it => it.step === step && isLike(it)).map(it => drawChoice(it, session));
 
 /** Pick an option, or take it back. */
-function toggle ({id, count, picked}, session, value) {
+export function toggle ({id, count, picked, canExceed}, session, value) {
 	if (picked.includes(value)) session.pick(id, picked.filter(it => it !== value));
 	else if (count === 1) session.pick(id, [value]);
-	else if (picked.length < count) session.pick(id, [...picked, value]);
+	else if (picked.length < count || canExceed) session.pick(id, [...picked, value]);
 	else toast(`You already have ${count} of ${count}. Take one back first.`);
 }
 
@@ -115,6 +115,8 @@ const drawSets = (choice, session, options) => h("div", {class: "sets"}, options
 
 /* ----- Rows with a text ----- */
 
+const PAGE_KINDS = {optionalfeature: "optionalfeature", feat: "feat", spell: "spell", subclass: "subclass"};
+
 function drawRows (choice, session, options) {
 	const {id, picked, count, kind} = choice;
 	if (!options.length) return h("p", {class: "hint"}, session.books.isLoaded(kind === "spell" ? "spell" : "class") ? "There is nothing to choose from yet." : "Loading the spells...");
@@ -130,6 +132,9 @@ function drawRows (choice, session, options) {
 		const main = h("button", {type: "button", class: "option-main", ariaPressed: `${isPicked}`, "data-key": `${id}/${value}`, onclick: () => { ui.isBrowsing = false; toggle(choice, session, value); }}, h("span", {class: "mark"}, icon("check")), h("span", {class: "option-name"}, label), h("span", {class: "option-info"}, info));
 		const el = h("div", {class: `option-row ${isPicked ? "is-picked" : ""} ${isUnmet ? "is-unmet" : ""}`, "data-name": label.toLowerCase()}, main);
 		const text = () => h("div", {class: "option-text"}, factList(factsOf(kind, ent)), toText(entriesOf(ent)), ent.entriesHigherLevel && toText(ent.entriesHigherLevel));
+		// A feature that has no page of its own is on the page of its class
+		const href = pageOf(PAGE_KINDS[ent.__prop] ?? kind, ent) ?? (ent.className ? pageOf("class", {name: ent.className, source: ent.classSource}) : null);
+		el.append(linkButton(href) || "");
 		if (isOpen) el.append(text());
 		if (!(isPicked && count === 1)) {
 			const button = iconButton("down", "Read more", () => {
@@ -167,8 +172,10 @@ function drawRows (choice, session, options) {
 	return h("div", {class: "option-rows"}, chosen.map(row), search, h("div", {"class": "option-list", "data-scroll": id}, groups, none));
 }
 
+/** The letters for concentration and rituals. */
+export const spellMarks = ({isConcentration, isRitual}) => [isConcentration && h("abbr", {title: "Concentration"}, "C"), isRitual && h("abbr", {title: "Ritual"}, "R")];
+
 function drawSpellInfo (spell) {
 	const school = schoolOf(spell);
-	const isConcentration = spell.duration?.some(it => it.concentration);
-	return [isConcentration && h("abbr", {title: "Concentration"}, "C"), spell.meta?.ritual && h("abbr", {title: "Ritual"}, "R"), colored(h("span", {class: "school"}, symbol("school", school), h("span", {}, sentence(school))), "school", school), h("span", {class: "book"}, bookShort(spell.source))];
+	return [h("span", {class: "damage-types"}, (spell.damageInflict ?? []).slice(0, 3).map(it => symbol("damage", it))), spellMarks(shortSpell(spell)), colored(h("span", {class: "school"}, symbol("school", school), h("span", {}, sentence(school))), "school", school), h("span", {class: "book"}, bookShort(spell.source))];
 }

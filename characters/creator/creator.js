@@ -1,5 +1,6 @@
 import {h, icon, menuButton} from "../../tools/shared/dom.js";
 import {redraw} from "../view.js";
+import {themeButton} from "../../tools/shared/theme.js";
 import {openCount, stepsFor} from "./steps.js";
 import {drawSummary} from "./summary.js";
 
@@ -24,16 +25,17 @@ export function showCreator (root, session, {step: stepId, go, id}) {
 	const summary = h("aside", {class: "summary"});
 	const foot = h("footer", {class: "step-foot"});
 
-	const mark = step => {
+	/** "2 Race", and at the end how much is left to choose, or a check mark. */
+	const describe = (step, i) => {
 		const count = openCount(step, session);
-		return h("span", {class: `step-mark ${count ? "" : "is-done"}`, title: count ? `${count} left to choose` : "Done"}, count ? `${count}` : icon("check"));
+		return [h("span", {class: "step-number"}, i + 1), h("span", {class: "step-label"}, step.label), count ? h("small", {class: "step-left"}, `${count} left`) : h("span", {class: "step-done", title: "Done"}, icon("check"))];
 	};
 	const drawFrame = () => {
 		const all = steps();
 		const step = current();
 		const at = all.indexOf(step);
-		redraw(nav, all.map(it => h("button", {type: "button", class: "step", ariaCurrent: it === step ? "step" : null, "data-key": it.id, onclick: () => open(it.id)}, mark(it), it.label)));
-		redraw(stepMenu, menuButton([`${at + 1} of ${all.length}: ${step.label}`, icon("down")], () => all.map(it => [[mark(it), it.label], () => open(it.id), {isCurrent: it === step}]), {class: "button"}));
+		redraw(nav, all.map((it, i) => h("button", {"type": "button", "class": "step", "ariaCurrent": it === step ? "step" : null, "data-key": it.id, "onclick": () => open(it.id)}, describe(it, i))));
+		redraw(stepMenu, menuButton([`${at + 1} of ${all.length}: ${step.label}`, icon("down")], () => all.map((it, i) => [describe(it, i), () => open(it.id), {isCurrent: it === step}]), {class: "button"}));
 		const [before, after] = [all[at - 1], all[at + 1]];
 		redraw(foot,
 			before ? h("button", {type: "button", class: "button", onclick: () => open(before.id)}, icon("back"), before.label) : h("span"),
@@ -53,6 +55,7 @@ export function showCreator (root, session, {step: stepId, go, id}) {
 			h("button", {type: "button", class: "icon-button", title: "Your characters", ariaLabel: "Your characters", onclick: () => go()}, icon("back")),
 			name,
 			stepMenu,
+			themeButton(),
 			h("button", {type: "button", class: "button to-sheet", onclick: () => go(id)}, "Character sheet"),
 		),
 		h("div", {class: "creator-panes"}, nav, h("main", {class: "step-main"}, content, foot), summary),

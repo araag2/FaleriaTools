@@ -21,6 +21,7 @@ const LOADERS = {
 	optionalfeature: () => pLoadProp("optionalfeature"),
 	aspiration: async () => (await pLoadProp("charoption")).filter(it => [it.optionType].flat().includes("Aspiration")),
 	language: () => pLoadProp("language"),
+	action: async () => (await DataUtil.loadJSON("data/actions.json")).action,
 	spell: async () => {
 		const brew = await BrewUtil2.pGetBrewProcessed();
 		Renderer.spell.populateBrewLookup(brew);
@@ -29,13 +30,14 @@ const LOADERS = {
 	item: async () => (await Renderer.item.pBuildList()).filter(it => !it._isItemGroup),
 };
 /** What most of the app needs. Spells and items are larger, and load when they are first needed. */
-const BASICS = ["class", "subclass", "race", "background", "feat", "optionalfeature", "aspiration", "language"];
+const BASICS = ["class", "subclass", "race", "background", "feat", "optionalfeature", "aspiration", "language", "action"];
 
 const lower = txt => `${txt ?? ""}`.toLowerCase();
 const subclassKey = (cls, ref) => lower(`${cls}/${ref}`);
 
 export class Books {
 	#lists = {};
+	#sorted = {};
 	#visible = {};
 	#lookups = {};
 	#loading = {};
@@ -53,12 +55,13 @@ export class Books {
 
 	isLoaded (kind) { return !!this.#lists[kind]; }
 
-	/** What players can choose from: everything the website shows, by name. */
-	list (kind) {
+	/** What players can choose from: everything the website shows, by name. `isWithHidden` adds what is switched off there. */
+	list (kind, {isWithHidden = false} = {}) {
 		if (!this.#lists[kind]) return []; // not loaded yet
-		return this.#visible[kind] ??= this.#lists[kind]
-			.filter(it => !this.#isHidden(kind, it))
-			.sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source));
+		const cache = isWithHidden ? this.#sorted : this.#visible;
+		return cache[kind] ??= isWithHidden
+			? [...this.#lists[kind]].sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source))
+			: this.list(kind, {isWithHidden: true}).filter(it => !this.#isHidden(kind, it));
 	}
 
 	#isHidden (kind, ent) {
