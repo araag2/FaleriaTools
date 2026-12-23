@@ -1,7 +1,7 @@
 import {CUSTOM, choice, combo, field, flag, group, integer, isObject, list, parseNumber, part, same, setKey, text} from "../fields.js";
 import {ABILITY_NAMES, ALIGNMENTS, CONDITIONS, DAMAGE_TYPES, SIZES} from "./options.js";
 import {abilityBonuses, armors, languages, skills, tools, weapons} from "./grants.js";
-import {description, introField, loreSection, makeType, nameField, namedBlocks, section} from "./base.js";
+import {description, filter, introField, loreSection, makeType, nameField, namedBlocks, section} from "./base.js";
 
 /** The types with a name, a description and a few fields of their own. */
 
@@ -84,6 +84,8 @@ export const optionalFeature = simple({
 	label: "Optional feature",
 	plural: "Optional features",
 	fields: [field("featureType", "Kind", list(FEATURE_TYPES), {isWide: true}), prerequisite],
+	filters: [filter("Kind", ent => ent.featureType, FEATURE_TYPES)],
+	isLike: ent => !!ent.featureType,
 	template: {featureType: ["OTH"], entries: ["Describe the feature."]},
 	info: ent => labelOf(FEATURE_TYPES, ent.featureType?.[0]),
 });
@@ -107,6 +109,9 @@ export const deity = simple({
 	files: ["data/deities.json"],
 	canLink: false,
 	scope: ["pantheon"],
+	hideKeys: ["pantheon"],
+	infoLabel: "Pantheon",
+	isLike: ent => !!ent.pantheon,
 	fields: [
 		field("pantheon", "Pantheon", text),
 		field("title", "Title", text, {hint: "God of storms"}),
@@ -131,6 +136,7 @@ export const language = simple({
 		field("origin", "Origin", text),
 		field("typicalSpeakers", "Spoken by", list(), {isWide: true, placeholder: "Type who speaks it"}),
 	],
+	isLike: ent => !!ent.typicalSpeakers,
 	template: {type: "standard", typicalSpeakers: ["Humans"], script: "Common", entries: ["Describe the language."]},
 	info: ent => ent.type ?? "",
 });
@@ -144,6 +150,7 @@ export const trap = simple({
 	plural: "Traps",
 	files: ["data/trapshazards.json"],
 	fields: [field("trapHazType", "Kind", choice(TRAPS))],
+	isLike: ent => TRAPS.some(([it]) => it === ent.trapHazType),
 	template: {trapHazType: "MECH", entries: ["Describe the trap."]},
 	info: ent => labelOf(TRAPS, ent.trapHazType),
 });
@@ -155,6 +162,7 @@ export const hazard = simple({
 	plural: "Hazards",
 	files: ["data/trapshazards.json"],
 	fields: [field("trapHazType", "Kind", choice(HAZARDS))],
+	isLike: ent => !!ent.trapHazType,
 	template: {trapHazType: "ENV", entries: ["Describe the hazard."]},
 	info: ent => labelOf(HAZARDS.slice(1), ent.trapHazType),
 });
@@ -178,6 +186,9 @@ export const object = simple({
 		numberOrText("hp", "Hit Points"),
 	],
 	more: [section("Defenses", [damageList("resist", "Resistances"), damageList("immune", "Immunities"), damageList("vulnerable", "Vulnerabilities"), field("conditionImmune", "Condition immunities", list(CONDITIONS), {symbols: "condition", isWide: true})])],
+	infoLabel: "Kind",
+	info: ent => labelOf(OBJECT_TYPES, ent.objectType),
+	isLike: ent => !!ent.objectType,
 	template: {size: ["M"], objectType: "GEN", ac: 15, hp: 20, immune: ["poison", "psychic"], entries: ["Describe the object."]},
 });
 
@@ -204,6 +215,7 @@ export const skill = simple({
 	plural: "Skills",
 	fields: [field("ability", "Ability", choice(ABILITY_NAMES))],
 	template: {ability: "int", entries: ["Describe the skill."]},
+	infoLabel: "Ability",
 	info: ent => labelOf(ABILITY_NAMES, ent.ability),
 });
 

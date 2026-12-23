@@ -183,7 +183,9 @@ export const cls = makeType({
 			{name: "Path", level: 3, entries: ["At 3rd level, you choose a path. Your choice grants you features at 3rd level and again later."], _gainSubclassFeature: true},
 		],
 	},
+	infoLabel: "Hit die",
 	info: ent => ent.hd?.faces ? `d${ent.hd.faces}` : "",
+	isLike: ent => !!(ent.hd || ent.classFeatures),
 	pointers: ent => getSpellPointers(ent.classSpells),
 	toOwn: toOwnWith(CLASS_PARTS),
 	/** The site keeps the spell lists of the official classes with the spells, by the name of the class. */
@@ -211,6 +213,8 @@ export const subclass = makeType({
 	blockTypes: ["subclass", "class"],
 	uniqueKeys: {name: "name", shortName: "short name"},
 	scope: ["className", "classSource"],
+	hideKeys: ["className", "classSource", "shortName"],
+	isLike: ent => !!(ent.className && ent.shortName),
 	sections: [
 		section("Basics", [
 			{
@@ -250,6 +254,7 @@ export const subclass = makeType({
 			_features: [{name: "New Feature", level: (parent && getSubclassLevels(parent)[0]) || 3, entries: ["Describe the subclass and what it gives at this level."]}],
 		};
 	},
+	infoLabel: "Class",
 	/** Many 2014 subclasses come in two versions, one for each edition of their class. */
 	info: ent => `${ent.className ?? ""}${ent.classSource === "XPHB" ? " (2024)" : ""}`,
 	pointers: ent => [

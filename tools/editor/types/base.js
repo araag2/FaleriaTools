@@ -95,17 +95,29 @@ const OFFICIAL_KEYS = [
 export const toOwn = (ent, source) => ({...Object.fromEntries(Object.entries(ent).filter(([k]) => !OFFICIAL_KEYS.includes(k))), source});
 
 /**
+ * A way to narrow down the list, such as spells by level: `read(ent)` gives one value, or a list of them. `options` are [value, label] pairs,
+ * in the order to offer them; other values are their own label. With `path`, `read` also gets what is in that file.
+ */
+export const filter = (label, read, options = [], opts = {}) => ({label, read, options, ...opts});
+
+/**
  * What the editor knows about a type of entry. A type is this, plus whatever it does differently:
  *  prop            its key in a book file
  *  label, plural
  *  files | index   where the official ones are: files in data/, or the index of a folder with a file per book
  *  sections        its form; without one, entries are edited as JSON
  *  template        a new entry (without name and source), or a function (book, database) that gives a promise of one
- *  info(ent)       the small text next to its name in the list
+ *  info(ent)       the small text next to its name in the list; infoLabel says what it is, such as "Pantheon"
+ *  filters         the ways to narrow down the list; if left out, by its info
  *  displayName(ent)
  *  canCopy         entries can be based on another one ("_copy")
  *  canLink         the site's text can link to it
  *  listedUnder     the type whose heading it is listed under
+ *  isLike(ent)     whether an entry from elsewhere looks like one of these
+ *  getSource(ent)  the ID of its book
+ *  canHide         entries can be hidden on the site. Its hideKeys are what the site needs to find one, next to the name and book.
+ *  hideCategories  what hides all of them in a book; without, they are hidden one by one
+ *  followers       the type of the entries that are hidden along with it, because they refer to it
  *  parts           the entries that belong to it, such as a class's features (see features.js)
  *  uniqueKeys      {key: label} of the keys that no other entry of the book may share, if the `scope` keys are the same too
  *  pointers(ent)   [{prop, name, source, move(name, source)}] of the entries it refers to, so that it can follow when those get another name.
@@ -123,6 +135,18 @@ export const makeType = type => ({
 	displayName: ent => String(ent.name || "(unnamed)"),
 	canCopy: false,
 	canLink: true,
+	canHide: true,
+	hideKeys: [],
+	hideCategories: [type.prop, ...(type.parts ? [type.parts.prop] : [])],
+	/** What hides an entry, see config.js. */
+	toHideRow: (ent, source) => {
+		const row = {category: type.prop, source, name: String(ent.name ?? "")};
+		for (const k of type.hideKeys ?? []) if (ent[k] != null) row[k] = ent[k];
+		return row;
+	},
+	filters: type.info ? [filter(type.infoLabel ?? "Kind", type.info)] : [],
+	isLike: () => false,
+	getSource: ent => ent.source,
 	uniqueKeys: {name: "name"},
 	scope: [],
 	idKey: "name",

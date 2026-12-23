@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
+import {ChangedOnDiskError} from "../editor/store.js";
 import {FormError} from "../editor/fields.js";
 import {Library} from "../editor/books.js";
 import {getType} from "../editor/types/index.js";
 
 /** Books kept in memory instead of on disk. */
-async function pMakeLibrary (books) {
-	const files = {"homebrew/index.json": {toImport: [...Object.keys(books).map(id => `${id}.json`), "Missing.json"]}};
+async function pMakeLibrary (books, config = {}) {
+	const files = {"homebrew/index.json": {toImport: [...Object.keys(books).map(id => `${id}.json`), "Missing.json"]}, "faleria-config.json": config};
 	for (const [id, data] of Object.entries(books)) files[`homebrew/${id}.json`] = {_meta: {sources: [{json: id, full: `Book ${id}`}]}, ...data};
 	const store = {
 		saves: 0,
@@ -14,10 +15,12 @@ async function pMakeLibrary (books) {
 			if (!files[path]) throw new Error(`Can't read ${path}.`);
 			return {data: structuredClone(files[path]), version: "1"};
 		},
-		pSave: async (path, data) => {
+		pSave: async (path, data, version) => {
+			if (!version && files[path]) throw new ChangedOnDiskError(path);
 			files[path] = structuredClone(data);
 			return `v${++store.saves}`;
 		},
+		pDelete: async path => { delete files[path]; },
 	};
 	const {library, errors} = await Library.pLoad({store, now: () => 1800000000000});
 	return {library, errors, files, store, a: library.books[0], b: library.books[1]};
@@ -143,4 +146,62 @@ test("items follow the abbreviation of a property", async () => {
 	const {moved} = await library.pSaveEntry(a, "itemProperty", 0, {...a.getEntry(itemProperty, 0), abbreviation: "SIL"}, pNever);
 	assert.equal(moved, 1);
 	assert.deepEqual(files["homebrew/A.json"].item[0].property, ["F", "SIL|A"]);
+});
+
+// ----- Books, and what follows an entry -----
+
+test("a new book, its details, and deleting it", async () => {
+	const {library, files, b} = await pMakeLibrary({A: {}, B: {monster: [monster("Far Ogre", "B", {_copy: {name: "Ogre", source: "New"}})]}}, {disabledSources: ["New", "XGE"], disabledEntries: [{category: "spell", source: "New"}]});
+	assert.match(library.checkId("a", []), /2 to 20/);
+	assert.match(library.checkId("New Book", []), /without spaces/);
+	assert.match(library.checkId("phb", ["PHB"]), /already/);
+	assert.equal(library.checkId("New", ["PHB"]), "");
+
+	const book = await library.pCreate("New", {full: "New Book", color: "#00ff00", authors: ["Someone"]});
+	assert.deepEqual(files["homebrew/index.json"].toImport, ["A.json", "B.json", "Missing.json", "New.json"]);
+	assert.deepEqual(files["homebrew/New.json"], {_meta: {
+		sources: [{json: "New", abbreviation: "New", full: "New Book", version: "1.0.0", authors: ["Someone"], color: "00ff00"}],
+		dateAdded: 1800000000,
+		dateLastModified: 1800000000,
+		edition: "classic",
+	}});
+	await library.pAdd(book, "monster", monster("Ogre", "New"));
+	await library.pSetDetails(book, {full: "Newer Book", abbreviation: "NB", version: "1.1.0"});
+	assert.deepEqual(files["homebrew/New.json"]._meta.sources, [{json: "New", abbreviation: "NB", full: "Newer Book", version: "1.1.0"}]);
+	assert.equal(book.color, null);
+
+	assert.deepEqual(library.findDependents(book).map(it => [it.book, it.ent.name]), [[b, "Far Ogre"]]);
+	await library.pDelete(book);
+	assert.deepEqual(files["homebrew/index.json"].toImport, ["A.json", "B.json", "Missing.json"]);
+	assert.ok(!files["homebrew/New.json"]);
+	assert.equal(library.getBook("New"), undefined);
+	assert.deepEqual(files["faleria-config.json"], {disabledSources: ["XGE"], disabledEntries: []});
+});
+
+test("a new book never replaces a file that is there", async () => {
+	const {library, files} = await pMakeLibrary({A: {}});
+	files["homebrew/Old.json"] = {_meta: {}};
+	await assert.rejects(library.pCreate("Old", {full: "Old"}), /already exists/);
+	assert.deepEqual(files["homebrew/index.json"].toImport, ["A.json", "Missing.json"]);
+});
+
+test("what is hidden stays hidden under a new name, and is forgotten when it is deleted", async () => {
+	const rows = [{category: "class", source: "A", name: "Tamer"}, {category: "classFeature", source: "A", name: "Tame", className: "Tamer", classSource: "A", level: 1}, {category: "race", source: "B", name: "Elf (High)"}];
+	const {library, files, a} = await pMakeLibrary({
+		A: {
+			class: [{name: "Tamer", source: "A", classFeatures: ["Tame|Tamer|A|1"]}],
+			classFeature: [{name: "Tame", source: "A", className: "Tamer", classSource: "A", level: 1, entries: ["x"]}],
+			race: [{name: "Elf", source: "A"}],
+			spell: [{name: "Frost", source: "A"}],
+		},
+		B: {subrace: [{name: "High", source: "B", raceName: "Elf", raceSource: "A"}]},
+	}, {disabledEntries: rows});
+	const getHidden = () => files["faleria-config.json"].disabledEntries.map(it => it.name).sort();
+	await library.pSaveEntry(a, "class", 0, {...a.getEntry(getType("class"), 0), name: "Warden"}, pNever);
+	assert.deepEqual(files["faleria-config.json"].disabledEntries.slice(0, 2), [{category: "class", source: "A", name: "Warden"}, {category: "classFeature", source: "A", name: "Tame", className: "Warden", classSource: "A", level: 1}]);
+	await library.pSaveEntry(a, "race", 0, {name: "Fae", source: "A"}, pNever);
+	await library.pSaveEntry(a, "spell", 0, {name: "Ice", source: "A"}, pNever); // wasn't hidden
+	assert.deepEqual(getHidden(), ["Fae (High)", "Tame", "Warden"]);
+	await library.pRemove(a, "class", 0);
+	assert.deepEqual(getHidden(), ["Fae (High)"]);
 });

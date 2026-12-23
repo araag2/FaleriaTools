@@ -22,12 +22,20 @@ const ICONS = {
 	close: "M6 6l12 12M18 6L6 18",
 	remove: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
 	list: "M4 7h16M4 12h16M4 17h10",
-	preview: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
 	link: "M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1",
 	sparkle: "M12 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2z",
 	check: "M5 12l5 5 9-10",
 	copy: "M9 9h11v11H9zM5 15H4V4h11v1",
 	picture: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01",
+	pane: "M4 5h16v14H4zM14 5v14",
+	books: "M4 5h5v14H4zM9 5h5v14H9zM14.5 6l4.5-1 2.5 13-4.5 1z",
+	back: "M15 6l-6 6 6 6",
+	shown: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+	hidden: "M4 4l16 16M10 5.2A10 10 0 0 1 12 5c6 0 10 7 10 7a18 18 0 0 1-3 3.6M6 7.2A17 17 0 0 0 2 12s4 7 10 7a10 10 0 0 0 4.4-1M10 10a3 3 0 0 0 4 4",
+	filter: "M4 6h16M7 12h10M10 18h4",
+	file: "M6 3h8l4 4v14H6zM14 3v4h4",
+	star: "M12 4l2.4 5.1 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.8l5.6-.7z",
+	undo: "M9 7L4 12l5 5M4 12h10a5 5 0 0 1 0 10h-1",
 };
 
 export function icon (name) {
@@ -58,17 +66,40 @@ function placeMenu (menu, anchor) {
 	return place;
 }
 
-/** A button that opens a menu. `items` gives [label, action] pairs when it opens; null is a separator. */
+/**
+ * A button that opens a menu. `items` gives [label, action, {isDanger, isCurrent}] when it opens; null is a separator, and false is left out.
+ * With a list of items as the action, the menu shows those instead.
+ */
 export function menuButton (content, items, props = {}) {
 	const button = h("button", {type: "button", ...props, ariaHasPopup: "menu"}, content);
 	button.onclick = evt => {
 		evt.preventDefault(); // in the heading of a folded section, a click would also open that
-		const menu = h("div", {class: "menu", popover: "auto", role: "menu"}, items().map(it => it
-			? h("button", {type: "button", role: "menuitem", class: it[2]?.isDanger ? "danger" : "", onclick: () => { menu.hidePopover(); it[1](); }}, it[0])
-			: h("hr")));
+		const menu = h("div", {class: "menu", popover: "auto", role: "menu"});
+		const item = (label, onclick, {isDanger, isCurrent, isBack} = {}) => h("button", {type: "button", role: "menuitem", class: isDanger ? "danger" : isBack ? "menu-back" : "", ariaCurrent: isCurrent ? "true" : null, onclick}, label);
+		const fill = (list, back = null) => {
+			menu.replaceChildren(
+				...(back ? [item([icon("back"), back], () => { fill(items()); place(); }, {isBack: true}), h("hr")] : []),
+				...list.filter(it => it !== false).map(it => {
+					if (!it) return h("hr");
+					const [label, action, opts] = it;
+					return Array.isArray(action)
+						? item([h("span", {class: "menu-more"}, label), icon("open")], () => { fill(action, label); place(); }, {...opts, isMore: true})
+						: item(label, () => { menu.hidePopover(); action(); }, opts);
+				}),
+			);
+			menu.scrollTop = 0;
+		};
+		fill(items());
 		menu.addEventListener("toggle", evt => { if (evt.newState === "closed") menu.remove(); });
-		placeMenu(menu, button);
-		menu.querySelector("button")?.focus();
+		menu.addEventListener("keydown", evt => {
+			const step = {ArrowDown: 1, ArrowUp: -1}[evt.key];
+			if (!step) return;
+			evt.preventDefault();
+			const all = [...menu.querySelectorAll("button")];
+			all.at((all.indexOf(document.activeElement) + step + all.length) % all.length).focus();
+		});
+		const place = placeMenu(menu, button);
+		(menu.querySelector("[aria-current]") ?? menu.querySelector("button"))?.focus();
 	};
 	return button;
 }
@@ -135,15 +166,27 @@ export function suggest (input, getItems) {
 	return input;
 }
 
-/** Ask something. `buttons` are [value, label, kind] with kind "main" or "danger"; Esc gives null. `content` is anything to show above them. */
-export function pAsk ({title, text = "", content = null, buttons, class: className = "question"}) {
+/**
+ * Ask something. `buttons` are [value, label, kind] with kind "main" or "danger"; Esc gives null. `content` is anything to show above them.
+ * `check` gives what is wrong with what was filled in, or "": the question then stays open.
+ */
+export function pAsk ({title, text = "", content = null, buttons, class: className = "question", check = () => ""}) {
 	return new Promise(resolve => {
-		const dialog = h("dialog", {class: className}, h("form", {method: "dialog"},
+		const problem = h("p", {class: "is-problem", role: "alert", hidden: true});
+		const form = h("form", {method: "dialog"},
 			h("h2", {}, title),
 			text && h("p", {}, text),
 			content,
+			problem,
 			h("div", {class: "buttons"}, buttons.map(([value, label, kind = ""]) => h("button", {value, class: `button ${kind}`}, label))),
-		));
+		);
+		form.onsubmit = evt => {
+			const txt = evt.submitter?.value ? check() : "";
+			problem.textContent = txt;
+			problem.hidden = !txt;
+			if (txt) evt.preventDefault();
+		};
+		const dialog = h("dialog", {class: className}, form);
 		dialog.onclose = () => {
 			dialog.remove();
 			resolve(dialog.returnValue || null);
@@ -153,11 +196,21 @@ export function pAsk ({title, text = "", content = null, buttons, class: classNa
 		dialog.onkeydown = evt => { if (evt.key === "Enter" && evt.target.matches("input, select")) { evt.preventDefault(); main.click(); } };
 		document.body.append(dialog);
 		dialog.showModal();
-		(content ? dialog.querySelector("input, select") : main)?.focus();
+		(content ? dialog.querySelector("input:not([hidden]), select, textarea") : main)?.focus();
 	});
 }
 
 /** A labelled input. */
+/** The short name of a book in its color. The styles keep it readable on a light or dark background. */
+export function bookTag (short, color, {class: className, ...props}) {
+	const el = h("span", {class: `book-tag ${className}`, ...props}, short);
+	if (color) el.style.setProperty("--book", color);
+	return el;
+}
+
+/** Show an unexpected error in the browser's console. */
+export const logError = e => setTimeout(() => { throw e; });
+
 export const labelled = (label, input, props = {}) => h("label", {class: "field", ...props}, h("span", {class: "label"}, label), input);
 
 /** Ask for one line of text; null if there is none. */

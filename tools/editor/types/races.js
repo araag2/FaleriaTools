@@ -93,6 +93,8 @@ export const race = makeType({
 		loreSection,
 	],
 	template: {size: ["M"], speed: 30, entries: ["Describe the race."]},
+	infoLabel: "Size",
+	followers: "subrace",
 	info: ent => (ent.size ?? []).length === 1 ? RACE_SIZES.find(([[it]]) => it === ent.size[0])?.[1] ?? "" : "",
 });
 
@@ -107,6 +109,13 @@ export const subrace = makeType({
 	getFluffName: ent => ent.name ? `${ent.raceName} (${ent.name})` : ent.raceName,
 	blockTypes: ["subrace", "race"],
 	scope: ["raceName", "raceSource"],
+	isLike: ent => !!(ent.raceName && ent.raceSource),
+	/** The site lists it as a race: "Elf (High)", or "Dragonborn (Chromatic; Black)" if its race has such a name already. */
+	hideCategories: [],
+	toHideRow: ({name, raceName = ""}, source) => {
+		const [, start, kind] = /^(.*?)\((.*?)\)$/.exec(raceName) ?? [];
+		return {category: "race", source, name: !name ? raceName : kind ? `${start}(${kind}; ${name})` : `${raceName} (${name})`};
+	},
 	sections: [
 		section("Basics", [
 			nameField,
@@ -139,6 +148,7 @@ export const subrace = makeType({
 		return {...(parent ? await database.pResolve("race", parent) : {name: ent.raceName ?? "?", source: ent.source, entries: []}), subraces: [ent]};
 	},
 	displayName: ent => ent.name || `${ent.raceName ?? ""} (no name)`.trim(),
+	infoLabel: "Race",
 	info: ent => ent.raceName ?? "",
 	pointers: ent => ent.raceName ? [{prop: "race", name: ent.raceName, source: ent.raceSource, move: (raceName, raceSource) => Object.assign(ent, {raceName, raceSource})}] : [],
 });

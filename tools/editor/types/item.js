@@ -1,6 +1,6 @@
 import {CUSTOM, FormError, choice, combo, field, flag, group, hasOnly, integer, list, number, parseNumber, part, same, setKey, text} from "../fields.js";
 import {BONUSES, CONDITIONS, DAMAGE_TYPES, DICE} from "./options.js";
-import {description, loreSection, makeType, nameField, section} from "./base.js";
+import {description, filter, loreSection, makeType, nameField, section, toOwn} from "./base.js";
 import * as versions from "./item-versions.js";
 
 // ----- Types and properties: each edition of the rules has its own -----
@@ -172,8 +172,31 @@ export const item = makeType({
 	],
 	template: {rarity: "common", wondrous: true, entries: ["Describe what the item does."]},
 	info: rarityOf,
+	// These also go for the types listed with it: templates have the key "inherits"
+	filters: [
+		filter("Rarity", ({inherits, ...ent}) => inherits?.rarity ?? ent.rarity ?? "none", RARITIES),
+		filter("Type", ({type, wondrous}) => type ? type.split("|")[0] : wondrous ? WONDROUS : "", [[WONDROUS, "Wondrous item"], ...KINDS, ["GV", "Template"], ["", "No type"]]),
+		filter("Attunement", ({inherits, ...ent}) => (inherits ?? ent).reqAttune ? "Needed" : "Not needed"),
+	],
+	isLike: ent => ["rarity", "wondrous", "reqAttune", "weaponCategory"].some(k => k in ent),
 	pointers,
 	versions,
+});
+
+/** Such as "Flame Tongue": the site makes an item from it for each mundane one that fits. What those get is under "inherits". */
+export const itemTemplate = makeType({
+	prop: "magicvariant",
+	label: "Item template",
+	plural: "Item templates",
+	listedUnder: "item",
+	files: ["data/magicvariants.json"],
+	fluffProp: "item",
+	canLink: false,
+	info: ent => ["template", rarityOf(ent.inherits ?? {})].filter(Boolean).join(", "),
+	isLike: ent => !!(ent.inherits && ent.requires),
+	getSource: ent => ent.source ?? ent.inherits?.source,
+	toOwn: (ent, source) => ({...toOwn(ent, source), inherits: toOwn(ent.inherits ?? {}, source)}),
+	pGetPreview: async ({inherits, ...ent}) => ({...inherits, ...ent, entries: ent.entries ?? inherits?.entries}),
 });
 
 /** Weapons, armor and gear without magic. The site makes its "+1 Longsword" and the like from them. */
@@ -259,6 +282,8 @@ export const itemProperty = makeType({
 		}]),
 	],
 	template: {name: "New property", abbreviation: "NP", entries: [{type: "entries", name: "New property", entries: ["Describe what the property does."]}]},
+	canHide: false, // the site has no page for them
+	isLike: ent => !!(ent.abbreviation && ent.entries),
 	displayName: ent => nameOf(ent) || ent.abbreviation || "(unnamed)",
 	info: ent => ent.abbreviation ?? "",
 });

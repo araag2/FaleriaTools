@@ -2,7 +2,7 @@ import {
 	CUSTOM, FormError, asList, blocks, choice, clone, combo, field, group, hasOnly, integer, isObject, isSame, list, parseNumber, part, setKey, text,
 } from "../fields.js";
 import {ABILITIES, ALIGNMENTS, CONDITIONS, CREATURE_TYPES, DAMAGE_TYPES, SIZES, SKILLS, SKILL_OPTIONS, titled} from "./options.js";
-import {loreSection, makeType, nameField, section, toOwn} from "./base.js";
+import {filter, loreSection, makeType, nameField, section, toOwn} from "./base.js";
 
 const TYPE_TAGS = [
 	"any race", "human", "elf", "dwarf", "halfling", "gnome", "half-elf", "half-orc", "orc", "tiefling", "dragonborn", "goblinoid", "gnoll", "kobold", "lizardfolk", "yuan-ti", "gith",
@@ -344,6 +344,15 @@ export const creature = makeType({
 		action: [{name: "Club", entries: ["{@atk mw} {@hit 2} to hit, reach 5 ft., one target. {@h}3 ({@damage 1d4}) bludgeoning damage."]}],
 	},
 	info: ent => ent._copy ? `based on ${ent._copy.name}` : crOf(ent) ? `CR ${crOf(ent)}` : "",
+	filters: [
+		filter("CR", ent => crOf(ent), CRS.map(([it]) => [it, `CR ${it}`])),
+		filter("Type", ent => {
+			const kind = isObject(ent.type) ? ent.type.type : ent.type;
+			return isObject(kind) ? kind.choose : kind;
+		}, CREATURE_TYPES),
+		filter("Size", ent => ent.size, SIZES.filter(([it]) => it.length === 1).map(([[it], label]) => [it, label])),
+	],
+	isLike: ent => "cr" in ent || ("hp" in ent && "str" in ent),
 	getCallNames,
 	/** An official token goes by the creature's name, so a copy has to say whose it shows. */
 	toOwn: (ent, source) => ({...toOwn(ent, source), ...(ent.hasToken && !ent.token && !ent.tokenUrl ? {token: {name: ent.name, source: ent.source}} : {})}),

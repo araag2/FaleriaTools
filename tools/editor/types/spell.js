@@ -1,6 +1,6 @@
 import {CONDITIONS, DAMAGE_TYPES, titled} from "./options.js";
 import {CUSTOM, FormError, choice, clone, combo, field, group, hasOnly, integer, isObject, isSame, list, number, parseNumber, part, setKey, text} from "../fields.js";
-import {description, loreSection, makeType, nameField, section} from "./base.js";
+import {description, filter, loreSection, makeType, nameField, section} from "./base.js";
 import {entriesToText, textToEntries} from "../text.js";
 
 const CLASS_LISTS = "data/generated/gendata-spell-source-lookup.json";
@@ -233,6 +233,12 @@ export const spell = makeType({
 		entries: ["Describe what the spell does."],
 	},
 	info: levelOf,
+	filters: [
+		filter("Level", ent => ent.level, LEVELS),
+		filter("School", ent => ent.school, SCHOOLS),
+		filter("Class", (ent, lists) => ent.classes ? (ent.classes.fromClassList ?? []).map(it => it.name) : Object.values(lists[ent.source?.toLowerCase()]?.[ent.name?.toLowerCase()]?.class ?? {}).flatMap(Object.keys), [], {path: CLASS_LISTS}),
+	],
+	isLike: ent => "school" in ent && "level" in ent,
 	pointers: ent => (ent.classes?.fromClassList ?? []).map(it => ({prop: "class", name: it.name, source: it.source, move: (name, source) => Object.assign(it, {name, source})})),
 	pComplete: async (ent, pRead) => {
 		const lists = (await pRead(CLASS_LISTS))[ent.source.toLowerCase()]?.[ent.name.toLowerCase()];

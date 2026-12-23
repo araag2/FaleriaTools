@@ -1,18 +1,22 @@
 import * as defaultStore from "./store.js";
-import {FormError, clone} from "./fields.js";
+import {ChangedOnDiskError} from "./store.js";
+import {FormError, clone, setKey} from "./fields.js";
+import {SharedFile} from "./shared-file.js";
+import {SiteConfig, getHideRows} from "./config.js";
 import {allTypes, getOwnerType, getType} from "./types/index.js";
 import {getBase} from "./copies.js";
 
-/** The custom books in homebrew/ and every change to their entries. Nothing here touches the page. */
+/** The custom books in homebrew/ and every change to them and their entries. Nothing here touches the page. */
 
 const FOLDER = "homebrew/";
+const ID_PATTERN = /^[A-Za-z][A-Za-z0-9_-]{1,19}$/;
 const isSameText = (a, b) => String(a ?? "").toLowerCase() === String(b ?? "").toLowerCase();
 
 /**
  * The entries of a type as the editor shows them: [{ent, index}], where `index` is the position in the file.
  * A class has its features with it. Features are only listed by themselves if their class isn't in the book.
  */
-function getEntries (data, id, {prop, parts}) {
+export function getEntries (data, id, {prop, parts}) {
 	const ents = data[prop] ?? [];
 	const owner = getOwnerType(prop);
 	if (parts) return parts.join(ents, data[parts.prop] ?? [], id).map((ent, index) => ({ent, index}));
@@ -65,6 +69,11 @@ export class Book {
 		return (this.data[prop] ?? []).findIndex((it, i) => i !== except && isSameText(it.source ?? this.id, this.id) && keys.every(k => isSameText(it[k], ent[k])));
 	}
 
+	/** The position of the entry that an entry from elsewhere has a name in common with, or -1. */
+	findClash ({prop, uniqueKeys}, ent) {
+		return Object.keys(uniqueKeys).filter(key => key === "name" || ent[key]).map(key => this.find(prop, ent, -1, key)).find(it => it >= 0) ?? -1;
+	}
+
 	/** The entry with a name that isn't taken: "name", or "name 2", "name 3"... */
 	withUniqueName (prop, ent) {
 		const out = {...ent};
@@ -104,17 +113,28 @@ function updateCopyMeta (id, data) {
 	}
 }
 
+/** What a book's file says about the book. Colors are stored without "#". */
+function makeSource (old, {full, abbreviation, authors = [], version, url, color}) {
+	const out = {...old, abbreviation: abbreviation || old.json, full, version: version || "1.0.0"};
+	setKey(out, "authors", authors);
+	setKey(out, "url", url);
+	setKey(out, "color", color?.replace("#", ""));
+	return out;
+}
+
 export class Library {
-	constructor (books, {store = defaultStore, now = () => Date.now()} = {}) {
-		Object.assign(this, {books, _store: store, _now: now});
+	/** `config` is what the site hides, see config.js. */
+	constructor (books, index, config, {store = defaultStore, now = () => Date.now()} = {}) {
+		Object.assign(this, {books, config, _index: index, _store: store, _now: now});
 	}
 
 	/** Every book the site loads, and what went wrong with the ones that can't be read. */
 	static async pLoad (opts = {}) {
 		const store = opts.store ?? defaultStore;
-		const {data: index} = await store.pLoad(`${FOLDER}index.json`);
 		const errors = [];
-		const books = await Promise.all((index.toImport ?? []).map(async file => {
+		const [index, config] = [new SharedFile(`${FOLDER}index.json`, store), new SiteConfig(store)];
+		await Promise.all([index.pLoad(), config.pLoad().catch(e => errors.push(e.message))]);
+		const books = await Promise.all((index.data.toImport ?? []).map(async file => {
 			try {
 				return new Book(`${FOLDER}${file}`, await store.pLoad(`${FOLDER}${file}`));
 			} catch (e) {
@@ -122,8 +142,10 @@ export class Library {
 				return null;
 			}
 		}));
-		return {library: new Library(books.filter(Boolean), opts), errors};
+		return {library: new Library(books.filter(Boolean), index, config, opts), errors};
 	}
+
+	getBook (id) { return this.books.find(it => isSameText(it.id, id)); }
 
 	/** An entry in any book by name and source, or undefined. */
 	findEntry (prop, name, source) {
@@ -144,7 +166,7 @@ export class Library {
 		change(data);
 		for (const k of Object.keys(data)) if (!k.startsWith("_") && Array.isArray(data[k]) && !data[k].length) delete data[k];
 		updateCopyMeta(book.id, data);
-		data._meta.dateLastModified = Math.floor(this._now() / 1000);
+		data._meta.dateLastModified = this._seconds;
 		book.version = await this._store.pSave(book.path, data, book.version);
 		book.data = data;
 	}
@@ -152,6 +174,74 @@ export class Library {
 	/** Read a book again from disk. */
 	async pReload (book) {
 		Object.assign(book, await this._store.pLoad(book.path));
+	}
+
+	get _seconds () { return Math.floor(this._now() / 1000); }
+
+	// ----- Books -----
+
+	/** Why a new book can't have this ID, or "". `officialIds` are taken too. */
+	checkId (id, officialIds) {
+		if (!ID_PATTERN.test(id)) return "The ID must be 2 to 20 letters, digits, - or _, without spaces, and start with a letter.";
+		return this.getBook(id) || officialIds.some(it => isSameText(it, id)) ? `Another book already has the ID "${id}".` : "";
+	}
+
+	/** Make a new book that the site loads. `details` are {full, abbreviation, authors, version, url, color}. */
+	async pCreate (id, details) {
+		const file = `${id}.json`;
+		const data = {_meta: {sources: [makeSource({json: id}, details)], dateAdded: this._seconds, dateLastModified: this._seconds, edition: "classic"}};
+		const version = await this._store.pSave(`${FOLDER}${file}`, data).catch(e => {
+			throw e instanceof ChangedOnDiskError ? new FormError(`The file ${FOLDER}${file} already exists.`) : e;
+		});
+		await this._index.pUpdate(index => { index.toImport = [...(index.toImport ?? []), file]; });
+		const book = new Book(`${FOLDER}${file}`, {data, version});
+		this.books.push(book);
+		return book;
+	}
+
+	pSetDetails (book, details) {
+		return this.pUpdate(book, data => { data._meta.sources[0] = makeSource(data._meta.sources[0], details); });
+	}
+
+	pSetColor (book, color) {
+		return this.pUpdate(book, data => setKey(data._meta.sources[0], "color", color?.slice(1)));
+	}
+
+	/** Delete a book with everything in it. */
+	async pDelete (book) {
+		await this._index.pUpdate(index => { index.toImport = index.toImport.filter(it => `${FOLDER}${it}` !== book.path); });
+		await this._store.pDelete(book.path, book.version);
+		this.books.splice(this.books.indexOf(book), 1);
+		await this.config.pForget(book.id);
+	}
+
+	/** The entries of other books that refer to one in this book. */
+	findDependents (book) {
+		return this.books.filter(it => it !== book).flatMap(it => allTypes().flatMap(type => it.getEntries(type).filter(({ent}) => type.pointers(ent).some(({source}) => isSameText(source, book.id))).map(({ent}) => ({book: it, type, ent}))));
+	}
+
+	/**
+	 * Add many entries at once. `onClash` says what to do with those the book already has by name: "replace", "skip" or "rename".
+	 * Gives how many were {added, replaced, skipped}.
+	 */
+	async pImport (book, entries, onClash) {
+		let counts;
+		await this.pUpdate(book, data => {
+			counts = {added: 0, replaced: 0, skipped: 0};
+			const draft = new Book(book.path, {data});
+			for (const {type, ent} of entries) {
+				const at = draft.findClash(type, ent);
+				if (at >= 0 && onClash === "skip") counts.skipped++;
+				else if (at >= 0 && onClash === "replace") {
+					putEntry(data, book.id, type, at, ent);
+					counts.replaced++;
+				} else {
+					putEntry(data, book.id, type, data[type.prop]?.length ?? 0, at < 0 ? ent : draft.withUniqueName(type.prop, ent), true);
+					counts.added++;
+				}
+			}
+		});
+		return counts;
 	}
 
 	// ----- Entries -----
@@ -182,10 +272,15 @@ export class Library {
 			if ((ent[key] || key === "name") && book.find(prop, ent, index, key) >= 0) throw new FormError(`This book already has ${/^[aeio]/i.test(type.label) ? "an" : "a"} ${type.label.toLowerCase()} with the ${label} "${ent[key] ?? ""}".`);
 		}
 
+		const getRows = (it, {type, index}) => {
+			const ent = it.getEntry(type, index);
+			return getHideRows(type, ent, ent.source ?? it.id);
+		};
 		const {idKey} = type;
 		const isMoved = (old[idKey] ?? "") !== (ent[idKey] ?? "") || (old.source ?? book.id) !== ent.source;
 		const users = isMoved ? this.findUsers(type, {...old, source: old.source ?? book.id}) : [];
-		for (const it of new Set([book, ...this.books.filter(({id}) => users.some(user => user.id === id))])) {
+		const changed = [{book, type, index}, ...users.map(it => ({book: this.getBook(it.id), type: it.type, index: it.index}))].map(it => ({...it, before: getRows(it.book, it)}));
+		for (const it of new Set(changed.map(it => it.book))) {
 			await this.pUpdate(it, data => {
 				if (it === book) putEntry(data, book.id, type, index, ent);
 				if (!isMoved) return;
@@ -195,6 +290,7 @@ export class Library {
 				}
 			});
 		}
+		await this.config.pFollow(changed.map(it => ({before: it.before, after: getRows(it.book, it)})));
 		return {ent: book.getEntry(type, index), moved: users.length};
 	}
 
@@ -206,11 +302,14 @@ export class Library {
 		return this.pAdd(book, prop, book.withUniqueName(prop, ent), index + 1);
 	}
 
-	pRemove (book, prop, index) {
-		const {parts} = getType(prop);
-		return this.pUpdate(book, data => {
+	async pRemove (book, prop, index) {
+		const type = getType(prop);
+		const {parts} = type;
+		const removed = book.getEntry(type, index);
+		await this.pUpdate(book, data => {
 			const [ent] = data[prop].splice(index, 1);
 			if (parts && data[parts.prop]) data[parts.prop] = data[parts.prop].filter(it => !parts.isOwner(ent, it, book.id));
 		});
+		await this.config.pFollow([{before: getHideRows(type, removed, removed.source ?? book.id), after: []}]);
 	}
 }

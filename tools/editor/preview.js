@@ -4,6 +4,14 @@ const table = document.getElementById("entry");
 const token = document.getElementById("token");
 token.onerror = () => { token.hidden = true; };
 
+/** The site's function that draws an entry: it finds some by the page they are on, and others by their type. */
+function getRender (prop) {
+	const page = Object.keys(UrlUtil.PAGE_TO_PROPS).find(it => UrlUtil.PAGE_TO_PROPS[it].includes(prop));
+	const render = [UrlUtil.PROP_TO_PAGE[prop], prop, page].map(it => it && Renderer.hover.getFnRenderCompact(it, {isStatic: true})).find(Boolean);
+	if (!render) throw new Error(`The site can't draw a "${prop}"`);
+	return render;
+}
+
 const isFeatureRef = it => ["refClassFeature", "refSubclassFeature"].includes(it?.type);
 
 /** A class or subclass as the site renders it: with its features as text, instead of references to them. */
@@ -43,8 +51,7 @@ window.show = (prop, json, properties) => {
 		prop = "race";
 	}
 	Renderer[prop]?.initParsed?.(ent);
-	const render = Renderer.hover.getFnRenderCompact(UrlUtil.PROP_TO_PAGE[prop] ?? prop, {isStatic: true});
-	table.innerHTML = render ? render(ent, {isCompact: false}) : "";
+	table.innerHTML = getRender(prop)(ent, {isCompact: false});
 	if (prop === "class" && VetoolsConfig.get("styleSwitcher", "style") === "classic") drawClassBasics(ent);
 	// The site draws the token next to the stat block, not in it
 	const url = Renderer[prop]?.hasToken?.(ent) ? Renderer[prop].getTokenUrl(ent) : "";
@@ -53,6 +60,33 @@ window.show = (prop, json, properties) => {
 	// Links open the site; its hover windows need more room than this frame has
 	for (const el of table.querySelectorAll("[onmouseover], [onclick]")) for (const name of el.getAttributeNames()) if (name.startsWith("on")) el.removeAttribute(name);
 	document.documentElement.scrollTop = scrollTop;
+};
+
+const toHex = color => `#${color.match(/\d+/g).slice(0, 3).map(it => Number(it).toString(16).padStart(2, "0")).join("")}`;
+const getColorOverrides = () => document.querySelector("[name='styles-faleria-source-colors']");
+
+/** The site's own colors for the official books, by ID: those that faleria-config.json doesn't replace. */
+window.getDefaultColors = () => {
+	const [overrides, box] = [getColorOverrides(), document.body.appendChild(document.createElement("div"))];
+	if (overrides) overrides.disabled = true;
+	const samples = Object.keys(Parser.SOURCE_JSON_TO_FULL).map(id => {
+		const el = box.appendChild(document.createElement("i"));
+		el.className = Parser.sourceJsonToSourceClassname(id);
+		return [id, el];
+	});
+	const plain = getComputedStyle(box).color;
+	const out = Object.fromEntries(samples.map(([id, el]) => [id, getComputedStyle(el).color]).filter(([, color]) => color !== plain).map(([id, color]) => [id, toHex(color)]));
+	box.remove();
+	if (overrides) overrides.disabled = false;
+	return out;
+};
+
+/** Show books in these colors from now on: {id: "#rrggbb"}. */
+window.setColors = json => {
+	getColorOverrides()?.remove();
+	const {FaleriaUtil: util} = window;
+	util._sourceColors = JSON.parse(json);
+	util._doApplySourceColors();
 };
 
 // The names and colors of the custom books, and what items refer to

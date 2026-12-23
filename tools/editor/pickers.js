@@ -1,22 +1,21 @@
 import {blockText} from "./fields.js";
 import {findRows} from "./database.js";
 import {getType} from "./types/index.js";
-import {h, icon, labelled, pAsk} from "./dom.js";
+import {bookTag, h, icon, labelled, pAsk} from "./dom.js";
 import {renameIn, withoutTags} from "./text.js";
 
 /** Dialogs to choose something from everything the site knows. `ctx` is what a form knows about its surroundings (see widgets.js). */
 
 const MAX_ROWS = 200;
+const HIDE_KEY = "faleria-editor-hide-original"; // what was chosen last
 
 /** A row's name, its details and the book it is from. */
 export function rowContent (database, {name, info, source, note}) {
 	const {short, name: bookName, color, isHidden} = database.getSource(source);
-	const tag = h("span", {class: "row-source", title: isHidden ? `${bookName} (hidden on the site)` : bookName}, short);
-	if (color) tag.style.color = color;
 	return [
 		h("span", {class: "row-name"}, name, note && h("span", {class: "row-note"}, note)),
 		info && h("span", {class: "row-info"}, info),
-		tag,
+		bookTag(short, color, {class: "row-source", title: isHidden ? `${bookName} (hidden on the site)` : bookName}),
 	];
 }
 
@@ -126,16 +125,26 @@ export async function pPickSource (ctx, section) {
 	return {row, full: rename ? rename.apply(full, row.ent) : full};
 }
 
-/** Ask where a copy goes, and whether it stays connected to the original. Gives {book, isBased} or null. */
-export async function pAskCopy ({library, book, name, canBase}) {
+/**
+ * Ask where a copy goes, whether it stays connected to the original (`canBase`), and whether the site hides the original (`canHide`).
+ * Gives {book, isBased, isHiding} or null.
+ */
+export async function pAskCopy ({library, book, name, canBase, canHide}) {
 	const books = h("select", {}, library.books.map(it => h("option", {value: it.id, selected: it === book}, it.name)));
 	const kinds = h("select", {}, h("option", {value: ""}, "A full copy of its own"), h("option", {value: "based"}, "Based on the original: only your changes are saved"));
+	const hide = h("input", {type: "checkbox", checked: localStorage.getItem(HIDE_KEY) !== "no"});
 	const answer = await pAsk({
 		title: `Copy "${name}" to a book`,
-		content: [labelled("Book", books), canBase && labelled("How", kinds)],
+		content: [
+			labelled("Book", books),
+			canBase && labelled("How", kinds),
+			canHide && h("label", {class: "check"}, hide, h("span", {}, "Hide the original, so that the site shows only yours")),
+		],
 		buttons: [["", "Cancel"], ["yes", "Copy", "main"]],
 	});
-	return answer && {book: library.books.find(it => it.id === books.value), isBased: canBase && !!kinds.value};
+	if (!answer) return null;
+	if (canHide) localStorage.setItem(HIDE_KEY, hide.checked ? "yes" : "no");
+	return {book: library.books.find(it => it.id === books.value), isBased: canBase && !!kinds.value, isHiding: canHide && hide.checked};
 }
 
 export async function pAskBook ({library, book, title}) {

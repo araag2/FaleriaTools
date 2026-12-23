@@ -2,73 +2,73 @@ import {ChangedOnDiskError, pStart} from "./store.js";
 import {Database} from "./database.js";
 import {Entry} from "./entry.js";
 import {FormError, isSame} from "./fields.js";
+import {Hiding} from "./hiding.js";
 import {Library} from "./books.js";
 import {List} from "./list.js";
+import {Preview} from "./preview-pane.js";
+import {Sources} from "./sources.js";
+import {describeEntries, pAskImport} from "./import.js";
 import {drawForm} from "./widgets.js";
 import {getBase} from "./copies.js";
-import {h, icon, iconButton, menuButton, pAsk, pConfirm, pTell, toast} from "./dom.js";
+import {getBookActions} from "./book-actions.js";
+import {getType} from "./types/index.js";
+import {h, icon, iconButton, logError, menuButton, pAsk, pConfirm, pTell, toast} from "./dom.js";
 import {pAskBook, pAskCopy, pPickSource} from "./pickers.js";
 
-/** The window: tabs, list, form and preview, and everything the user can do with an entry. */
+/** The window: tabs, list, form and preview, and everything the user can do with books and entries. */
 
 const TABS = [["books", "Books"], ["sources", "Sources"]];
-const PREVIEW_DELAY = 150;
 
 const state = {
 	library: null,
 	database: null,
 	list: null,
+	sources: null,
+	hiding: null,
+	tab: "books",
 	book: null, // the custom book used last
 	open: null, // the entry being edited, see entry.js
 	peek: null, // a row to show in the preview for a moment instead
 };
 
-/** Show an unexpected error in the browser's console. */
-const logError = e => setTimeout(() => { throw e; });
+const sitePreview = new Preview();
 
 // ----- Preview -----
 
-const site = {
-	frame: h("iframe", {class: "preview-frame", title: "Preview", src: new URL("preview.html", import.meta.url).href}),
-	/** The site's code, once it has loaded. */
-	pWindow: null,
-};
-site.pWindow = new Promise(resolve => {
-	site.frame.onload = async () => {
-		const win = site.frame.contentWindow;
-		if (!win.pReady) await new Promise(r => win.addEventListener("siteloaded", r, {once: true}));
-		await win.pReady;
-		resolve(win);
+const updatePreview = delay => sitePreview.update(async () => {
+	const {open, peek, database} = state;
+	if (!open && !peek) return null;
+	const {type} = peek ?? open;
+	const full = peek ? await database.pResolve(type.prop, peek.ent) : await open.pGetFull();
+	return {
+		prop: type.prop,
+		ent: await type.pGetPreview?.(full, database) ?? full,
+		properties: state.library.books.flatMap(it => it.data.itemProperty ?? []),
+		note: peek?.name,
 	};
-});
-
-let previewTimer;
-function updatePreview (delay = PREVIEW_DELAY) {
-	clearTimeout(previewTimer);
-	previewTimer = setTimeout(async () => {
-		const win = await site.pWindow;
-		const {open, peek, database} = state;
-		if (!open && !peek) return;
-		try {
-			const {type} = peek ?? open;
-			const full = peek ? await database.pResolve(type.prop, peek.ent) : await open.pGetFull();
-			const shown = await type.pGetPreview?.(full, database) ?? full;
-			if (state.peek !== peek || state.open !== open) return;
-			const properties = state.library.books.flatMap(it => it.data.itemProperty ?? []);
-			win.show(type.prop, JSON.stringify(shown), JSON.stringify(properties));
-			ui.previewNote.textContent = peek ? peek.name : "";
-		} catch (e) { // half-typed values are normal here; the last good preview stays
-			ui.previewNote.textContent = e instanceof FormError ? e.message : "Can't be shown yet";
-			if (!(e instanceof FormError)) logError(e);
-		}
-	}, delay);
-}
+}, delay);
 
 /** Show another entry in the preview, until this is called with null. */
 function preview (row) {
 	state.peek = row;
 	document.body.classList.toggle("has-preview", !!row || !!state.open);
 	updatePreview(0);
+}
+
+/** Draw everything again that shows what is hidden, or the names and colors of books. */
+function refresh () {
+	state.list.drawTop();
+	state.list.draw();
+	if (state.tab === "sources") state.sources.draw();
+	if (state.open) drawHead();
+}
+
+/** After a book got another color. */
+async function pUpdateColors () {
+	const {library} = state;
+	const own = library.books.filter(it => it.color).map(it => [it.id, it.color]);
+	(await sitePreview.pWindow).setColors(JSON.stringify({...library.config.colors, ...Object.fromEntries(own)}));
+	refresh();
 }
 
 // ----- Actions -----
@@ -89,14 +89,14 @@ async function pTry (title, fn) {
 /** The book changed on disk: read it again, and keep what is in the form. */
 async function pOfferReload (e) {
 	if (!await pConfirm({title: "The file has changed", text: `${e.message} Nothing was overwritten. Read it again? What you have typed stays in the form, so you can save once more.`, yes: "Read it again"})) return;
-	await Promise.all(state.library.books.map(book => state.library.pReload(book)));
+	await Promise.all([state.library.config.pLoad(), ...state.library.books.map(book => state.library.pReload(book))]);
 	const {open} = state;
 	if (open?.book) {
 		const index = open.book.find(open.type.prop, open.saved);
 		if (index < 0) closeEntry();
 		else Object.assign(open, {index, saved: open.book.getEntry(open.type, index)});
 	}
-	state.list.draw();
+	refresh();
 	updateDirty();
 }
 
@@ -130,7 +130,7 @@ const pSave = () => pTry("Can't save", async () => {
 	const {open} = state;
 	if (!open) return false;
 	document.activeElement?.dispatchEvent(new Event("commit")); // half-typed values of a list
-	if (!open.book) return pCopy({...open, ent: open.saved, source: open.saved.source}, await open.pGetFull());
+	if (!open.book) return pCopy({type: open.type, ent: open.saved, source: open.type.getSource(open.saved)}, await open.pGetFull());
 	const before = open.saved;
 	let moved = 0;
 	const saved = await open.pSave(async ent => {
@@ -168,25 +168,34 @@ const pAdd = (book, type, ent) => pTry("Can't create this", async () => {
 	ui.entry.querySelector(".form input")?.select();
 });
 
+/** Make sure that there is a book of the user's own to put something in. */
+const pNeedBook = async () => state.library.books.length > 0 || !!await books.pCreate();
+
 const pNew = async type => {
+	if (!await pNeedBook()) return;
 	const book = state.list.scope === state.book ? state.book : await pAskBook({library: state.library, book: state.book, title: `New ${type.label.toLowerCase()}`});
 	if (book) await pAdd(book, type, await type.pCreate(book, state.database));
 };
 
 /** Put a copy of a row's entry in a book the user picks, and open it. `full` is the entry as the copy should be. */
-async function pCopy ({type, book: from, ent: original, source}, full) {
-	const answer = await pAskCopy({library: state.library, book: state.book, name: full.name, canBase: type.canCopy});
+async function pCopy (row, full) {
+	if (!await pNeedBook()) return false;
+	const {type, book: from, ent: original, source} = row;
+	const canHide = !from && type.canHide && !state.hiding.why(row);
+	const answer = await pAskCopy({library: state.library, book: state.book, name: type.displayName(full), canBase: type.canCopy, canHide});
 	if (!answer) return false;
-	const {book, isBased} = answer;
+	const {book, isBased, isHiding} = answer;
 	let ent = book.withUniqueName(type.prop, type.toOwn(full, book.id));
 	if (isBased) {
 		if (!from && isSame(ent.fluff, original.fluff)) delete ent.fluff; // the site keeps official lore elsewhere
 		ent = await state.database.pMakeCopy(type.prop, ent, {name: ent.name, source: book.id, _copy: {name: original.name, source}});
 	}
 	const index = await state.library.pAdd(book, type.prop, ent);
+	if (isHiding) await state.library.config.pSetEntries(await state.database.pGetHideRows(row), true);
 	closeEntry();
+	if (state.list.scope !== null && state.list.scope !== book) state.list.setScope(book);
 	await pOpenEntry(book, type, index);
-	toast(`Copied "${type.displayName(ent)}" to ${book.name}.${type.prop === "class" ? " Its subclasses stay with the original: copy the ones you want too." : ""}`);
+	toast(`Copied "${type.displayName(ent)}" to ${book.name}.${isHiding ? " The original is hidden on the site." : ""}${type.prop === "class" ? " Its subclasses stay with the original: copy the ones you want too." : ""}`);
 	return true;
 }
 
@@ -214,6 +223,23 @@ const pRemove = () => pTry("Can't delete this", async () => {
 	state.list.draw();
 	toast(`Deleted "${type.displayName(saved)}".`);
 });
+
+const pImport = () => pTry("Can't import this", async () => {
+	if (!await pLeave() || !await pNeedBook()) return;
+	const answer = await pAskImport({library: state.library, book: state.book});
+	if (!answer) return;
+	const {book, entries, onClash} = answer;
+	const {added, replaced, skipped} = await state.library.pImport(book, entries, onClash);
+	closeEntry();
+	state.list.setScope(book);
+	const parts = [added && `${added} new`, replaced && `${replaced} replaced`, skipped && `${skipped} skipped`].filter(Boolean);
+	toast(`Imported ${describeEntries(entries.map(it => it.type))} into ${book.name}: ${parts.join(", ")}.`);
+	if (entries.length === 1 && !skipped) await pOpenEntry(book, entries[0].type, book.data[entries[0].type.prop].length - 1);
+});
+
+const pSetHidden = (rows, isHidden) => pTry("Can't change this", () => state.hiding.pSetEntries(rows, isHidden));
+
+const books = getBookActions(state, {pTry, refresh, pUpdateColors, openTab, closeEntry, pImport});
 
 const pSwitchJson = () => pTry("Can't switch", async () => {
 	try {
@@ -246,8 +272,9 @@ const resetSection = section => pTry("Can't undo this", async () => {
 // ----- Drawing -----
 
 const ui = {
+	tabs: h("div", {class: "tabs", role: "tablist"}),
+	panes: h("div", {class: "panes"}),
 	entry: h("main", {class: "entry"}),
-	previewNote: h("span", {class: "hint"}),
 };
 
 function drawApp () {
@@ -256,24 +283,32 @@ function drawApp () {
 		h("header", {class: "top"},
 			iconButton("list", "Show the list", toggle("is-list-open"), {class: "icon-button only-small"}),
 			h("span", {class: "brand"}, "Faleria"),
-			h("div", {class: "tabs", role: "tablist"}, TABS.map(([id, label]) => h("button", {
-				type: "button",
-				role: "tab",
-				ariaSelected: String(id === "books"),
-				disabled: id !== "books",
-				title: id === "books" ? "" : "Not built yet",
-			}, label))),
-			iconButton("preview", "Show or hide the preview", toggle("is-preview-toggled")),
+			ui.tabs,
+			iconButton("pane", "Show or hide the preview", toggle("is-preview-toggled"), {class: "icon-button only-books"}),
 		),
-		h("div", {class: "panes"},
-			state.list.el,
-			ui.entry,
-			h("aside", {class: "preview", ariaLabel: "Preview"}, h("div", {class: "preview-head"}, h("span", {class: "label"}, "On the site"), ui.previewNote), site.frame),
-			h("div", {class: "shade", onclick: () => document.body.classList.remove("is-list-open", "is-preview-toggled")}),
-		),
+		ui.panes,
+		state.sources.el,
+	);
+	ui.panes.append(
+		state.list.el,
+		ui.entry,
+		sitePreview.el,
+		h("div", {class: "shade", onclick: () => document.body.classList.remove("is-list-open", "is-preview-toggled")}),
 	);
 	state.list.draw();
 	drawEntry();
+	openTab(location.hash.slice(1));
+}
+
+/** Show a tab. It is in the address too, so that a link or shortcut can open it. */
+function openTab (id) {
+	state.tab = TABS.some(([it]) => it === id) ? id : TABS[0][0];
+	history.replaceState(null, "", `#${state.tab}`);
+	ui.tabs.replaceChildren(...TABS.map(([it, label]) => h("button", {type: "button", role: "tab", ariaSelected: String(it === state.tab), onclick: () => openTab(it)}, label)));
+	document.body.dataset.tab = state.tab;
+	ui.panes.hidden = state.tab !== "books";
+	state.sources.el.hidden = state.tab !== "sources";
+	if (state.tab === "sources") state.sources.draw();
 }
 
 const head = h("header", {class: "entry-head"});
@@ -281,7 +316,10 @@ const head = h("header", {class: "entry-head"});
 function drawHead () {
 	const {type, book, saved, stored, isJson, problem} = state.open;
 	const base = getBase(stored);
-	const where = book ? book.name : state.database.getSource(saved.source).name;
+	const row = {type, book, ent: saved, source: type.getSource(saved) ?? book?.id, name: type.displayName(saved)};
+	const where = state.database.getSource(row.source).name;
+	const why = state.hiding.why(row);
+	const setHidden = isHidden => () => pSetHidden([row], isHidden);
 	head.replaceChildren(
 		h("div", {class: "entry-title"},
 			h("span", {class: "label"}, `${type.label} · ${where}`),
@@ -289,13 +327,18 @@ function drawHead () {
 			!book && h("p", {class: "hint"}, "Official, so it can't be changed here. You can edit it and save your version in one of your books."),
 			base && h("p", {class: "hint"}, `Based on ${base.name} (${base.source}). Only what you change is saved, so later changes to ${base.name} show up here too.`),
 			problem && h("p", {class: "hint"}, `The form can't show this entry: ${problem}`),
+			why && h("p", {class: "hidden-note"}, icon("hidden"), h("span", {}, why === "book" ? "Not on the site: the whole book is hidden." : "Hidden on the site."), h("button", {type: "button", class: "text-button", onclick: setHidden(false)}, why === "book" ? "Show the book..." : "Show it")),
 		),
 		h("div", {class: "buttons"},
 			menuButton(icon("more"), () => [
 				[isJson ? "Edit as a form" : "Edit as JSON", pSwitchJson],
 				["Undo all changes", pRevert],
-				null,
-				...(book ? [["Duplicate", pDuplicate], ["Copy to a book...", () => pCopyRow({type, book, ent: state.open.saved, source: saved.source ?? book.id})], ["Delete", pRemove, {isDanger: true}]] : []),
+				type.canHide && !why && ["Hide on the site", setHidden(true)],
+				book && null,
+				book && ["Duplicate", pDuplicate],
+				book && ["Copy to a book...", () => pCopyRow(row)],
+				book && null,
+				book && ["Delete...", pRemove, {isDanger: true}],
 			], {class: "icon-button", title: "More", ariaLabel: "More"}),
 			h("button", {type: "button", class: `button main${book ? " save-button" : ""}`, title: "Ctrl+S", onclick: pSave}, book ? "Save" : "Save to my book..."),
 		),
@@ -369,6 +412,7 @@ addEventListener("keydown", evt => {
 	evt.preventDefault();
 	if (!document.querySelector("dialog[open]")) pSave();
 });
+addEventListener("hashchange", () => openTab(location.hash.slice(1)));
 addEventListener("beforeunload", evt => { if (document.body.classList.contains("is-dirty")) evt.preventDefault(); });
 
 async function pMain () {
@@ -378,18 +422,30 @@ async function pMain () {
 	}
 	const {library, errors} = await Library.pLoad();
 	const book = library.books.find(it => it.id === localStorage.getItem("faleria-editor-book")) ?? library.books[0];
-	const database = new Database(library, site.pWindow);
+	const database = new Database(library, sitePreview.pWindow);
+	const hiding = new Hiding(database, refresh);
+	const sources = new Sources(database, books);
 	const list = new List(database, book, {
 		pOpen: pOpenRow,
 		pCopy: pCopyRow,
 		pNew,
+		pImport,
+		pNewBook: books.pCreate,
+		getBookMenu: books.getMenu,
+		whyHidden: row => hiding.why(row),
+		pSetHidden,
+		pSetSectionHidden: (...args) => pTry("Can't change this", () => hiding.pSetSection(...args)),
 		onBook: it => {
 			state.book = it;
 			localStorage.setItem("faleria-editor-book", it.id);
 		},
-		isOpen: ({type, book, index, ent}) => state.open?.type === type && (book ? state.open.book === book && state.open.index === index : !state.open.book && state.open.saved.name === ent.name && state.open.saved.source === ent.source),
+		isOpen: ({type, book, index, ent, source}) => {
+			const {open} = state;
+			if (open?.type !== type || open.book !== book) return false;
+			return book ? open.index === index : type.getSource(open.saved) === source && ["name", ...type.scope].every(k => open.saved[k] === ent[k]);
+		},
 	});
-	Object.assign(state, {library, database, list, book});
+	Object.assign(state, {library, database, list, sources, hiding, book});
 	drawApp();
 	if (errors.length) await pTell("Some books couldn't be read", errors.join("\n"));
 }
