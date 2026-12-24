@@ -5,6 +5,7 @@ body { min-height: 100dvh; }
 h3 { margin: 0; font-size: 13px; font-weight: 650; }
 .icon-button:disabled { opacity: 0.3; }
 .glyph { font-size: 0.9em; }
+.rollbox { display: none; } /* the site's own, which render-dice.js adds to every page */
 
 /* What the player gave a color has it in place of the usual one (looks.js) */
 .has-color { --accent: light-dark(oklch(0.47 var(--strength) var(--hue)), oklch(0.79 calc(var(--strength) * 0.75) var(--hue))); --accent-soft: light-dark(oklch(0.94 calc(var(--strength) * 0.25) var(--hue)), oklch(0.32 calc(var(--strength) * 0.4) var(--hue))); }

@@ -102,6 +102,7 @@ export class Books {
 			...["bestiary/legendarygroups", "bestiary/template", "conditionsdiseases", "skills", "senses"].map(it => `data/${it}.json`),
 			"fonts/fontawesome/fa-solid-900.woff2",
 			"fonts/Convergence-Regular.woff2",
+			"lib/peerjs.js",
 		];
 	}
 

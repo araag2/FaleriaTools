@@ -104,13 +104,13 @@ function togglePin (session, id) {
 
 /** `pane` tells the places apart where one can be shown. */
 export function drawFighter (session, it, pane) {
-	const {id, name, kind, player, hero, isChanged, isMissing} = it;
+	const {id, name, kind, player, hero, isChanged, isHidden, isMissing} = it;
 	if (session.ui.editing?.id === id && !isMissing) return drawEditor(session, it);
 	return [
 		h("header", {class: "fighter-head"},
 			iconButton("back", "Back to the list", () => { session.ui.isOpen = false; session.show(); }, {class: "icon-button fighter-back"}),
 			tokenOf(it, "head"),
-			h("div", {class: "fighter-who"}, h("h2", {}, name, session.table.current?.id === id && h("span", {class: "turn-mark"}, glyph("play"), "Current turn")), h("p", {class: "hint"}, hero ? player || "Player's character" : [kind, isChanged && "changed"].filter(Boolean).join(" · "))),
+			h("div", {class: "fighter-who"}, h("h2", {}, name, session.table.current?.id === id && h("span", {class: "turn-mark"}, glyph("play"), "Current turn")), h("p", {class: "hint"}, hero ? player || "Player's character" : [kind, isChanged && "changed", isHidden && "hidden from players"].filter(Boolean).join(" · "))),
 			h("div", {class: "fighter-corner"},
 				!hero && !isMissing && (!!it.parts.length || !!it.ent) && styleSwitch(session, pane),
 				h("span", {class: "fighter-buttons"},

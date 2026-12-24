@@ -28,6 +28,10 @@ const PARTS = [
 		"\"Make it a minion\" is for those that drop with any damage.",
 		"\"In its lair\" gives a creature its lair actions, with a turn on initiative 20.",
 	]],
+	["Share with players", [
+		"The button with the antenna gives you a link. Players who open it see the order of turns on their own phones. It also works on a second screen, and stays the same for all your fights.",
+		"You choose what they see of monsters. In the ··· menu of a monster, you can hide it or give it another name for them.",
+	]],
 	["After the fight", [
 		"\"End the fight\" keeps the hit points of your party for the next one, until you click \"Long rest\". \"Reset the fight\" brings everyone back to how they were before it.",
 		"Encounters are saved in this browser, on this device only. \"Export as a file\" makes a copy that you can open elsewhere.",

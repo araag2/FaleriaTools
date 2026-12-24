@@ -9,8 +9,9 @@ const KEY = "faleria-encounters-screen";
  *   style        how a stat block looks: "short", "full" with all texts, or "book"
  *   folder       the one that is open in the list of encounters: "" for all, or null for those in none. `sort` is "changed" or "name"
  *   folders      the paths of all folders, as some can be empty
+ *   players      what is shared with the players: {code, ...rules}, see sharing.js
  */
-const USUAL = {order: 0.31, log: 0.21, isLogOpen: {wide: true, narrow: false}, style: "short", folder: "", sort: "changed", folders: []};
+const USUAL = {order: 0.31, log: 0.21, isLogOpen: {wide: true, narrow: false}, style: "short", folder: "", sort: "changed", folders: [], players: null};
 
 function read () {
 	try { return {...USUAL, ...JSON.parse(localStorage.getItem(KEY))}; } catch { return {...USUAL}; }

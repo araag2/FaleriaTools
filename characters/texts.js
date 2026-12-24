@@ -216,6 +216,16 @@ export function tokenOf (ent) {
 	return Renderer.monster.hasToken(own) ? Renderer.monster.getTokenUrl(own) : null;
 }
 
+/** Whether an address is one of the site's own pictures, or of the official ones that it shows. */
+export function isOurPicture (txt) {
+	try {
+		const {href} = new URL(txt, document.baseURI);
+		return [document.baseURI, globalThis.DEPLOYED_IMG_ROOT].some(it => it && href.startsWith(it));
+	} catch {
+		return false;
+	}
+}
+
 /** The address of an entry's first picture, or null. */
 export async function pGetPicture (kind, ent) {
 	if (!ent.fluff && !ent.hasFluff && !ent.hasFluffImages) return null;

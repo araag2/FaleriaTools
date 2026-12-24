@@ -14,6 +14,7 @@ import {newEntry, setArmor, setHitPoints, withChanges} from "./monster.js";
  *     One that `isReserve` isn't in the fight yet. `hasCome` tells that it was in reserve when the fight started.
  *     `damage` can be null for a character: then it is as hurt as in the party.
  *     A minion (`isMinion`) drops with any damage. `phases` are those of a boss, and `begun` the ids of those that have begun: see phases.js. `death` are death saves: see death.js. `isInLair` is for what a creature only has there: see lair.js.
+ *     Players don't see one that `isHidden`, and one with an `alias` has that name for them: see player-view.js.
  *   folder    where the DM keeps it, and `tags`: see library.js
  *   party     the id of the party that plays it
  *   combat    null until it starts: {round, turn}, with the id of whose turn it is
@@ -51,7 +52,7 @@ export function readEncounter (json) {
 }
 
 export const newDeath = () => ({passed: 0, failed: 0});
-export const newFighter = (more = {}) => ({id: crypto.randomUUID(), side: "foe", name: null, nth: 1, ref: null, own: null, hero: null, changes: {}, damage: 0, temp: 0, initiative: null, tie: 0, used: {}, isReserve: false, hasCome: false, isInLair: false, isMinion: false, phases: [], begun: [], death: newDeath(), ...more});
+export const newFighter = (more = {}) => ({id: crypto.randomUUID(), side: "foe", name: null, nth: 1, ref: null, own: null, hero: null, changes: {}, damage: 0, temp: 0, initiative: null, tie: 0, used: {}, isReserve: false, hasCome: false, isInLair: false, isMinion: false, phases: [], begun: [], death: newDeath(), isHidden: false, alias: null, ...more});
 /** The first version had only numbers as `changes`, and as hit points of one's own creatures. Characters were unhurt until the fight started. */
 function readFighter (json, isPrepared) {
 	const it = newFighter(json);
@@ -79,8 +80,8 @@ export function addCreatures (encounter, {count = 1, ...more}) {
 
 /** More of one, with its name, its tags and all that the DM changed, but unhurt. */
 export function duplicate (encounter, id, count = 1) {
-	const {side, name, ref, own, changes, isReserve, isInLair, isMinion, phases} = find(encounter, id);
-	const added = addCreatures(encounter, {count, side, name, ref, own, changes, isReserve, isInLair, isMinion, phases});
+	const {side, name, ref, own, changes, isReserve, isInLair, isMinion, phases, isHidden, alias} = find(encounter, id);
+	const added = addCreatures(encounter, {count, side, name, ref, own, changes, isReserve, isInLair, isMinion, phases, isHidden, alias});
 	for (const it of encounter.effects) if (it.kind === "tag" && it.on.includes(id)) it.on.push(...added.map(one => one.id));
 	return added;
 }

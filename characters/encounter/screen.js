@@ -13,6 +13,7 @@ import {react} from "./reaction.js";
 import {showAdd} from "./add.js";
 import {showEncounterGuide} from "./guide.js";
 import {showInitiative} from "./initiative.js";
+import {sharing, sharingButton, showSharing} from "./sharing.js";
 import {themeButton} from "../../tools/shared/theme.js";
 import {tokenOf} from "./token.js";
 
@@ -86,6 +87,7 @@ export function showEncounter (root, session, {go: goTo}) {
 		session.show();
 	};
 	const logButton = h("button", {type: "button", class: "icon-button log-button", title: "Log and dice (L)", ariaLabel: "Log and dice", onclick: () => toggleLog()}, glyph("scroll"));
+	const share = sharingButton(session);
 	const turns = h("section", {class: "turns"});
 	const order = makeOrder(session);
 	const stage = makeStage(session);
@@ -97,6 +99,7 @@ export function showEncounter (root, session, {go: goTo}) {
 			iconButton("back", "Your encounters", () => goTo("encounters")),
 			name,
 			undo,
+			share.el,
 			logButton,
 			themeButton(),
 			menuButton(icon("more"), () => [
@@ -106,6 +109,7 @@ export function showEncounter (root, session, {go: goTo}) {
 				null,
 				!!session.encounter.combat && ["End the fight", () => endFight(session)],
 				isTouched(session.encounter) && ["Reset the fight", () => reset(session)],
+				["Share with players", () => showSharing(session)],
 				["Export as a file", () => session.store.pExport(session.encounter.id)],
 				["How it works, and keys", showEncounterGuide],
 			], {class: "icon-button", title: "More", ariaLabel: "More"}),
@@ -117,6 +121,8 @@ export function showEncounter (root, session, {go: goTo}) {
 	let turnWas = null;
 	const draw = ({isTyping = false} = {}) => {
 		session.endOffer();
+		sharing.show(session);
+		share.draw();
 		undo.disabled = !session.canUndo;
 		if (name !== document.activeElement) name.value = session.encounter.name;
 		const {table: {current}, encounter: {fighters, combat}, ui} = session;
@@ -177,6 +183,7 @@ export function showEncounter (root, session, {go: goTo}) {
 	// Other parts fit when the window gets larger or smaller
 	const controller = new AbortController();
 	for (const it of [phone, wide]) it.addEventListener("change", () => screen.isConnected ? draw() : controller.abort(), {signal: controller.signal});
+	sharing.onChange = () => { if (screen.isConnected) session.show(); };
 	root.replaceChildren(screen);
 	draw();
 	scrollTo(0, 0);

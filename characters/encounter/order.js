@@ -12,6 +12,7 @@ import {drawHitPointBar} from "../hit-points.js";
 import {makeDraggable} from "../drag.js";
 import {marksOf} from "./numbers.js";
 import {moveBefore} from "../model/encounter/turns.js";
+import {sharing} from "./sharing.js";
 import {tokenOf} from "./token.js";
 
 /** The list of everyone in the fight, in the order of their turns, and below it those who are in reserve. */
@@ -42,23 +43,26 @@ const drawLair = (session, {id, name, initiative, side, isCurrent, isDown}) => h
 	drawHalves(id),
 );
 
+/** What players know of it, if that isn't what the DM sees: "" if they don't see it at all. `names` are theirs, or null while nothing is shared. */
+const aliasOf = ({id, name, hero, isHidden, isReserve}, names) => isHidden ? "" : !names || hero || isReserve || names.get(id) === name ? null : names.get(id);
+
 /** All that a row shows. */
-function lookAt (session, it, {isOn, shown}) {
+function lookAt (session, it, {isOn, shown, names}) {
 	if (it.isLair) return {id: it.id, isLair: true, name: it.name, initiative: it.initiative, side: it.side, isDown: it.isDown, isCurrent: session.table.current?.id === it.id};
 	const {id, name, picture, type, side, initiative, ac, hp, left, temp, isDown, isReserve, isMinion, hero, isStable, isDead} = it;
-	return {id, name, picture, type, side, initiative, ac, hp, left, temp, isDown, isReserve, isMinion, isOver: isDown && (!hero || isDead), death: hero && isDown ? {isStable, isDead, ...it.death} : null, marks: marksOf(it), isOn, chips: chipsOf(session, id), checks: checksOf(session, id), verdict: verdictOf(session, it), isCurrent: session.table.current?.id === id, isShown: shown?.id === id, isPicked: session.ui.picked.has(id), isTarget: !!targetOf(session, id), isUsed: hasReacted(it)};
+	return {id, name, picture, type, side, initiative, ac, hp, left, temp, isDown, isReserve, isMinion, isOver: isDown && (!hero || isDead), death: hero && isDown ? {isStable, isDead, ...it.death} : null, marks: marksOf(it), isOn, chips: chipsOf(session, id), checks: checksOf(session, id), verdict: verdictOf(session, it), isCurrent: session.table.current?.id === id, isShown: shown?.id === id, isPicked: session.ui.picked.has(id), alias: aliasOf(it, names), isTarget: !!targetOf(session, id), isUsed: hasReacted(it)};
 }
 
 function drawRow (session, look) {
 	if (look.isLair) return drawLair(session, look);
-	const {id, name, side, initiative, ac, hp, left, temp, isDown, isReserve, isMinion, isOver, death, marks, isOn, chips, checks, verdict, isCurrent, isShown, isPicked, isTarget, isUsed} = look;
+	const {id, name, side, initiative, ac, hp, left, temp, isDown, isReserve, isMinion, isOver, death, marks, isOn, chips, checks, verdict, isCurrent, isShown, isPicked, alias, isTarget, isUsed} = look;
 	const find = () => session.fighter(id);
 	const classes = [`is-${side}`, isCurrent && "is-current", isShown && "is-shown", isDown && "is-down", isOver && "is-over", isPicked && "is-picked", isTarget && "is-target", isReserve && "is-reserve"];
 	const el = h("li", {"class": `fighter ${classes.filter(Boolean).join(" ")}`, "ariaCurrent": isCurrent ? "true" : null},
 		isReserve
 			? h("button", {"type": "button", "class": "fighter-turn", "title": "Bring it into the fight", "ariaLabel": `Bring ${name} into the fight`, "data-key": `${id}/bring`, "onclick": () => bringThem(session, [id])}, icon("up"))
 			: h("button", {"type": "button", "class": "fighter-turn", "title": "Initiative", "data-key": `${id}/initiative`, "onclick": () => pAskInitiative(session, find())}, initiative ?? "–"),
-		h("button", {"type": "button", "class": "fighter-main", "title": isOn ? "Click if the roll is for it" : "", "data-key": `${id}/main`, "onclick": evt => click(session, id, evt)}, tokenOf(look, "list"), h("span", {class: "fighter-name"}, name)),
+		h("button", {"type": "button", "class": "fighter-main", "title": isOn ? "Click if the roll is for it" : "", "data-key": `${id}/main`, "onclick": evt => click(session, id, evt)}, tokenOf(look, "list"), h("span", {class: "fighter-name"}, name, alias !== null && h("small", {class: "fighter-alias", title: alias ? `Players see “${alias}”` : "Players don't see it"}, glyph(alias ? "eye" : "eye-slash"), alias || "Hidden"))),
 		effectButton(session, id, glyph("tag"), {class: "icon-button fighter-add"}),
 		!!verdict && (isOn ? h("span", {class: `verdict ${verdict[1]}`}, verdict[0]) : h("button", {"type": "button", "class": `verdict ${verdict[1]}`, "title": "Change it", "data-key": `${id}/verdict`, "onclick": () => openRoll(session)}, verdict[0])),
 		!isReserve && reactionButton(session, {isUsed, find, key: id}),
@@ -113,12 +117,13 @@ export function makeOrder (session) {
 		bar.hidden = !picked.size;
 		bar.firstChild.textContent = `${picked.size} selected`;
 		const isOn = isPicking(session);
+		const names = sharing.namesFor(session);
 		list.classList.toggle("is-picking", isOn);
-		drawRows((combat ? turns : fighters).map(it => lookAt(session, it, {isOn, shown})));
+		drawRows((combat ? turns : fighters).map(it => lookAt(session, it, {isOn, shown, names})));
 		fill(difficulty, difficultyButton(session));
 		reserve.hidden = !others.length;
 		count.textContent = others.length;
-		drawWaiting(others.map(it => lookAt(session, it, {isOn: false, shown})));
+		drawWaiting(others.map(it => lookAt(session, it, {isOn: false, shown, names})));
 	};
 	return {el: h("section", {"class": "order-pane", "data-scroll": "order"}, bar, list, difficulty, reserve), draw};
 }

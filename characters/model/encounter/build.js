@@ -7,9 +7,9 @@ import {phasesOf} from "./phases.js";
  * Works out an encounter: {title, fighters, turns, reserve, current}. The fighters are in the order of their turns, and `reserve` are those that aren't in the fight yet.
  * `turns` are the fighters and the lairs that have a turn (see lair.js), and `current` is the one whose turn it is.
  * Each has all its numbers:
- *   {...creature, id, name, base, side, hero, hp, left, damage, temp, initiative, used, isDown, isMissing, isChanged, isReserve, isInLair, isMinion, phases, death, isStable, isDead}
+ *   {...creature, id, name, base, side, hero, hp, left, damage, temp, initiative, used, isDown, isMissing, isChanged, isReserve, isInLair, isMinion, isHidden, alias, place, phases, death, isStable, isDead}
  * with the creature as in creatures.js. `hp` is the maximum, and `left` what is left of it. `roll` is what it rolls initiative with.
- * `base` is the name of its kind, "Goblin", and `name` the one it has in the fight, "Goblin 2".
+ * `place` says when it was added: 0 is the first. `base` is the name of its kind, "Goblin", and `name` the one it has in the fight, "Goblin 2".
  */
 
 /** A player's character as a creature: the DM only knows some of its numbers, or all with `isKnown`. */
@@ -34,18 +34,18 @@ const byTurn = (a, b) => (b.initiative ?? -Infinity) - (a.initiative ?? -Infinit
 
 /** `getCreature(fighter)` gives the creature that it is, with what the DM changed, or null if there is none in the books. */
 export function buildEncounter (encounter, {getCreature, party = null}) {
-	const all = encounter.fighters.map(it => {
+	const all = encounter.fighters.map((it, place) => {
 		const usual = it.hero ? heroAsCreature(party?.members.find(({id}) => id === it.hero) ?? it.own) : getCreature(it) ?? missing(it.ref);
 		const creature = it.isInLair ? asInLair(usual) : usual;
 		const phases = phasesOf(it, creature);
 		const hp = it.isMinion ? 1 : Math.max(1, phases.findLast(one => one.isBegun && one.hp)?.hp ?? creature.hp);
 		const damage = it.damage ?? creature.hurt ?? 0;
 		const left = Math.max(0, hp - damage);
-		const {id, side, hero, ref, nth, temp, initiative, tie, used, isReserve, isInLair, isMinion, death} = it;
+		const {id, side, hero, ref, nth, temp, initiative, tie, used, isReserve, isInLair, isMinion, death, isHidden, alias} = it;
 		const isDown = left === 0;
 		const isDead = !!hero && isDown && death.failed >= ENOUGH;
 		const base = it.name || creature.name || (hero ? "Character" : "Creature");
-		return {...creature, parts: partsOf(creature), roll: creature.initiative, base, id, side, hero, ref, nth, hp, left, damage, temp, initiative, tie, used, isReserve, isInLair, isMinion, phases, death, isDown, isDead, isStable: !!hero && isDown && !isDead && death.passed >= ENOUGH, isChanged: !hero && Object.keys(it.changes).length > 0};
+		return {...creature, parts: partsOf(creature), roll: creature.initiative, base, id, side, hero, ref, nth, hp, left, damage, temp, initiative, tie, used, isReserve, isInLair, isMinion, isHidden, alias, place, phases, death, isDown, isDead, isStable: !!hero && isDown && !isDead && death.passed >= ENOUGH, isChanged: !hero && Object.keys(it.changes).length > 0};
 	});
 	const count = new Map();
 	for (const it of all) if (!it.hero) count.set(it.base, (count.get(it.base) ?? 0) + 1);

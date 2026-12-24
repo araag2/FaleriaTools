@@ -1,6 +1,7 @@
 import {duplicate, find, ofItsKind, rename, setMinion} from "../model/encounter/encounter.js";
 import {bringIn, keepInReserve, removeFighter, rollInitiative, setInitiative} from "../model/encounter/turns.js";
 import {linkToCreature} from "../texts.js";
+import {sharing} from "./sharing.js";
 import {pAskText} from "../../tools/shared/dom.js";
 import {pShowLink} from "../details.js";
 import {showParty} from "./party.js";
@@ -61,13 +62,34 @@ function makeMinions (session, ids, is) {
 	session.change(it => setMinion(it, ids, is));
 }
 
+/* ----- What players see of it ----- */
+
+function setHidden (session, ids, isHidden) {
+	const {name} = session.fighter(ids[0]);
+	session.ui.picked.clear();
+	session.change(it => { for (const id of ids) find(it, id).isHidden = isHidden; });
+	session.offerUndo(`Players ${isHidden ? "don't see" : "see"} ${ids.length > 1 ? `these ${ids.length}` : name}${isHidden ? "" : " now"}.`);
+}
+async function pAskAlias (session, {id, name, alias}) {
+	const txt = await pAskText({title: `What players call ${name}`, label: "Name", text: "They see this name instead, without a picture. Leave it empty for the usual one.", value: alias ?? ""});
+	if (txt !== null && txt !== (alias ?? "")) session.change(it => { find(it, id).alias = txt || null; });
+}
+/** Only once the DM knows what it is about. */
+const itemsForPlayers = (session, fighter) => sharing.isKnown ? [
+	[fighter.isHidden ? "Show it to players" : "Hide it from players", () => setHidden(session, [fighter.id], !fighter.isHidden)],
+	["Another name for players", () => pAskAlias(session, fighter)],
+	null,
+] : [];
+
 export function menuOfPicked (session) {
 	const all = [...session.ui.picked].map(id => session.fighter(id));
 	const monsters = all.filter(it => !it.hero);
 	const waiting = all.filter(it => it.isReserve);
 	const isAny = monsters.some(it => !it.isMinion);
+	const isSeen = monsters.some(it => !it.isHidden);
 	return [
 		monsters.length > 0 && [isAny ? "Make them minions" : "No minions any more", () => makeMinions(session, monsters.map(it => it.id), isAny)],
+		sharing.isKnown && monsters.length > 0 && [isSeen ? "Hide from players" : "Show to players", () => setHidden(session, monsters.map(it => it.id), isSeen)],
 		waiting.length > 0 && ["Bring into the fight", () => { session.ui.picked.clear(); bringThem(session, waiting.map(it => it.id)); }],
 		waiting.length < all.length && ["Put in reserve", () => changeAll(session, keepInReserve, "are in reserve")],
 		null,
@@ -101,6 +123,7 @@ export const menuOf = (session, fighter) => {
 		!hero && !isMissing && !isMinion && ["Add a boss phase", () => addBossPhase(session, fighter)],
 		!hero && [side === "foe" ? "On the party's side" : "An enemy", () => session.change(it => { find(it, id).side = side === "foe" ? "ally" : "foe"; })],
 		null,
+		...hero ? [] : itemsForPlayers(session, fighter),
 		["Remove", () => removeOne(session, fighter), {isDanger: true}],
 	];
 };

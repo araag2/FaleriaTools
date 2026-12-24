@@ -8,6 +8,8 @@ import {newCharacter} from "./model/character.js";
 import {pLoadEncounter} from "./encounter/session.js";
 import {pShowEncounters} from "./encounter/home.js";
 import {pShowList} from "./list.js";
+import {sharing} from "./encounter/sharing.js";
+import {showTable} from "./encounter/table.js";
 import {paint} from "./looks.js";
 import {rollTextDice} from "./rolls.js";
 import {showCreator} from "./creator/creator.js";
@@ -19,14 +21,19 @@ import {showSheet} from "./sheet/sheet.js";
  * The app for characters and encounters. The address says what is shown:
  *   nothing for the list of characters, #<id> for a sheet, #<id>/create/<step> for the creator, and #<id>/level to level up
  *   #encounters for their list, and #encounter/<id> for one
+ *   #table/<code> for what the DM shares with the players
  */
 
 const root = document.body;
 const stores = {character: new Store("character"), encounter: new Store("encounter"), party: new Store("party")};
 const books = new Books();
-const pBooks = books.pLoad();
+/** The books that everything needs, and then the larger lists, so that the app opens at once. What the DM shares needs none of it. */
+let pBooks = null;
+let pRest = null;
 /** The file that is open. */
 let session = null;
+/** Stops listening to what the DM shares. */
+let leaveTable = () => {};
 
 const go = (...parts) => { location.hash = parts.filter(Boolean).join("/"); };
 
@@ -67,6 +74,19 @@ async function pShowEncounter (id, view) {
 
 async function pShow () {
 	const [first, ...rest] = location.hash.slice(1).split("/");
+	leaveTable();
+	leaveTable = () => {};
+	if (first === "table") {
+		session = null;
+		paint(root, "");
+		leaveTable = showTable(root, rest[0], {go});
+		return;
+	}
+	pBooks ??= books.pLoad();
+	await pShowPage(first, ...rest);
+	await (pRest ??= pLoadRest());
+}
+async function pShowPage (first, ...rest) {
 	if (first === "encounter") return pShowEncounter(...rest);
 	if (first && first !== "encounters") return pShowCharacter(first, ...rest);
 	session = null;
@@ -74,18 +94,20 @@ async function pShow () {
 	document.title = first ? "Faleria Encounters" : "Faleria Characters";
 	return first ? pShowEncounters(root, {stores, books, pBooks, go}) : pShowList(root, {stores, go});
 }
+async function pLoadRest () {
+	sharing.resume();
+	await pBooks;
+	await books.pLoad("spell", "item");
+	session?.refresh();
+	session?.onChange({isTyping: false});
+	keepOnDevice(books);
+}
 
 async function pStart () {
 	followLinks();
 	rollTextDice();
 	addEventListener("hashchange", () => pShow().catch(onError));
 	await pShow();
-	await pBooks;
-	// The larger lists come later, so that the app opens at once
-	await books.pLoad("spell", "item");
-	session?.refresh();
-	session?.onChange({isTyping: false});
-	keepOnDevice(books);
 }
 
 function onError (e) {
