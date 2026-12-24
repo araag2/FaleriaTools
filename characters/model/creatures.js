@@ -6,8 +6,8 @@ import {readMonsterSpells} from "./monster-spells.js";
  * Creatures of the books, as something to play with: {name, ref, type, ac, hp, dice, abilities, saves, skills, prof, initiative, defenses, bulk, parts}.
  * `parts` are what they can do: {id, name, unit, entries, hit, damage: [{dice, type}], save: {ability, dc, isHalf}, uses, cost, spells}, with `unit` as in activation.js.
  * A legendary action that is one of its attacks has the numbers of that, with its name as `like`.
- * `uses` are {max, per, from}, with `per` as "day", "rest" or "recharge": that is on a d6, `from` this number on. `cost` is for legendary actions,
- * of which there are `legendary` each round. `spells` are as in monster-spells.js, and `at` is where the part is in the book entry.
+ * `uses` are {max, per, from, inLair}, with `per` as "day", "rest" or "recharge": that is on a d6, `from` this number on. `inLair` is the maximum there, if that is another one. `cost` is for legendary actions,
+ * of which there are `legendary` each round (`legendaryInLair` if it has more there), and `mythic` is what a mythic creature does at 0 hit points. `spells` are as in monster-spells.js, and `at` is where the part is in the book entry.
  * `defenses` are {resist, immune, vulnerable, conditionImmune}, each a list of {types, note}. With a note, such as "from nonmagical attacks", it only counts sometimes.
  * `dice` are its hit dice, and `initiative` is {bonus, mode}.
  */
@@ -54,14 +54,15 @@ function readUses (name) {
 	const [, from] = /\(Recharge (\d)/.exec(name) ?? [];
 	if (from) return {max: 1, per: "recharge", from: Number(from)};
 	const [, max] = /\((\d+)\/Day/i.exec(name) ?? [];
-	if (max) return {max: Number(max), per: "day"};
+	const [, inLair] = /\bor (\d+)\/Day in Lair/i.exec(name) ?? [];
+	if (max) return {max: Number(max), per: "day", ...inLair && {inLair: Number(inLair)}};
 	return /\brecharges (?:after|on) /i.test(name) ? {max: 1, per: "rest"} : null;
 }
 
 /** [where it is in the book entry, how it is used] */
-export const UNITS = [["action", "action"], ["bonus", "bonus"], ["reaction", "reaction"], ["legendary", "other"], ["trait", "passive"]];
+export const UNITS = [["action", "action"], ["bonus", "bonus"], ["reaction", "reaction"], ["legendary", "other"], ["mythic", "mythic"], ["trait", "passive"]];
 function readParts (ent, caster) {
-	const all = UNITS.flatMap(([prop, unit]) => (ent[prop] ?? []).map(({name, entries}, i) => ({name, unit, entries, at: [prop, i]})));
+	const all = UNITS.flatMap(([prop, unit]) => (ent[prop] ?? []).map(({name, entries}, i) => ({name, unit, entries, at: [prop, i]}))).filter(it => it.name || !isLegendary(it)); // without a name, it only says how they work
 	const casts = (ent.spellcasting ?? []).map((it, i) => ({
 		name: it.name,
 		unit: UNITS.find(([prop]) => prop === it.displayAs)?.[1] ?? "passive",
@@ -86,8 +87,11 @@ function readParts (ent, caster) {
 			...spells && {spells},
 		};
 	});
-	return parts.map(it => it.unit === "other" && it.hit == null && !it.damage && !it.save ? {...it, ...likeAttack(it, parts)} : it);
+	return parts.map(it => isLegendary(it) && it.hit == null && !it.damage && !it.save ? {...it, ...likeAttack(it, parts)} : it);
 }
+/** Mythic actions are legendary ones too. */
+export const isLegendary = ({unit}) => unit === "other" || unit === "mythic";
+
 /** "The dragon makes a tail attack.", "makes two Bite attacks" or "makes one attack with its claws" */
 const LIKE = /\bmakes (?:an?|one|two|three) (?:(?:melee |weapon )?attacks? with (?:its|her|his|their) (?<tool>[\w' -]+)|(?:\{@\w+ )?(?<name>[\w' -]+?)[^\w' -]*? attacks?\b)/i;
 /** "The lich uses its Paralyzing Touch.", or without "its" in newer books */
@@ -99,6 +103,17 @@ function likeAttack ({entries}, parts) {
 	const find = (named, test) => named && parts.find(it => it.unit === "action" && plainName(it.name) === plainName(named) && test(it));
 	const {hit, damage, save, name: like} = find(name, it => it.hit != null) || find(USES.exec(txt)?.[1], it => it.hit != null || it.damage || it.save) || {};
 	return like && {hit, like, ...damage && {damage}, ...save && {save}};
+}
+
+/** What a mythic creature does instead of dropping: {name, hp, times, isMythic, isRenewed}, as a phase (see encounter/phases.js). Null for others. */
+function readMythic ({mythic, trait}) {
+	if (!mythic?.length) return null;
+	for (const {name, entries} of trait ?? []) {
+		const txt = toWords(JSON.stringify(entries));
+		const [, hp] = /\b0 hit points\b/i.test(txt) ? /(?:resets to|returns to|regains|now has|instead has) (\d+) hit points/i.exec(txt) ?? [] : [];
+		if (hp) return {name: name.split(" (")[0], hp: Number(hp), times: readUses(name)?.max ?? 1, isMythic: true, isRenewed: /\brecharges\b|expended uses/i.test(txt)};
+	}
+	return null;
 }
 
 const BULKS = {T: 0.5, L: 2, H: 4, G: 8};
@@ -141,6 +156,8 @@ export const readCreature = (ent, caster = {}) => ({
 	defenses: readDefenses(ent),
 	bulk: bulkOf(ent),
 	legendary: ent.legendary?.length ? ent.legendaryActions ?? 3 : 0,
+	legendaryInLair: ent.legendaryActionsLair ?? 0,
+	mythic: readMythic(ent),
 	parts: readParts(ent, caster),
 });
 

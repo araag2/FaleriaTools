@@ -374,7 +374,7 @@ button.tile-label:hover { color: var(--text); }
 .hp-value { display: flex; align-items: baseline; gap: 6px; color: var(--muted); font-size: 16px; }
 .hp-value b { color: var(--text); font-size: 30px; font-weight: 650; line-height: 1; }
 .hp-value em { margin-left: auto; font-style: normal; font-size: 13px; font-weight: 600; color: light-dark(#2f6db3, #8fbdf0); }
-.hp-bar { --hp: light-dark(#3f9464, #62b886); height: 8px; border-radius: 99px; background: var(--input-hover); overflow: hidden; }
+.hp-bar { --hp: light-dark(#3f9464, #62b886); position: relative; height: 8px; border-radius: 99px; background: var(--input-hover); overflow: hidden; }
 .hp-bar.is-half { --hp: light-dark(#c98a1b, #dfae55); }
 .hp-bar.is-low { --hp: var(--danger); }
 .hp-bar span { display: block; height: 100%; width: calc(var(--share) * 100%); border-radius: 99px; background: var(--hp); transition: width 0.2s; }

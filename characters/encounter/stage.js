@@ -77,7 +77,7 @@ export function makeStage (session) {
 		if (isNew) places.get(LIVE)?.pane.scrollTo(0, 0);
 		const {ui, shown} = session;
 		if (!ui.marked) return;
-		const part = [...el.querySelectorAll(`[data-fighter="${shown?.id}"] [data-part]`)].find(it => it.dataset.part === ui.marked);
+		const part = [...el.querySelectorAll(`[data-fighter="${shown?.id}"] :is([data-part], [data-unit])`)].find(it => (it.dataset.part ?? it.dataset.unit) === ui.marked);
 		ui.marked = null;
 		part?.scrollIntoView({block: "nearest"});
 		part?.animate([{background: "var(--accent-soft)", boxShadow: "0 0 0 6px var(--accent-soft)"}, {}], {duration: 1400, easing: "ease-in"});

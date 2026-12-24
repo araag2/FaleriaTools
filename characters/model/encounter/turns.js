@@ -1,6 +1,7 @@
 import {keptOf, rollD20} from "../dice.js";
 import {leaveEffects, reachTurn} from "./effects.js";
-import {find} from "./encounter.js";
+import {find, newDeath} from "./encounter.js";
+import {closeLair, renewLair, setInLair} from "./lair.js";
 import {endRound, renew} from "./uses.js";
 import {logEvent, logTurn, logTurnBack} from "./log.js";
 import {tieOf} from "./build.js";
@@ -51,19 +52,24 @@ export function moveBefore (encounter, {fighters}, id, beforeId) {
 
 /* ----- Turns ----- */
 
-/** Enemies that are down don't get a turn. Characters do, for their death saves. */
-export const hasTurn = it => it.side === "party" || !it.isDown;
+/** Enemies that are down don't get a turn, and neither do their lairs. Characters do, for their death saves, until they are dead. */
+export const hasTurn = it => !it.isDown || (it.side === "party" && !it.isDead);
 
 /** Whose turn it is now, and what comes with that. Gives what to tell the DM. */
 function begin (encounter, table, fighter, round, random) {
 	encounter.combat = {round, turn: fighter.id};
 	const now = {...table, current: fighter};
 	logTurn(encounter, now);
-	return [...reachTurn(encounter, now, fighter.id, "start"), ...renew(encounter, now, fighter, random)];
+	if (fighter.isLair) {
+		renewLair(encounter, fighter.of);
+		return [`Initiative 20: ${fighter.name} can act.`];
+	}
+	const isDying = !!fighter.hero && fighter.isDown && !fighter.isStable;
+	return [...reachTurn(encounter, now, fighter.id, "start"), ...renew(encounter, now, fighter, random), ...isDying ? [`${fighter.name} makes a death save.`] : []];
 }
 
 export function startCombat (encounter, table, {random} = {}) {
-	const first = table.fighters.find(hasTurn);
+	const first = table.turns.find(hasTurn);
 	return first ? begin(encounter, table, first, 1, random) : [];
 }
 /** Hit points and the log stay as they are. What only lasts for a while is over. */
@@ -75,24 +81,25 @@ export function endCombat (encounter, table) {
 	for (const it of encounter.fighters) {
 		it.initiative = null;
 		endRound(encounter, it);
+		closeLair(encounter, it.id);
 	}
 }
 /** As it was before the fight: everyone is unhurt, and who came later is in reserve again. What the DM changed about monsters stays, and so do the tags. */
 export function resetFight (encounter) {
 	Object.assign(encounter, {combat: null, log: [], checks: [], effects: encounter.effects.filter(it => it.kind === "tag")});
-	for (const it of encounter.fighters) Object.assign(it, {damage: 0, temp: 0, used: {}, initiative: null, tie: 0, isReserve: it.isReserve || it.hasCome, hasCome: false});
+	for (const it of encounter.fighters) Object.assign(it, {damage: 0, temp: 0, used: {}, initiative: null, tie: 0, isReserve: it.isReserve || it.hasCome, hasCome: false, begun: [], death: newDeath()});
 }
 /** Whether there is something to reset. */
 export const isTouched = ({combat, log, effects, fighters}) => !!combat || log.length > 0 || effects.some(it => it.kind !== "tag") || fighters.some(it => it.damage || it.temp || it.hasCome || Object.keys(it.used).length);
 
 /** Who comes after whose turn it is, or before with a `step` of -1: {fighter, rounds, skipped}, with how many rounds that is further, and who was left out. */
-function findNext ({fighters, current}, step) {
-	const from = fighters.indexOf(current);
-	const count = fighters.length;
+function findNext ({turns, current}, step) {
+	const from = turns.indexOf(current);
+	const count = turns.length;
 	const skipped = [];
 	for (let i = 1; i <= count; i++) {
 		const at = from + step * i;
-		const fighter = fighters[((at % count) + count) % count];
+		const fighter = turns[((at % count) + count) % count];
 		if (hasTurn(fighter)) return {fighter, rounds: Math.floor(at / count), skipped};
 		skipped.push(fighter);
 	}
@@ -110,7 +117,7 @@ export function nextTurn (encounter, table, {random} = {}) {
 	const next = findNext(table, 1);
 	if (!next) return [];
 	const {current} = table;
-	const news = reachTurn(encounter, table, current.id, "end");
+	const news = current ? reachTurn(encounter, table, current.id, "end") : [];
 	// What lasts until the turn of one that is down ends all the same
 	for (const {id} of next.skipped) news.push(...reachTurn(encounter, table, id, "start"), ...reachTurn(encounter, table, id, "end"));
 	return [...news, ...begin(encounter, table, next.fighter, encounter.combat.round + next.rounds, random)];
@@ -125,15 +132,24 @@ export function previousTurn (encounter, table) {
 	return [];
 }
 
-/** Someone isn't in the order of turns any more. If it is their turn, that goes on to the next. */
-function leaveTurns (encounter, table, id) {
-	if (encounter.combat?.turn === id) nextTurn(encounter, table);
-	if (encounter.combat?.turn === id) encounter.combat = null;
+/** Some aren't in the order of turns any more. If it is their turn, that goes on to the next. */
+function leaveTurns (encounter, {current, turns, ...table}, isGone) {
+	if (!current || !isGone(current)) return;
+	nextTurn(encounter, {...table, current, turns: turns.filter(it => it === current || !isGone(it))});
+	if (encounter.combat.turn === current.id) encounter.combat = null;
 }
+const isOf = id => it => it.id === id || it.of === id;
 export function removeFighter (encounter, table, id) {
-	leaveTurns(encounter, table, id);
+	leaveTurns(encounter, table, isOf(id));
 	leaveEffects(encounter, table, id);
 	encounter.fighters = encounter.fighters.filter(it => it.id !== id);
+}
+
+/** A creature is in its lair, or it isn't. */
+export function moveToLair (encounter, table, id, isInLair) {
+	if (!isInLair) leaveTurns(encounter, table, it => it.isLair && it.of === id);
+	setInLair(encounter, id, isInLair);
+	closeLair(encounter, id);
 }
 
 /* ----- Reserve ----- */
@@ -144,6 +160,6 @@ export function bringIn (encounter, table, ids) {
 	if (encounter.combat) for (const id of ids) logEvent(encounter, table, "joins the fight", {by: id});
 }
 export function keepInReserve (encounter, table, id) {
-	leaveTurns(encounter, table, id);
+	leaveTurns(encounter, table, isOf(id));
 	Object.assign(find(encounter, id), {isReserve: true, hasCome: false, initiative: null});
 }

@@ -6,17 +6,20 @@ import {layout} from "./layout.js";
 import {keepHarmless} from "../model/encounter/log.js";
 import {newEncounter} from "../model/encounter/encounter.js";
 import {readCreature} from "../model/creatures.js";
+import {readLair} from "../model/encounter/lair.js";
 import {withChanges} from "../model/encounter/monster.js";
 
 /** The encounter that is open. */
 
+export const LAIR = "lair";
+
 /** Creatures as the books have them, or as the DM changed them, read once. The picture stays that of the original. */
 const CREATURES = new WeakMap();
-function creatureOf (ent, changes) {
+function creatureOf (books, ent, changes) {
 	const key = Object.keys(changes).length ? changes : ent;
 	if (!CREATURES.has(key)) {
 		const now = withChanges(ent, changes);
-		CREATURES.set(key, {...readCreature(now), ...describeCreature(now), ent: now});
+		CREATURES.set(key, {...readCreature(now), ...describeCreature(now), ent: now, lair: readLair(books.groupOf(ent))});
 	}
 	return CREATURES.get(key);
 }
@@ -29,7 +32,7 @@ function creatureOf (ent, changes) {
  *   mode       "Advantage" or "Disadvantage" for the next roll
  *   roll       the last roll: see result.js
  *   openParts  what the DM opened or closed the text of
- *   marked     the id of a part to point at, once
+ *   marked     the id of a part to point at, once, or LAIR for all of what the lair does
  *   kept       the id of the last one that was shown without being pinned
  *   editing    {id, isAll} of the monster that the DM changes: see edit.js
  *   rounds     Map with the rounds of the log that the DM folded or unfolded: see log.js
@@ -42,7 +45,7 @@ export class EncounterSession extends Session {
 			party: this.party,
 			getCreature: fighter => {
 				const ent = this.entryOf(fighter);
-				return ent && creatureOf(ent, fighter.changes);
+				return ent && creatureOf(this.books, ent, fighter.changes);
 			},
 		});
 	}
@@ -55,8 +58,8 @@ export class EncounterSession extends Session {
 	get encounter () { return this.file; }
 	get table () { return this.result; }
 
-	/** One of them, also if it is in reserve. */
-	fighter (id) { return [...this.table.fighters, ...this.table.reserve].find(it => it.id === id) ?? null; }
+	/** One of them, also if it is in reserve, or a lair. */
+	fighter (id) { return [...this.table.turns, ...this.table.reserve].find(it => it.id === id) ?? null; }
 	/** The one that the DM looks at. */
 	get shown () {
 		const {fighters, reserve} = this.table;
@@ -75,8 +78,13 @@ export class EncounterSession extends Session {
 		hideToast();
 	}
 
-	/** Show one of them. */
+	/** Show one of them. The lair is in the stat block of who lives there. */
 	open (id) {
+		const {of} = this.fighter(id) ?? {};
+		if (of) {
+			this.ui.marked = LAIR;
+			id = of;
+		}
 		if (this.ui.editing?.id !== id) this.ui.editing = null;
 		Object.assign(this.ui, {shown: id, isOpen: true});
 		this.show();
@@ -90,6 +98,6 @@ export async function pLoadEncounter (id, {isNew, books, pBooks, stores}) {
 	const [known] = await Promise.all([stores.encounter.pLoad(id), pBooks]);
 	const encounter = known ?? (isNew ? {...newEncounter(), id, folder: layout.folder ?? ""} : null);
 	if (!encounter) return null;
-	const [party] = await Promise.all([encounter.party && stores.party.pLoad(encounter.party), books.pLoadCreatures(booksOf(encounter)).catch(logError)]);
+	const [party] = await Promise.all([encounter.party && stores.party.pLoad(encounter.party), books.pLoadCreatures(booksOf(encounter)).catch(logError), books.pLoad("legendaryGroup").catch(logError)]);
 	return new EncounterSession(encounter, {books, store: stores.encounter, parties: stores.party, party: party || null});
 }

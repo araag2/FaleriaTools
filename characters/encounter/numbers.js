@@ -8,10 +8,13 @@ import {sentence} from "../model/rules.js";
 
 /** The numbers of a fighter, in as little room as possible. `play.check(name, bonus)` rolls one. */
 
-export const drawVitals = (session, {id, ac, hp, left, temp, speed, isDown}, pane) => h("div", {class: "vitals"},
+/** Where the hit points of a boss begin its next phases. */
+export const marksOf = ({phases}) => phases.filter(it => !it.isBegun && it.at > 0).map(it => it.at);
+
+export const drawVitals = (session, {id, ac, hp, left, temp, speed, isDown, isMinion, phases}, pane) => h("div", {class: "vitals"},
 	h("button", {"type": "button", "class": "vital is-hp", "title": "Hit points: click for damage and healing", "data-key": `${pane}/hp`, "onclick": evt => askAmount(session, [id], evt.currentTarget)},
-		h("span", {class: "vital-line"}, glyph("heart"), h("b", {}, left), h("span", {}, `/ ${hp}`), !!temp && h("em", {title: "Temporary hit points"}, `+${temp}`), isDown && h("em", {class: "is-down"}, "Down")),
-		drawHitPointBar(left, hp),
+		h("span", {class: "vital-line"}, glyph("heart"), h("b", {}, left), h("span", {}, `/ ${hp}`), !!temp && h("em", {title: "Temporary hit points"}, `+${temp}`), isDown ? h("em", {class: "is-down"}, "Down") : isMinion && h("span", {title: "Any damage takes it down"}, "Minion")),
+		drawHitPointBar(left, hp, marksOf({phases})),
 	),
 	h("div", {class: "vital", title: "Armor class"}, glyph("shield-halved"), h("b", {}, ac)),
 	!!speed && h("div", {class: "vital is-speed", title: "Speed"}, glyph("person-running"), h("span", {}, speed.replace(/ ft\.,/g, ","))),

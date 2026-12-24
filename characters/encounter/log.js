@@ -120,11 +120,12 @@ function drawAllDice (roll) {
 }
 
 /** "Mira  hit  −22" */
-const drawResult = ({kind}, {name, verdict, save, amount, isDown}) => h("li", {},
+const drawResult = ({kind}, {name, verdict, save, amount, isDown, isDead, phases = []}) => h("li", {},
 	h("span", {class: "log-target"}, name),
 	!!verdict && (save != null || verdict !== "hit") && h("span", {class: "hint"}, VERDICTS[verdict][0].toLowerCase()),
 	!!amount && h("b", {class: `is-${kind}`}, `${SIGNS[kind]}${amount}`),
-	isDown && h("span", {class: "log-down"}, glyph("skull"), "down"),
+	isDead ? h("span", {class: "log-down"}, glyph("skull"), "dead") : isDown && h("span", {class: "log-down"}, glyph("skull"), "down"),
+	phases.map(it => h("span", {class: "log-phase"}, glyph("flag"), it.name)),
 );
 
 function drawEntry (session, {id, by, canOpen, roll, results, text, isNote}) {

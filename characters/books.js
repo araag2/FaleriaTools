@@ -22,6 +22,7 @@ const LOADERS = {
 	aspiration: async () => (await pLoadProp("charoption")).filter(it => [it.optionType].flat().includes("Aspiration")),
 	language: () => pLoadProp("language"),
 	action: async () => (await DataUtil.loadJSON("data/actions.json")).action,
+	legendaryGroup: () => pLoadProp("legendaryGroup"),
 	spell: async () => {
 		const brew = await BrewUtil2.pGetBrewProcessed();
 		Renderer.spell.populateBrewLookup(brew);
@@ -98,7 +99,7 @@ export class Books {
 		const index = await DataUtil.monster.pLoadIndex();
 		return [
 			...this.#usualBooks(Object.keys(index)).map(it => `data/bestiary/${index[it]}`),
-			...["bestiary/template", "conditionsdiseases", "skills", "senses"].map(it => `data/${it}.json`),
+			...["bestiary/legendarygroups", "bestiary/template", "conditionsdiseases", "skills", "senses"].map(it => `data/${it}.json`),
 			"fonts/fontawesome/fa-solid-900.woff2",
 			"fonts/Convergence-Regular.woff2",
 		];
@@ -140,6 +141,9 @@ export class Books {
 		const [name, source] = lower(ref).split("|");
 		return this.#creatures[source]?.find(it => lower(it.name) === name) ?? null;
 	}
+
+	/** What a creature shares with others of its kind, such as lair actions. Null if there is nothing. */
+	groupOf ({legendaryGroup: group}) { return group ? this.get("legendaryGroup", `${group.name}|${group.source}`) : null; }
 
 	/** The forms of a creature, by the name that a text has for it: "bestial spirit|tce" */
 	creaturesNamed (ref) {

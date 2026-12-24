@@ -161,15 +161,25 @@ kbd { padding: 0 6px; border-radius: 5px; background: color-mix(in srgb, current
 .fighter > .reaction.is-used { background: var(--tint); color: var(--ink); opacity: 1; }
 .effects > .reaction { min-height: 28px; padding: 0 11px 0 3px; background: var(--tint); color: var(--ink); font-size: 13px; font-weight: 600; }
 .effects > .reaction.is-used { background: var(--input); color: var(--muted); --tint: var(--input); text-decoration: line-through; }
-.effects > .reaction:hover { filter: brightness(0.96); }
+.effects > .reaction:hover, .lair-button:hover { filter: brightness(0.96); }
+.lair-button { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 11px 0 9px; border-radius: 99px; background: var(--input); color: var(--muted); font-size: 13px; font-weight: 600; }
+.lair-button[aria-pressed="true"] { background: var(--tint); color: var(--ink); }
+.lair-button .symbol { width: auto; font-size: 11.5px; }
+.fighter.is-lair { min-height: 36px; padding-block: 1px; }
+.fighter.is-lair .fighter-turn { padding: 3px 0; text-align: center; }
+.fighter.is-lair .fighter-turn:hover { background: none; }
+.fighter.is-lair .fighter-name { font-weight: 550; }
+.lair-mark { display: grid; place-content: center; width: 26px; height: 26px; margin-inline: 4px; border-radius: 8px; background: var(--tint); color: var(--ink); }
+.lair-mark .symbol { width: auto; font-size: 12px; }
 .fighter-hp { display: grid; gap: 3px; width: 96px; flex: none; padding: 4px 7px; color: var(--muted); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
 .fighter-hp:hover { background: var(--surface); }
 .fighter-hp b { color: var(--text); font-size: 15.5px; }
 .fighter-hp em { margin-left: 5px; font-style: normal; font-weight: 600; color: light-dark(#2f6db3, #8fbdf0); }
 .fighter-hp .hp-bar { height: 5px; }
+.hp-bar i { position: absolute; inset-block: 0; width: 2px; background: light-dark(#7a4a12, #f2d29a); }
 .fighter > .icon-button { padding: 7px 4px; }
 .fighter.is-down > :not(.verdict, .icon-button, .effects) { opacity: 0.5; }
-.fighter.is-down .fighter-name { text-decoration: line-through; }
+.fighter.is-over .fighter-name { text-decoration: line-through; }
 .fighter.is-dragged { opacity: 0.4; }
 
 .is-picking .fighter { cursor: crosshair; }
@@ -195,6 +205,7 @@ kbd { padding: 0 6px; border-radius: 5px; background: color-mix(in srgb, current
 	.fighter-hp { width: 76px; }
 	.fighter > .reaction { padding: 0; }
 	.fighter-main { gap: 8px; }
+	.fighter .death-name { display: none; }
 	.turns kbd { display: none; }
 	.turns .button { padding-inline: 11px; }
 }
@@ -238,6 +249,16 @@ kbd { padding: 0 6px; border-radius: 5px; background: color-mix(in srgb, current
 .fighter > .effects .effect-check { min-height: 24px; font-size: 12px; }
 .fighter-add { opacity: 0; font-size: 12px; }
 .fighter:hover .fighter-add, .fighter-add:focus-visible { opacity: 1; }
+
+/* Death saves */
+.death { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; min-height: 28px; padding: 2px 11px; border-radius: 9px; background: light-dark(#fbe3e0, #4a2a27); color: var(--danger); font-size: 12.5px; font-weight: 600; }
+.death.is-stable { background: light-dark(#dff2e6, #23402f); color: light-dark(#24784a, #7bd6a0); }
+.death > span { display: inline-flex; align-items: center; gap: 5px; }
+.death .pips { gap: 4px; }
+.death .pip { width: 15px; height: 15px; border-radius: 50%; }
+.death .is-passed { color: light-dark(#24784a, #7bd6a0); }
+.death .pip[aria-pressed="true"] { background: currentColor; }
+.death button:not(.pip) { font-weight: 600; text-decoration: underline; }
 
 /* The boxes to put one on, and to change it */
 .effect-box { display: grid; gap: 10px; width: 390px; max-width: calc(100% - 16px); }
@@ -297,6 +318,13 @@ kbd { padding: 0 6px; border-radius: 5px; background: color-mix(in srgb, current
 .mode-switch button:last-child[aria-selected="true"], .mode-mark.is-advantage { color: light-dark(#2c8a52, #7bd6a0); }
 .effects > .mode-switch .mode-name { display: none; }
 .mode-mark { margin-left: 6px; font-size: 12px; }
+.phases { display: grid; gap: 4px; margin-bottom: 0; padding: 0; list-style: none; }
+.phases li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: baseline; gap: 0 7px; padding: 5px 6px 5px 11px; border-radius: 10px; background: light-dark(#fbf0dc, #3a3122); color: light-dark(#7a5310, #e8c98f); font-size: 13px; line-height: 1.35; }
+.phases li:not(.is-now) { background: var(--input); color: var(--muted); }
+.phases .glyph { font-size: 11px; }
+.phases strong { margin-right: 8px; font-weight: 650; }
+.phases p { grid-column: 2 / -1; color: var(--text); white-space: pre-line; }
+.phases .text-button { padding: 0 6px; font-size: 12.5px; }
 .scores { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
 .score { display: grid; grid-template-columns: 1fr 1fr; border-radius: 9px; background: var(--tint); text-align: center; overflow: hidden; }
 .score-name { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: center; gap: 5px; padding-top: 3px; color: var(--ink); font-size: 11.5px; font-weight: 700; line-height: 1.35; }
@@ -319,6 +347,7 @@ button.grant:hover { filter: brightness(0.96); }
 .fighter-parts > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; align-content: start; }
 .fighter-parts .part + .part { margin: 0; }
 .fighter-parts h3 { color: var(--muted); font-size: 12.5px; }
+.fighter-parts h3 > span:not([class]) { font-weight: 450; }
 .fighter-parts .facts { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px 14px; font-size: 13px; }
 @container (min-width: 780px) {
 	.fighter-parts { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
@@ -503,7 +532,8 @@ button.log-main:hover { background: var(--input); }
 .log-entry ul .is-damage { color: var(--danger); }
 .log-entry .is-heal, .log-entry ul .is-temp { color: light-dark(#24784a, #7bd6a0); }
 .log-down { color: var(--danger); font-size: 12.5px; }
-.log-down .glyph { margin-right: 4px; font-size: 11px; }
+.log-down .glyph, .log-phase .glyph { margin-right: 4px; font-size: 11px; }
+.log-phase { color: light-dark(#7a5310, #e8c98f); font-size: 12.5px; }
 .log-line { position: relative; }
 .log-actions { position: absolute; top: 1px; right: 2px; display: flex; border-radius: 8px; background: var(--input-hover); box-shadow: 0 1px 4px #0003; opacity: 0; pointer-events: none; }
 .log-line:hover .log-actions, .log-line:focus-within .log-actions { opacity: 1; pointer-events: auto; }

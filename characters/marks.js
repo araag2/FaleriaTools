@@ -4,7 +4,7 @@ import {h} from "../tools/shared/dom.js";
 
 /** What it takes to use something: an action, a bonus action, a reaction, concentration, a ritual. Each looks the same everywhere: a shape, a color and a word. */
 
-const LABELS = {...Object.fromEntries(ACTIVATIONS), move: "Movement", summon: "Summoned", concentration: "Concentration", ritual: "Ritual"};
+const LABELS = {...Object.fromEntries(ACTIVATIONS), move: "Movement", summon: "Summoned", mythic: "Mythic action", lair: "Lair action", concentration: "Concentration", ritual: "Ritual"};
 
 /** A mark with its word, or only the shape where there is little room. */
 export function useMark (kind, {isShort = false, label = LABELS[kind]} = {}) {

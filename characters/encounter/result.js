@@ -2,7 +2,7 @@ import {applyRoll, damageOf, newTarget, outcomeOf, readHit, rollFor} from "../mo
 import {colored, symbol} from "../../tools/shared/symbols.js";
 import {drawDice, hitDice} from "./dice.js";
 import {glyph, segments, signed} from "../view.js";
-import {h, iconButton} from "../../tools/shared/dom.js";
+import {h, iconButton, toast} from "../../tools/shared/dom.js";
 import {ABILITY_NAMES} from "../model/rules.js";
 import {logRoll} from "../model/encounter/log.js";
 import {readDice, shortDice} from "../model/dice.js";
@@ -63,13 +63,24 @@ export function showOldRoll (session, {roll, results}) {
 /** Do the roll to its targets, instead of what it did before. */
 function apply (session, more) {
 	const at = Object.assign(session.ui.roll, more);
+	let results;
 	const fn = encounter => {
 		at.spend?.(encounter);
-		logRoll(encounter, session.table, at.roll, applyRoll(encounter, session.table, at.roll, at.targets));
+		logRoll(encounter, session.table, at.roll); // first, as what comes of it is written after it
+		results = applyRoll(encounter, session.table, at.roll, at.targets);
+		logRoll(encounter, session.table, at.roll, results);
 	};
-	if (at.mark) return session.changeAgain(fn);
-	session.change(fn);
-	at.mark = session.mark;
+	if (at.mark) session.changeAgain(fn);
+	else {
+		session.change(fn);
+		at.mark = session.mark;
+	}
+	tellPhases(session, results);
+}
+/** The DM has something to say then. */
+function tellPhases (session, results) {
+	const reached = results.filter(it => it.phases);
+	if (reached.length) toast(reached.map(({name, phases}) => `${name}: ${phases.map(it => [it.name, it.hp && `It has ${it.hp} hit points now.`, it.note].filter(Boolean).join(". ").replace("..", ".")).join(" ")}`).join(" "), ["Show", () => session.open(reached[0].id)]);
 }
 const changeRoll = (session, more) => {
 	const {roll, targets} = session.ui.roll;

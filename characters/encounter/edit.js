@@ -1,10 +1,11 @@
 import {ABILITIES, CONDITIONS, SKILLS, modifier, sentence} from "../model/rules.js";
 import {COSTS, DEFENSES, LIMITS, WAYS, addDefense, addPart, defensesOf, namePart, removeDefense, removePart, setAbility, setArmor, setCasting, setHitPoints, setInitiativeBonus, setPartDamage, setPartEntries, setPartHit, setPartSave, setSavingThrow, setSkill, setSpeed, speedOf, splitName} from "../model/encounter/monster.js";
 import {changeMonsters, find, ofItsKind, rename} from "../model/encounter/encounter.js";
-import {checkOf, saveOf} from "../model/creatures.js";
+import {checkOf, isLegendary, saveOf} from "../model/creatures.js";
 import {entriesToText, textToEntries} from "../../tools/shared/text.js";
 import {fill, segments, signed} from "../view.js";
 import {h, icon, iconButton, labelled} from "../../tools/shared/dom.js";
+import {phaseAfter, setPhases} from "../model/encounter/phases.js";
 import {toTags, toWords} from "../model/creature-text.js";
 import {DAMAGES} from "../creature.js";
 import {DAMAGE_TYPES} from "../model/equipment.js";
@@ -18,6 +19,11 @@ import {useMark} from "../marks.js";
 export function startEditing (session, id) {
 	session.ui.editing = {id, isAll: false};
 	session.open(id);
+}
+export function addBossPhase (session, {id, hp}) {
+	session.change(it => setPhases(it, [id], [...find(it, id).phases, phaseAfter(find(it, id).phases, hp)]));
+	startEditing(session, id);
+	focusField(`phase/${find(session.encounter, id).phases.at(-1).id}/name`);
 }
 export function stopEditing (session) {
 	session.ui.editing = null;
@@ -130,10 +136,50 @@ const drawDefenses = form => h("div", {class: "edit-defenses"}, DEFENSES.map(([p
 	);
 }));
 
+/** The DM goes on with something that was just added. */
+function focusField (key) {
+	const field = document.querySelector(`[data-key="edit/${key}"]`);
+	field?.focus();
+	field?.select();
+	field?.closest(".edit-part")?.scrollIntoView({block: "nearest"});
+}
+
+/* ----- What a boss does once it is hurt ----- */
+
+/** These belong to the fighter and not to its entry, so all of them are stored as a list each time. */
+function drawPhases (form) {
+	const {session, fighter: {id, hp, isMinion}} = form;
+	const list = () => find(session.encounter, id).phases;
+	const change = (fn, typing) => form.changeAll(it => setPhases(it, form.ids, fn(find(it, id).phases)), typing);
+	const add = () => {
+		change(all => [...all, phaseAfter(all, hp)]);
+		focusField(`phase/${list().at(-1).id}/name`);
+	};
+	const drawOne = ({id: phaseId}, i) => {
+		const get = prop => list().find(it => it.id === phaseId)?.[prop];
+		const input = (prop, label, read, props) => form.input(`phase/${phaseId}/${prop}`, label, () => get(prop), read, (value, typing) => change(all => all.map(it => it.id === phaseId ? {...it, [prop]: value} : it), typing), props);
+		return h("div", {class: "edit-part"},
+			h("div", {class: "edit-part-head"},
+				input("name", "Name", txt => txt.trim(), {placeholder: `Phase ${i + 2}`, maxLength: 60}),
+				iconButton("remove", "Remove this phase", () => change(all => all.filter(it => it.id !== phaseId))),
+			),
+			h("div", {class: "edit-rolls"},
+				h("label", {}, h("span", {class: "label"}, "Begins at"), input("at", "Hit points at which it begins", readAtLeast(0), {class: "is-number", inputMode: "numeric"}), h("span", {class: "label"}, "hit points")),
+				h("label", {title: "Its hit points are full again then, with this number. Leave it empty if they stay as they are"}, h("span", {class: "label"}, "New hit points"), input("hp", "New hit points", txt => readAtLeast(0)(txt || "0"), {class: "is-number", inputMode: "numeric", placeholder: "–"})),
+			),
+			input("note", "What happens then", txt => txt, {tag: "textarea", rows: 2, placeholder: "What happens then, to remind you: it grows wings, two more kobolds come..."}),
+		);
+	};
+	return !isMinion && h("section", {class: "edit-section"},
+		h("h3", {}, "Phases of a boss", h("button", {"type": "button", "class": "text-button", "data-key": "edit/add/phase", "onclick": add}, icon("add"), "Add")),
+		list().map(drawOne),
+	);
+}
+
 /* ----- What it can do ----- */
 
 /** [where it is in the entry, unit, what a new one is called, heading] */
-const KINDS = [["action", "action", "New action"], ["bonus", "bonus", "New bonus action"], ["reaction", "reaction", "New reaction"], ["legendary", "other", "New legendary action", "Legendary actions"], ["trait", "passive", "New trait", "Traits"]];
+const KINDS = [["action", "action", "New action"], ["bonus", "bonus", "New bonus action"], ["reaction", "reaction", "New reaction"], ["legendary", "other", "New legendary action", "Legendary actions"], ["trait", "passive", "New trait", "Traits"], ["mythic", "mythic", "New mythic action", "Mythic actions"]];
 
 /** A part in the fighter as it is now. */
 const findPart = ({parts}, at) => parts.find(it => `${it.at}` === `${at}`);
@@ -190,7 +236,7 @@ function drawPart (form, part) {
 	const key = at.join("/");
 	const nameOf = it => splitName(findPart(it, at)?.name ?? "");
 	const [title, limit] = nameOf(form.fighter);
-	const limits = [...unit === "other" ? COSTS : [], ...LIMITS, ...limit && ![...COSTS, ...LIMITS].includes(limit) ? [limit] : []];
+	const limits = [...isLegendary({unit}) ? COSTS : [], ...LIMITS, ...limit && ![...COSTS, ...LIMITS].includes(limit) ? [limit] : []];
 	const isOpen = openParts.has(`edit/${key}`) || !part.entries.length;
 	const toggle = () => {
 		openParts[openParts.has(`edit/${key}`) ? "delete" : "add"](`edit/${key}`);
@@ -208,12 +254,11 @@ function drawPart (form, part) {
 	);
 }
 
-const drawParts = form => KINDS.map(([prop, unit, title, label]) => {
+/** Few creatures have mythic actions. */
+const drawParts = form => KINDS.filter(([prop]) => prop !== "mythic" || form.fighter.ent.mythic).map(([prop, unit, title, label]) => {
 	const add = () => {
 		form.change(ent => addPart(ent, prop, title));
-		const field = document.querySelector(`[data-key="edit/${prop}/${form.now.ent[prop].length - 1}/name"]`);
-		field?.focus();
-		field?.select();
+		focusField(`${prop}/${form.now.ent[prop].length - 1}/name`);
 	};
 	return h("section", {class: "edit-section"},
 		h("h3", {}, useMark(unit, {label}), h("button", {"type": "button", "class": "text-button", "data-key": `edit/add/${prop}`, "onclick": add}, icon("add"), "Add")),
@@ -235,7 +280,7 @@ export function drawEditor (session, fighter) {
 	return [
 		h("header", {class: "fighter-head"},
 			tokenOf(fighter, "head"),
-			h("div", {}, form.input("name", "Name", it => it.base, readName, setName, {class: "edit-name", maxLength: 60})),
+			h("div", {class: "fighter-who"}, form.input("name", "Name", it => it.base, readName, setName, {class: "edit-name", maxLength: 60})),
 			h("button", {"type": "button", "class": "button main", "data-key": "edit/done", "onclick": () => stopEditing(session)}, icon("check"), "Done"),
 		),
 		h("div", {class: "edit", onkeydown: evt => { if (evt.key === "Escape") { evt.stopPropagation(); stopEditing(session); } }},
@@ -246,6 +291,7 @@ export function drawEditor (session, fighter) {
 			section("Skills", drawSkills(form)),
 			section("Defenses", drawDefenses(form)),
 			drawParts(form),
+			drawPhases(form),
 			fighter.isChanged && h("button", {type: "button", class: "text-button", onclick: reset}, icon("undo"), stored.ref ? "Back to the book's numbers" : "Back to how it was"),
 		),
 	];

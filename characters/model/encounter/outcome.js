@@ -1,6 +1,8 @@
 import {keptOf, rollD20, rollDice, rollTwice, shortDice} from "../dice.js";
 import {DAMAGE_TYPES} from "../equipment.js";
-import {find} from "./encounter.js";
+import {find, newDeath} from "./encounter.js";
+import {hurtDying} from "./death.js";
+import {reachPhases} from "./phases.js";
 import {saveOf} from "../creatures.js";
 import {shakeConcentration} from "./effects.js";
 
@@ -100,7 +102,7 @@ const verdictOf = (roll, fighter, {die, verdict}) => {
 
 /**
  * What a roll does to a target: {verdict, amount, factors, notes, save}. `amount` is null as long as it isn't known whether the save was made.
- * `save` is the total of the target's own roll. Halves are rounded down, first for the save and then for what it resists.
+ * `save` is the total of the target's own roll. Halves are rounded down, first for the save and then for what it resists. A minion takes nothing if it saves.
  */
 export function outcomeOf (roll, fighter, target) {
 	const verdict = verdictOf(roll, fighter, target);
@@ -110,7 +112,7 @@ export function outcomeOf (roll, fighter, target) {
 	const out = {verdict, save, notes: [...new Set(defenses.flatMap(it => it.notes))], factors: defenses.map(it => it.factor)};
 	if (target.share != null) return {...out, amount: Math.floor(parts.reduce((all, it) => all + it.amount, 0) * target.share)};
 	if (!verdict) return {...out, amount: null};
-	const part = {miss: 0, saved: roll.save?.isHalf ? 0.5 : 0}[verdict] ?? 1;
+	const part = {miss: 0, saved: roll.save?.isHalf && !fighter.isMinion ? 0.5 : 0}[verdict] ?? 1;
 	return {...out, amount: parts.reduce((all, it, i) => all + Math.floor(Math.floor(it.amount * part) * defenses[i].factor), 0)};
 }
 
@@ -122,19 +124,25 @@ export function hurt (it, hp, amount) {
 	it.temp -= absorbed;
 	it.damage = Math.min(hp, it.damage + amount - absorbed);
 }
-export function heal (it, hp, amount) { it.damage = Math.max(0, Math.min(hp, it.damage) - amount); }
+export function heal (it, hp, amount) {
+	it.damage = Math.max(0, Math.min(hp, it.damage) - amount);
+	it.death = newDeath();
+}
 /** They don't add up: the higher ones count. */
 export function gainTemporary (it, amount) { it.temp = Math.max(it.temp, amount); }
 
 const DO = {damage: hurt, heal, temp: (it, _, amount) => gainTemporary(it, amount)};
 
-/** Do a roll to all its targets. Gives what it did, for the log. */
+/** Do a roll to all its targets. Gives what it did, for the log. `phases` are those that began with it, as [{name, note, hp}]. */
 export const applyRoll = (encounter, table, roll, targets) => targets.map(target => {
 	const fighter = [...table.fighters, ...table.reserve].find(it => it.id === target.id);
 	const stored = find(encounter, target.id);
 	const {verdict, save, amount} = outcomeOf(roll, fighter, target);
 	if (amount) DO[roll.kind](stored, fighter.hp, amount);
-	const isDown = stored.damage >= fighter.hp;
-	if (amount && roll.kind === "damage") shakeConcentration(encounter, table, fighter.id, {amount, isDown});
-	return {id: fighter.id, name: fighter.name, verdict, save, amount, isDown: isDown && !fighter.isDown};
+	const isHurt = !!amount && roll.kind === "damage";
+	const isDead = isHurt && !!fighter.hero && hurtDying(encounter, fighter, {amount, isCritical: verdict === "critical"});
+	const phases = isHurt ? reachPhases(encounter, fighter) : [];
+	const isDown = stored.damage >= fighter.hp && !phases.some(it => it.hp);
+	if (isHurt) shakeConcentration(encounter, table, fighter.id, {amount, isDown});
+	return {id: fighter.id, name: fighter.name, verdict, save, amount, isDown: isDown && !fighter.isDown, ...isDead && {isDead}, ...phases.length && {phases: phases.map(({name, note, hp: now}) => ({name, note, hp: now}))}};
 });

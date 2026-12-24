@@ -1,9 +1,13 @@
+import {ENOUGH} from "./death.js";
+import {asInLair, lairTurn} from "./lair.js";
 import {newCreature} from "../creatures.js";
+import {phasesOf} from "./phases.js";
 
 /**
- * Works out an encounter: {title, fighters, reserve, current}. The fighters are in the order of their turns, and `reserve` are those that aren't in the fight yet.
+ * Works out an encounter: {title, fighters, turns, reserve, current}. The fighters are in the order of their turns, and `reserve` are those that aren't in the fight yet.
+ * `turns` are the fighters and the lairs that have a turn (see lair.js), and `current` is the one whose turn it is.
  * Each has all its numbers:
- *   {...creature, id, name, base, side, hero, hp, left, damage, temp, initiative, used, isDown, isMissing, isChanged, isReserve}
+ *   {...creature, id, name, base, side, hero, hp, left, damage, temp, initiative, used, isDown, isMissing, isChanged, isReserve, isInLair, isMinion, phases, death, isStable, isDead}
  * with the creature as in creatures.js. `hp` is the maximum, and `left` what is left of it. `roll` is what it rolls initiative with.
  * `base` is the name of its kind, "Goblin", and `name` the one it has in the fight, "Goblin 2".
  */
@@ -31,25 +35,31 @@ const byTurn = (a, b) => (b.initiative ?? -Infinity) - (a.initiative ?? -Infinit
 /** `getCreature(fighter)` gives the creature that it is, with what the DM changed, or null if there is none in the books. */
 export function buildEncounter (encounter, {getCreature, party = null}) {
 	const all = encounter.fighters.map(it => {
-		const creature = it.hero ? heroAsCreature(party?.members.find(({id}) => id === it.hero) ?? it.own) : getCreature(it) ?? missing(it.ref);
-		const hp = Math.max(1, creature.hp);
+		const usual = it.hero ? heroAsCreature(party?.members.find(({id}) => id === it.hero) ?? it.own) : getCreature(it) ?? missing(it.ref);
+		const creature = it.isInLair ? asInLair(usual) : usual;
+		const phases = phasesOf(it, creature);
+		const hp = it.isMinion ? 1 : Math.max(1, phases.findLast(one => one.isBegun && one.hp)?.hp ?? creature.hp);
 		const left = Math.max(0, hp - it.damage);
-		const {id, side, hero, ref, nth, damage, temp, initiative, tie, used, isReserve} = it;
+		const {id, side, hero, ref, nth, damage, temp, initiative, tie, used, isReserve, isInLair, isMinion, death} = it;
+		const isDown = left === 0;
+		const isDead = !!hero && isDown && death.failed >= ENOUGH;
 		const base = it.name || creature.name || (hero ? "Character" : "Creature");
-		return {...creature, parts: partsOf(creature), roll: creature.initiative, base, id, side, hero, ref, nth, hp, left, damage, temp, initiative, tie, used, isReserve, isDown: left === 0, isChanged: !hero && Object.keys(it.changes).length > 0};
+		return {...creature, parts: partsOf(creature), roll: creature.initiative, base, id, side, hero, ref, nth, hp, left, damage, temp, initiative, tie, used, isReserve, isInLair, isMinion, phases, death, isDown, isDead, isStable: !!hero && isDown && !isDead && death.passed >= ENOUGH, isChanged: !hero && Object.keys(it.changes).length > 0};
 	});
 	const count = new Map();
 	for (const it of all) if (!it.hero) count.set(it.base, (count.get(it.base) ?? 0) + 1);
 	for (const it of all) it.name = !it.hero && (count.get(it.base) > 1 || it.nth > 1) ? `${it.base} ${it.nth}` : it.base;
 
-	const fighters = all.filter(it => !it.isReserve).map((it, i) => [it, i]).sort(([a, i], [b, j]) => byTurn(a, b) || i - j).map(([it]) => it);
+	const fighters = all.filter(it => !it.isReserve).sort(byTurn);
+	const turns = [...fighters, ...fighters.map(lairTurn).filter(Boolean)].sort(byTurn);
 	const reserve = all.filter(it => it.isReserve);
 	const {combat} = encounter;
 	return {
 		title: describe([...fighters, ...reserve], combat),
 		fighters,
+		turns,
 		reserve,
-		current: combat ? fighters.find(it => it.id === combat.turn) ?? null : null,
+		current: combat ? turns.find(it => it.id === combat.turn) ?? null : null,
 	};
 }
 

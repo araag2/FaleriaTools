@@ -1,10 +1,10 @@
-import {duplicate, find, rename} from "../model/encounter/encounter.js";
+import {duplicate, find, ofItsKind, rename, setMinion} from "../model/encounter/encounter.js";
 import {bringIn, keepInReserve, removeFighter, rollInitiative, setInitiative} from "../model/encounter/turns.js";
 import {linkToCreature} from "../texts.js";
 import {pAskText} from "../../tools/shared/dom.js";
 import {pShowLink} from "../details.js";
 import {showParty} from "./party.js";
-import {startEditing} from "./edit.js";
+import {addBossPhase, startEditing} from "./edit.js";
 
 /** What the DM can change about a fighter, for its menu in the list and next to its name. */
 
@@ -48,10 +48,46 @@ export function removeOne (session, {id, name}) {
 	session.offerUndo(`${name} is gone.`);
 }
 
+/** Several at once: what `fn(encounter, table, id)` does to each, and what to say. */
+function changeAll (session, fn, txt) {
+	const ids = [...session.ui.picked];
+	session.ui.picked.clear();
+	// One after the other: with each that goes, it can be another one's turn
+	ids.forEach((id, i) => session[i ? "amend" : "change"](it => fn(it, session.table, id)));
+	session.offerUndo(`${ids.length} creatures ${txt}.`);
+}
+function makeMinions (session, ids, is) {
+	session.ui.picked.clear();
+	session.change(it => setMinion(it, ids, is));
+}
+
+export function menuOfPicked (session) {
+	const all = [...session.ui.picked].map(id => session.fighter(id));
+	const monsters = all.filter(it => !it.hero);
+	const waiting = all.filter(it => it.isReserve);
+	const isAny = monsters.some(it => !it.isMinion);
+	return [
+		monsters.length > 0 && [isAny ? "Make them minions" : "No minions any more", () => makeMinions(session, monsters.map(it => it.id), isAny)],
+		waiting.length > 0 && ["Bring into the fight", () => { session.ui.picked.clear(); bringThem(session, waiting.map(it => it.id)); }],
+		waiting.length < all.length && ["Put in reserve", () => changeAll(session, keepInReserve, "are in reserve")],
+		null,
+		["Remove", () => changeAll(session, removeFighter, "are gone"), {isDanger: true}],
+	];
+}
+
+/** One that is a minion drops with any damage. */
+function minionItem (session, {id, base, isMinion}) {
+	const all = ofItsKind(session.encounter, find(session.encounter, id)).map(it => it.id);
+	const label = isMinion ? "Not a minion" : "Make it a minion";
+	return all.length > 1
+		? [label, [["Only this one", () => makeMinions(session, [id], !isMinion)], [`All ${all.length} × ${base}`, () => makeMinions(session, all, !isMinion)]]]
+		: [label, () => makeMinions(session, all, !isMinion)];
+}
+
 const COPIES = [1, 2, 3, 4, 5, 6, 8, 10];
 
 export const menuOf = (session, fighter) => {
-	const {id, side, hero, ref, isMissing, isReserve} = fighter;
+	const {id, side, hero, ref, isMissing, isMinion, isReserve} = fighter;
 	return [
 		isReserve ? ["Bring into the fight", () => bringThem(session, [id])] : ["Set initiative", () => pAskInitiative(session, fighter)],
 		!isReserve && ["Put in reserve", () => putInReserve(session, fighter)],
@@ -61,6 +97,8 @@ export const menuOf = (session, fighter) => {
 		!hero && ["Rename", () => pRename(session, fighter)],
 		!hero && !isMissing && ["Change its numbers", () => startEditing(session, id)],
 		!hero && ["Duplicate", COPIES.map(count => [`${count} more`, () => duplicateOne(session, fighter, count)])],
+		!hero && !isMissing && minionItem(session, fighter),
+		!hero && !isMissing && !isMinion && ["Add a boss phase", () => addBossPhase(session, fighter)],
 		!hero && [side === "foe" ? "On the party's side" : "An enemy", () => session.change(it => { find(it, id).side = side === "foe" ? "ally" : "foe"; })],
 		null,
 		["Remove", () => removeOne(session, fighter), {isDanger: true}],

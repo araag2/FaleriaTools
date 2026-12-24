@@ -12,6 +12,7 @@ import {newEntry, setArmor, setHitPoints, withChanges} from "./monster.js";
  *     `used` says how often it used what: see uses.js.
  *     `initiative` is null until there is one. Among equals, the higher `tie` goes first.
  *     One that `isReserve` isn't in the fight yet. `hasCome` tells that it was in reserve when the fight started.
+ *     A minion (`isMinion`) drops with any damage. `phases` are those of a boss, and `begun` the ids of those that have begun: see phases.js. `death` are death saves: see death.js. `isInLair` is for what a creature only has there: see lair.js.
  *   folder    where the DM keeps it, and `tags`: see library.js
  *   party     the id of the party that plays it
  *   combat    null until it starts: {round, turn}, with the id of whose turn it is
@@ -48,7 +49,8 @@ export function readEncounter (json) {
 	return {...newEncounter(), ...json, folder: cleanPath(json.folder), tags: cleanTags(json.tags), fighters: json.fighters.map(readFighter)};
 }
 
-export const newFighter = (more = {}) => ({id: crypto.randomUUID(), side: "foe", name: null, nth: 1, ref: null, own: null, hero: null, changes: {}, damage: 0, temp: 0, initiative: null, tie: 0, used: {}, isReserve: false, hasCome: false, ...more});
+export const newDeath = () => ({passed: 0, failed: 0});
+export const newFighter = (more = {}) => ({id: crypto.randomUUID(), side: "foe", name: null, nth: 1, ref: null, own: null, hero: null, changes: {}, damage: 0, temp: 0, initiative: null, tie: 0, used: {}, isReserve: false, hasCome: false, isInLair: false, isMinion: false, phases: [], begun: [], death: newDeath(), ...more});
 /** The first version had only numbers as `changes`, and as hit points of one's own creatures. */
 function readFighter (json) {
 	const it = newFighter(json);
@@ -75,8 +77,8 @@ export function addCreatures (encounter, {count = 1, ...more}) {
 
 /** More of one, with its name, its tags and all that the DM changed, but unhurt. */
 export function duplicate (encounter, id, count = 1) {
-	const {side, name, ref, own, changes, isReserve} = find(encounter, id);
-	const added = addCreatures(encounter, {count, side, name, ref, own, changes, isReserve});
+	const {side, name, ref, own, changes, isReserve, isInLair, isMinion, phases} = find(encounter, id);
+	const added = addCreatures(encounter, {count, side, name, ref, own, changes, isReserve, isInLair, isMinion, phases});
 	for (const it of encounter.effects) if (it.kind === "tag" && it.on.includes(id)) it.on.push(...added.map(one => one.id));
 	return added;
 }
@@ -92,6 +94,11 @@ export function changeMonsters (encounter, ids, getEntry, fn) {
 		const changes = {...it.changes, ...fn(withChanges(original, it.changes))};
 		it.changes = Object.fromEntries(Object.entries(changes).filter(([key, val]) => !isSame(val, original[key])));
 	}
+}
+
+/** Minions drop with any damage. Those that become one, or stop being one, are unhurt. */
+export function setMinion (encounter, ids, isMinion) {
+	for (const id of ids) Object.assign(find(encounter, id), {isMinion, damage: 0, temp: 0});
 }
 
 /** Give one a name, or with null its usual one. */

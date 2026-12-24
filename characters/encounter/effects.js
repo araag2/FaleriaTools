@@ -95,7 +95,7 @@ const MOST_ROUNDS = 100;
 const MOST_FOUND = 12;
 
 /** A spell as whoever's turn it is casts it. */
-export function effectOfSpell ({table: {current}}, spell, from = current?.id ?? null) {
+export function effectOfSpell ({table: {current}}, spell, from = current?.of ?? current?.id ?? null) {
 	const rounds = roundsOf(spell);
 	return {name: spell.name, from, isConcentration: !!from && shortSpell(spell).isConcentration, until: from && rounds && rounds <= MOST_ROUNDS ? {of: from, at: "start", left: rounds} : null};
 }

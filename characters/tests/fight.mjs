@@ -2,11 +2,12 @@ import {addCreatures, addParty, find, newEncounter, newMember, newParty} from ".
 import {books} from "./site.mjs";
 import {buildEncounter} from "../model/encounter/build.js";
 import {readCreature} from "../model/creatures.js";
+import {readLair} from "../model/encounter/lair.js";
 import {withChanges} from "../model/encounter/monster.js";
 
 /** An encounter to test with: two characters, and creatures of the books. */
 
-await books.pLoadCreatures();
+await Promise.all([books.pLoadCreatures(), books.pLoad("legendaryGroup")]);
 
 /** Dice that fall as told: dice(20, [17, 4]) gives a 17 and then a 4 on d20s. */
 export const dice = (faces, values) => { let i = 0; return () => (values[i++ % values.length] - 1) / faces + 0.0001; };
@@ -15,9 +16,16 @@ export const party = Object.assign(newParty(), {members: [{...newMember(), id: "
 
 export const creatureOf = ref => readCreature(books.creature(ref));
 export const getEntry = ({ref, own}) => own ?? books.creature(ref);
+const known = new WeakMap();
+/** As in session.js: with its lair, and read once. */
+function lived (ent, changes) {
+	const key = Object.keys(changes).length ? changes : ent;
+	if (!known.has(key)) known.set(key, {...readCreature(withChanges(ent, changes)), lair: readLair(books.groupOf(ent))});
+	return known.get(key);
+}
 export const getCreature = fighter => {
 	const ent = getEntry(fighter);
-	return ent && readCreature(withChanges(ent, fighter.changes));
+	return ent && lived(ent, fighter.changes);
 };
 export const see = encounter => buildEncounter(encounter, {getCreature, party});
 

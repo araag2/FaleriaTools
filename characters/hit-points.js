@@ -21,9 +21,14 @@ export async function pAskAmount (title, buttons, {more = null} = {}) {
 	return how && [how, readNumber(input.value)];
 }
 
-export function drawHitPointBar (now, max) {
+/** `marks` are numbers of hit points at which something happens. */
+export function drawHitPointBar (now, max, marks = []) {
 	const share = max ? now / max : 0;
-	const bar = h("div", {class: `hp-bar ${share <= 0.25 ? "is-low" : share <= 0.5 ? "is-half" : ""}`}, h("span"));
+	const bar = h("div", {class: `hp-bar ${share <= 0.25 ? "is-low" : share <= 0.5 ? "is-half" : ""}`}, h("span"), marks.map(it => {
+		const mark = h("i", {});
+		mark.style.left = `${it / max * 100}%`;
+		return mark;
+	}));
 	bar.style.setProperty("--share", share);
 	return bar;
 }

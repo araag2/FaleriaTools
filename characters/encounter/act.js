@@ -67,6 +67,6 @@ export function drawPart (session, fighter, part) {
 		isSpent: !canPay(fighter, costs),
 		tools: (isShared || part.unit === "reaction") && !isRolled && h("button", {"type": "button", "class": "text-button", "data-key": `use/${part.id}`, "onclick": () => session.change(it => { pay(it); logEvent(it, session.table, `uses ${name}`, {by: fighter.id}); })}, "Use"),
 		drawText: part.entries.length ? () => toText(part.entries) : null,
-		isTextOpen: !isRolled && part.unit !== "passive",
+		isTextOpen: part.unit === "lair" || (!isRolled && part.unit !== "passive"), // the name of a lair action is often only its first words
 	});
 }

@@ -85,6 +85,8 @@ const SYMBOLS = {
 		bonus: ["triangle", 52, 0.16],
 		reaction: ["star-of-life", 300, 0.17],
 		other: ["feather", 235, 0.05],
+		mythic: ["crown", 75, 0.13],
+		lair: ["dungeon", 35, 0.11],
 		passive: ["infinity", 235, 0.02],
 		move: ["shoe-prints", 205, 0.09],
 		summon: ["paw", 60, 0.08],

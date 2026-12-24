@@ -1,5 +1,6 @@
 import {rollDice} from "../dice.js";
 import {find} from "./encounter.js";
+import {isLegendary} from "../creatures.js";
 import {logEvent} from "./log.js";
 
 /**
@@ -21,7 +22,8 @@ export function setUsed (encounter, id, key, count) {
 /** What doing a part takes, apart from the action: {key, max, by}, or null if it can be done all the time. */
 export function costOf ({legendary}, part) {
 	if (part.uses) return {key: part.id, max: part.uses.max, by: 1};
-	return part.unit === "other" && legendary ? {key: LEGENDARY, max: legendary, by: part.cost ?? 1} : null;
+	if (part.unit === "lair") return {key: part.id, max: 2, by: 2}; // see lair.js
+	return isLegendary(part) && legendary ? {key: LEGENDARY, max: legendary, by: part.cost ?? 1} : null;
 }
 /** A `cost` such as from costOf, and the reaction for what has that `unit`: a list of what to spend. */
 export const allCosts = (cost, unit) => [cost, unit === "reaction" && {key: REACTION, max: 1, by: 1}].filter(Boolean);

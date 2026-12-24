@@ -1,12 +1,15 @@
 import {askEffect, checksOf, chipsOf, drawChecks, drawChips, effectButton} from "./effects.js";
-import {bringThem, menuOf, pAskInitiative} from "./change.js";
+import {bringThem, menuOf, menuOfPicked, pAskInitiative} from "./change.js";
+import {drawDeath} from "./death.js";
 import {isPicking, openRoll, pickTarget, targetOf, verdictOf} from "./result.js";
+import {colored, symbol} from "../../tools/shared/symbols.js";
 import {glyph, makeRows} from "../view.js";
-import {h, icon, menuButton} from "../../tools/shared/dom.js";
+import {h, icon, iconButton, menuButton} from "../../tools/shared/dom.js";
 import {hasReacted, reactionButton} from "./reaction.js";
 import {askAmount} from "./amount.js";
 import {drawHitPointBar} from "../hit-points.js";
 import {makeDraggable} from "../drag.js";
+import {marksOf} from "./numbers.js";
 import {moveBefore} from "../model/encounter/turns.js";
 import {tokenOf} from "./token.js";
 
@@ -22,23 +25,34 @@ function click (session, id, evt) {
 }
 
 function drop (session, id, to) {
-	const {fighters} = session.table;
-	const [where, other] = to.split("/");
-	const at = fighters.findIndex(it => it.id === other) + (where === "after" ? 1 : 0);
-	const from = fighters.findIndex(it => it.id === id);
-	if (at !== from && at !== from + 1) session.change(it => moveBefore(it, session.table, id, fighters[at]?.id ?? null));
+	const {turns} = session.table;
+	const [, where, other] = /^(\w+)\/(.+)$/.exec(to);
+	const at = turns.findIndex(it => it.id === other) + (where === "after" ? 1 : 0);
+	const from = turns.findIndex(it => it.id === id);
+	if (at !== from && at !== from + 1) session.change(it => moveBefore(it, session.table, id, turns.slice(at).find(one => !one.isLair)?.id ?? null));
 }
+
+const drawHalves = id => ["before", "after"].map(half => h("span", {"class": `drop-half is-${half}`, "data-drop": `${half}/${id}`}));
+
+/** The turn of a lair: a click shows what it can do. */
+const drawLair = (session, {id, name, initiative, side, isCurrent, isDown}) => h("li", {"class": `fighter is-lair is-${side} ${isCurrent ? "is-current" : ""} ${isDown ? "is-down" : ""}`, "ariaCurrent": isCurrent ? "true" : null},
+	h("span", {class: "fighter-turn"}, initiative),
+	h("button", {"type": "button", "class": "fighter-main", "title": "Show its lair actions", "data-key": `${id}/main`, "onclick": () => session.open(id)}, colored(h("span", {class: "lair-mark"}, symbol("use", "lair")), "use", "lair"), h("span", {class: "fighter-name"}, name)),
+	drawHalves(id),
+);
 
 /** All that a row shows. */
 function lookAt (session, it, {isOn, shown}) {
-	const {id, name, picture, type, side, initiative, ac, hp, left, temp, isDown, isReserve} = it;
-	return {id, name, picture, type, side, initiative, ac, hp, left, temp, isDown, isReserve, isOn, chips: chipsOf(session, id), checks: checksOf(session, id), verdict: verdictOf(session, it), isCurrent: session.table.current?.id === id, isShown: shown?.id === id, isPicked: session.ui.picked.has(id), isTarget: !!targetOf(session, id), isUsed: hasReacted(it)};
+	if (it.isLair) return {id: it.id, isLair: true, name: it.name, initiative: it.initiative, side: it.side, isDown: it.isDown, isCurrent: session.table.current?.id === it.id};
+	const {id, name, picture, type, side, initiative, ac, hp, left, temp, isDown, isReserve, isMinion, hero, isStable, isDead} = it;
+	return {id, name, picture, type, side, initiative, ac, hp, left, temp, isDown, isReserve, isMinion, isOver: isDown && (!hero || isDead), death: hero && isDown ? {isStable, isDead, ...it.death} : null, marks: marksOf(it), isOn, chips: chipsOf(session, id), checks: checksOf(session, id), verdict: verdictOf(session, it), isCurrent: session.table.current?.id === id, isShown: shown?.id === id, isPicked: session.ui.picked.has(id), isTarget: !!targetOf(session, id), isUsed: hasReacted(it)};
 }
 
 function drawRow (session, look) {
-	const {id, name, side, initiative, ac, hp, left, temp, isDown, isReserve, isOn, chips, checks, verdict, isCurrent, isShown, isPicked, isTarget, isUsed} = look;
+	if (look.isLair) return drawLair(session, look);
+	const {id, name, side, initiative, ac, hp, left, temp, isDown, isReserve, isMinion, isOver, death, marks, isOn, chips, checks, verdict, isCurrent, isShown, isPicked, isTarget, isUsed} = look;
 	const find = () => session.fighter(id);
-	const classes = [`is-${side}`, isCurrent && "is-current", isShown && "is-shown", isDown && "is-down", isPicked && "is-picked", isTarget && "is-target", isReserve && "is-reserve"];
+	const classes = [`is-${side}`, isCurrent && "is-current", isShown && "is-shown", isDown && "is-down", isOver && "is-over", isPicked && "is-picked", isTarget && "is-target", isReserve && "is-reserve"];
 	const el = h("li", {"class": `fighter ${classes.filter(Boolean).join(" ")}`, "ariaCurrent": isCurrent ? "true" : null},
 		isReserve
 			? h("button", {"type": "button", "class": "fighter-turn", "title": "Bring it into the fight", "ariaLabel": `Bring ${name} into the fight`, "data-key": `${id}/bring`, "onclick": () => bringThem(session, [id])}, icon("up"))
@@ -49,12 +63,13 @@ function drawRow (session, look) {
 		!isReserve && reactionButton(session, {isUsed, find, key: id}),
 		h("span", {class: "fighter-ac", title: "Armor class"}, glyph("shield-halved"), ac),
 		h("button", {"type": "button", "class": "fighter-hp", "title": "Damage and healing", "data-key": `${id}/hp`, "onclick": evt => askAmount(session, isPicked ? [...session.ui.picked] : [id], evt.currentTarget)},
-			h("span", {}, h("b", {}, left), ` / ${hp}`, !!temp && h("em", {title: "Temporary hit points"}, `+${temp}`)),
-			drawHitPointBar(left, hp),
+			isMinion
+				? h("span", {title: "Any damage takes it down"}, isDown ? "Down" : "Minion")
+				: [h("span", {}, h("b", {}, left), ` / ${hp}`, !!temp && h("em", {title: "Temporary hit points"}, `+${temp}`)), drawHitPointBar(left, hp, marks)],
 		),
 		menuButton(icon("more"), () => menuOf(session, find()), {"class": "icon-button", "title": "More", "ariaLabel": `More for ${name}`, "data-key": `${id}/more`}),
-		(chips.length > 0 || checks.length > 0) && h("div", {class: "effects"}, drawChips(session, id, chips), drawChecks(session, find(), checks)),
-		["before", "after"].map(half => h("span", {"class": `drop-half is-${half}`, "data-drop": `${half}/${id}`})),
+		(chips.length > 0 || checks.length > 0 || !!death) && h("div", {class: "effects"}, !!death && drawDeath(session, {id, ...death, death}), drawChips(session, id, chips), drawChecks(session, find(), checks)),
+		drawHalves(id),
 	);
 	// While choosing targets, all of the row is for that
 	if (isOn) {
@@ -73,7 +88,8 @@ export function makeOrder (session) {
 		h("strong"),
 		h("button", {type: "button", class: "button", onclick: evt => askAmount(session, [...session.ui.picked], evt.currentTarget)}, glyph("heart"), "Hit points"),
 		h("button", {type: "button", class: "button", onclick: evt => askEffect(session, [...session.ui.picked], evt.currentTarget)}, glyph("tag"), "Effect"),
-		h("button", {type: "button", class: "text-button", onclick: () => { session.ui.picked.clear(); session.show(); }}, "Clear"),
+		menuButton("More", () => menuOfPicked(session), {class: "button"}),
+		iconButton("close", "Select nobody", () => { session.ui.picked.clear(); session.show(); }),
 	);
 	const list = h("ol", {class: "order"});
 	const drawRows = makeRows(list, it => drawRow(session, it));
@@ -90,13 +106,13 @@ export function makeOrder (session) {
 	);
 
 	const draw = () => {
-		const {ui: {picked}, table: {fighters, reserve: others}, shown} = session;
+		const {ui: {picked}, encounter: {combat}, table: {fighters, turns, reserve: others}, shown} = session;
 		for (const id of picked) if (!session.fighter(id)) picked.delete(id);
 		bar.hidden = !picked.size;
 		bar.firstChild.textContent = `${picked.size} selected`;
 		const isOn = isPicking(session);
 		list.classList.toggle("is-picking", isOn);
-		drawRows(fighters.map(it => lookAt(session, it, {isOn, shown})));
+		drawRows((combat ? turns : fighters).map(it => lookAt(session, it, {isOn, shown})));
 		reserve.hidden = !others.length;
 		count.textContent = others.length;
 		drawWaiting(others.map(it => lookAt(session, it, {isOn: false, shown})));
