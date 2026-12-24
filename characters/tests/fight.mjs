@@ -1,4 +1,5 @@
-import {addCreatures, addParty, find, newEncounter, newMember, newParty} from "../model/encounter/encounter.js";
+import {addCreatures, find, newEncounter} from "../model/encounter/encounter.js";
+import {addParty, newMember, newParty} from "../model/encounter/party.js";
 import {books} from "./site.mjs";
 import {buildEncounter} from "../model/encounter/build.js";
 import {readCreature} from "../model/creatures.js";

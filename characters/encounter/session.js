@@ -25,7 +25,7 @@ function creatureOf (books, ent, changes) {
 }
 
 /**
- * It needs the `books`, with the creatures of the encounter loaded, its `party` or null, and `parties`, where those are saved.
+ * It needs the `books`, with the creatures of the encounter loaded, its `party` or null, and `parties` and `characters`, where those are saved.
  * In `ui`, the page remembers:
  *   shown      the id of the fighter that the DM looks at, or null for the first monster. It stays when turns go by. `isOpen` is whether a phone shows it
  *   picked     the ids of those that get the same damage or healing
@@ -99,5 +99,5 @@ export async function pLoadEncounter (id, {isNew, books, pBooks, stores}) {
 	const encounter = known ?? (isNew ? {...newEncounter(), id, folder: layout.folder ?? ""} : null);
 	if (!encounter) return null;
 	const [party] = await Promise.all([encounter.party && stores.party.pLoad(encounter.party), books.pLoadCreatures(booksOf(encounter)).catch(logError), books.pLoad("legendaryGroup").catch(logError)]);
-	return new EncounterSession(encounter, {books, store: stores.encounter, parties: stores.party, party: party || null});
+	return new EncounterSession(encounter, {books, store: stores.encounter, parties: stores.party, characters: stores.character, party: party || null});
 }

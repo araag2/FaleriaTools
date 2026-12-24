@@ -3,6 +3,7 @@ import {colorField, paint} from "../looks.js";
 import {glyph, portrait} from "../view.js";
 import {nameOf} from "./library.js";
 import {groupFighters, hasTag} from "../model/encounter/library.js";
+import {difficultyMark} from "./difficulty.js";
 import {drawHitPointBar} from "../hit-points.js";
 import {isTouched} from "../model/encounter/turns.js";
 import {layout} from "./layout.js";
@@ -137,7 +138,7 @@ const ratingOf = ({ent}) => ent?.cr?.cr ?? ent?.cr;
 /** `isHurt` is whether anyone is: until then, there is no need to compare. */
 function drawGroup ({base, count, down, ac, hp, left, one}, isHurt) {
 	const rating = one.hero ? null : ratingOf(one);
-	const facts = [rating && `CR ${rating}`, ...one.isMissing ? ["Not in the books"] : [`AC ${ac}`, (!isHurt || count > 1) && `${one.hp} HP`], one.isChanged && "changed", down > 0 && (count > 1 ? `${down} down` : "down")].filter(Boolean).join(" · ");
+	const facts = [rating && `CR ${rating}`, ...one.isMissing ? ["Not in the books"] : [`AC ${ac}`, (!isHurt || count > 1) && `${one.hp} HP`], one.isMinion && (count > 1 ? "minions" : "minion"), one.isChanged && "changed", down > 0 && (count > 1 ? `${down} down` : "down")].filter(Boolean).join(" · ");
 	return h("li", {class: down === count ? "is-down" : ""},
 		tokenOf({...one, name: base}, "preview"),
 		h("span", {class: "group-name"}, h("strong", {}, count > 1 && h("b", {}, `${count} × `), base), h("small", {class: "hint"}, facts)),
@@ -151,11 +152,12 @@ function drawFighters (library, record) {
 	const groups = groupFighters(table);
 	if (!groups.length) return h("p", {class: "hint"}, "Nobody is in it yet.");
 	const isHurt = groups.some(it => it.left < it.hp);
-	return SIDES.map(([title, test]) => {
+	const mark = difficultyMark(table.fighters);
+	return [mark && h("p", {class: "preview-difficulty"}, mark, h("span", {class: "hint"}, "for the party in it")), ...SIDES.map(([title, test]) => {
 		const some = groups.filter(test).sort((a, b) => (numberOf(ratingOf(b.one)) || 0) - (numberOf(ratingOf(a.one)) || 0));
 		const count = some.reduce((sum, it) => sum + it.count, 0);
 		return some.length > 0 && h("section", {}, h("h3", {}, title, h("small", {class: "hint"}, count)), h("ul", {class: "groups"}, some.map(it => drawGroup(it, isHurt))));
-	});
+	})];
 }
 
 /** `isPanel` is for a phone, where the panel shows the name. */

@@ -40,7 +40,9 @@ const PARTS = [
 	]],
 ];
 
-export const showGuide = () => showDetails({
+/** [title, texts]: instead of a text, it can be a function that draws something. */
+export const showParts = parts => showDetails({
 	title: "How it works",
-	content: h("div", {class: "guide"}, PARTS.map(([title, texts], i) => foldable(title, {class: "foldable group", isOpen: !i, draw: () => texts.map(it => h("p", {}, it))}))),
+	content: h("div", {class: "guide"}, parts.map(([title, texts], i) => foldable(title, {class: "foldable group", isOpen: !i, draw: () => texts.map(it => typeof it === "function" ? it() : h("p", {}, it))}))),
 });
+export const showGuide = () => showParts(PARTS);

@@ -70,6 +70,7 @@ function begin (encounter, table, fighter, round, random) {
 
 export function startCombat (encounter, table, {random} = {}) {
 	const first = table.turns.find(hasTurn);
+	for (const {id, damage} of table.fighters) find(encounter, id).damage = damage; // those of the party are as hurt as they are now, whatever happens elsewhere
 	return first ? begin(encounter, table, first, 1, random) : [];
 }
 /** Hit points and the log stay as they are. What only lasts for a while is over. */
@@ -84,10 +85,10 @@ export function endCombat (encounter, table) {
 		closeLair(encounter, it.id);
 	}
 }
-/** As it was before the fight: everyone is unhurt, and who came later is in reserve again. What the DM changed about monsters stays, and so do the tags. */
+/** As it was before the fight: monsters are unhurt, the party is as it was, and who came later is in reserve again. What the DM changed about monsters stays, and so do the tags. */
 export function resetFight (encounter) {
 	Object.assign(encounter, {combat: null, log: [], checks: [], effects: encounter.effects.filter(it => it.kind === "tag")});
-	for (const it of encounter.fighters) Object.assign(it, {damage: 0, temp: 0, used: {}, initiative: null, tie: 0, isReserve: it.isReserve || it.hasCome, hasCome: false, begun: [], death: newDeath()});
+	for (const it of encounter.fighters) Object.assign(it, {damage: it.hero ? null : 0, temp: 0, used: {}, initiative: null, tie: 0, isReserve: it.isReserve || it.hasCome, hasCome: false, begun: [], death: newDeath()});
 }
 /** Whether there is something to reset. */
 export const isTouched = ({combat, log, effects, fighters}) => !!combat || log.length > 0 || effects.some(it => it.kind !== "tag") || fighters.some(it => it.damage || it.temp || it.hasCome || Object.keys(it.used).length);

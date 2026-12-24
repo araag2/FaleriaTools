@@ -6,6 +6,7 @@ import {h, iconButton, toast} from "../../tools/shared/dom.js";
 import {ABILITY_NAMES} from "../model/rules.js";
 import {logRoll} from "../model/encounter/log.js";
 import {readDice, shortDice} from "../model/dice.js";
+import {offerEnd} from "./end.js";
 import {tokenOf} from "./token.js";
 
 /**
@@ -75,12 +76,14 @@ function apply (session, more) {
 		session.change(fn);
 		at.mark = session.mark;
 	}
-	tellPhases(session, results);
+	const {combat} = session.encounter;
+	if (results.some(it => it.phases)) tellPhases(session, results);
+	else if (combat && results.some(it => it.isDown) && !session.table.fighters.some(it => it.side === "foe" && !it.isDown)) offerEnd(session);
 }
 /** The DM has something to say then. */
 function tellPhases (session, results) {
 	const reached = results.filter(it => it.phases);
-	if (reached.length) toast(reached.map(({name, phases}) => `${name}: ${phases.map(it => [it.name, it.hp && `It has ${it.hp} hit points now.`, it.note].filter(Boolean).join(". ").replace("..", ".")).join(" ")}`).join(" "), ["Show", () => session.open(reached[0].id)]);
+	toast(reached.map(({name, phases}) => `${name}: ${phases.map(it => [it.name, it.hp && `It has ${it.hp} hit points now.`, it.note].filter(Boolean).join(". ").replace("..", ".")).join(" ")}`).join(" "), ["Show", () => session.open(reached[0].id)]);
 }
 const changeRoll = (session, more) => {
 	const {roll, targets} = session.ui.roll;

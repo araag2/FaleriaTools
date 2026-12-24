@@ -12,8 +12,8 @@ import {phasesOf} from "./phases.js";
  * `base` is the name of its kind, "Goblin", and `name` the one it has in the fight, "Goblin 2".
  */
 
-/** A player's character as a creature: the DM only knows some of its numbers. */
-const heroAsCreature = ({name, player, level, ac, hp, initiative, passive, note}) => ({...newCreature({name}), speed: null, ac, hp, player, level, passive, note, initiative: {bonus: initiative, mode: null}, parts: []});
+/** A player's character as a creature: the DM only knows some of its numbers, or all with `isKnown`. */
+const heroAsCreature = ({name, player, level, ac, hp, initiative, passive, note, damage, more}) => ({...newCreature({name}), speed: null, ...more, isKnown: !!more, ac, hp, player, level, passive, note, hurt: damage, initiative: {bonus: initiative, mode: null}, parts: []});
 
 /** So that uses and what is open stay with a part each time the creature is read: "action/Bite" */
 function nameParts (parts) {
@@ -39,8 +39,9 @@ export function buildEncounter (encounter, {getCreature, party = null}) {
 		const creature = it.isInLair ? asInLair(usual) : usual;
 		const phases = phasesOf(it, creature);
 		const hp = it.isMinion ? 1 : Math.max(1, phases.findLast(one => one.isBegun && one.hp)?.hp ?? creature.hp);
-		const left = Math.max(0, hp - it.damage);
-		const {id, side, hero, ref, nth, damage, temp, initiative, tie, used, isReserve, isInLair, isMinion, death} = it;
+		const damage = it.damage ?? creature.hurt ?? 0;
+		const left = Math.max(0, hp - damage);
+		const {id, side, hero, ref, nth, temp, initiative, tie, used, isReserve, isInLair, isMinion, death} = it;
 		const isDown = left === 0;
 		const isDead = !!hero && isDown && death.failed >= ENOUGH;
 		const base = it.name || creature.name || (hero ? "Character" : "Creature");

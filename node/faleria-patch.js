@@ -118,13 +118,20 @@ const HOOKS = [
 	},
 	// endregion
 
-	// region The character app (`characters/`), first in the Player menu
+	// region The character app (`characters/`), first in the Player menu, and its encounter tracker, first in that of the DM
 	{
 		name: "Nav menu: Character Creator & Sheet",
 		files: ["js/navigation.js"],
 		anchor: `		this._addElement_dropdown({category: NavBar._CAT_PLAYER});\n`,
 		position: "after",
 		text: `		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "characters/", aText: "Character Creator & Sheet"}); // FaleriaTools\n		this._addElement_divider({keyPath: [NavBar._CAT_PLAYER]}); // FaleriaTools\n`,
+	},
+	{
+		name: "Nav menu: Encounter Tracker",
+		files: ["js/navigation.js"],
+		anchor: `		this._addElement_dropdown({category: NavBar._CAT_DUNGEON_MASTER});\n`,
+		position: "after",
+		text: `		this._addElement_li({keyPath: [NavBar._CAT_DUNGEON_MASTER], page: "characters/", aHash: "encounters", aText: "Encounter Tracker"}); // FaleriaTools\n`,
 	},
 	// endregion
 

@@ -138,6 +138,7 @@ export const applyRoll = (encounter, table, roll, targets) => targets.map(target
 	const fighter = [...table.fighters, ...table.reserve].find(it => it.id === target.id);
 	const stored = find(encounter, target.id);
 	const {verdict, save, amount} = outcomeOf(roll, fighter, target);
+	stored.damage ??= fighter.damage;
 	if (amount) DO[roll.kind](stored, fighter.hp, amount);
 	const isHurt = !!amount && roll.kind === "damage";
 	const isDead = isHurt && !!fighter.hero && hurtDying(encounter, fighter, {amount, isCritical: verdict === "critical"});

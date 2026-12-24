@@ -217,6 +217,26 @@ kbd { padding: 0 6px; border-radius: 5px; background: color-mix(in srgb, current
 .drop-half.is-over::after { content: ""; position: absolute; inset: -3px 0 auto; height: 4px; border-radius: 9px; background: var(--accent); }
 .drop-half.is-after.is-over::after { inset: auto 0 -3px; }
 
+.fighter-pane > .skill-chips, .fighter-pane > .defenses { margin-top: 10px; }
+.order-foot { display: flex; justify-content: flex-end; padding: 6px 8px 0 12px; }
+.difficulty { --level: light-dark(#5d6b66, #a5b3ae); display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--level) 16%, transparent); color: var(--level); font-size: 13px; font-weight: 650; }
+.difficulty .glyph { font-size: 11px; }
+.difficulty.is-easy { --level: light-dark(#24784a, #7bd6a0); }
+.difficulty.is-medium { --level: light-dark(#7a5a10, #e8cf8f); }
+.difficulty.is-hard { --level: light-dark(#a4500f, #f0ae79); }
+.difficulty.is-deadly { --level: light-dark(#b3372c, #ee8f84); }
+.difficulty-button { display: inline-flex; align-items: center; gap: 9px; padding: 3px 8px 3px 3px; border-radius: 99px; color: var(--muted); font-size: 13px; }
+.difficulty-button:hover { background: var(--input); }
+.difficulty-box { display: grid; gap: 8px; width: 380px; max-width: calc(100% - 16px); font-size: 14px; }
+.difficulty-box p { margin: 0; }
+.difficulty-bar { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); margin: 2px 0 4px; }
+.difficulty-bar::before, .difficulty-bar i { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 8px; border-radius: 99px; background: var(--input-hover); }
+.difficulty-bar i { width: var(--at); background: var(--accent); }
+.difficulty-bar span:nth-of-type(1) { grid-column-start: 2; }
+.difficulty-bar span { position: relative; display: grid; padding: 12px 0 0 5px; border-left: 2px solid var(--muted); color: var(--muted); font-size: 11.5px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.difficulty-bar b { color: var(--text); font-weight: 600; }
+.preview-difficulty { display: flex; align-items: center; gap: 8px; }
+
 .picked-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; margin-bottom: 6px; padding: 7px 8px 7px 12px; border-radius: 11px; background: var(--accent-soft); }
 .picked-bar strong { margin-right: auto; }
 .picked-bar .button { background: var(--surface); }
@@ -610,6 +630,16 @@ body:has(.result:not([hidden])) .toast { bottom: 130px; }
 .party-labels { color: var(--muted); font-size: 12.5px; font-weight: 550; text-align: center; }
 .party-labels span:first-child { padding-left: 10px; text-align: left; }
 .party input:not(.is-name) { padding-inline: 4px; text-align: center; font-weight: 600; }
+.party-foot > div { display: flex; flex-wrap: wrap; align-items: center; }
+.guide-keys { display: grid; gap: 6px; margin: 0; }
+.guide-keys > div { display: grid; grid-template-columns: 70px 1fr; align-items: center; }
+.guide-keys dd { margin: 0; }
+.guide-keys kbd { padding: 2px 8px; border-radius: 6px; background: var(--input-hover); font: inherit; font-size: 13px; font-weight: 650; }
+.party-wounds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 8px 8px 14px; border-radius: 11px; background: light-dark(#fbf0dc, #3a3122); color: light-dark(#7a5310, #e8c98f); }
+.party-wounds span { flex: 1 1 200px; }
+.menu-two { display: grid; text-align: left; }
+.menu-two small { color: var(--muted); }
+.initiative-line small { margin-left: 9px; color: var(--danger); font-weight: 600; }
 .party-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .own-creature { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .own-creature > :first-child { grid-column: 1 / -1; }
@@ -629,7 +659,7 @@ body:has(.result:not([hidden])) .toast { bottom: 130px; }
 	.order-pane { padding: 6px; border-radius: 14px; }
 	.turns { margin: 8px -8px 0; padding: 8px 12px max(8px, env(safe-area-inset-bottom)); border-radius: 0; box-shadow: 0 -1px 0 var(--line); }
 	.turns .main { padding: 11px 18px; }
-	kbd { display: none; }
+	.turns kbd { display: none; }
 	/* A fighter, or the log, takes the place of the list */
 	.order-pane, .stage, .fight-log { grid-area: main; }
 	.stage, .has-fighter .order-pane, .has-log :is(.order-pane, .stage) { display: none; }

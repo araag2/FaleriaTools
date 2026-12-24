@@ -7,6 +7,7 @@ import {layout, phone, setLayout} from "./layout.js";
 import {menuOf, drawPreview, drawTag, pAskFolder, pDo, pMoveTo} from "./preview.js";
 import {refreshDetails, showDetails} from "../details.js";
 import {makeDraggable} from "../drag.js";
+import {showEncounterGuide} from "./guide.js";
 import {newEncounter} from "../model/encounter/encounter.js";
 import {paint} from "../looks.js";
 
@@ -148,7 +149,7 @@ export async function pShowEncounters (root, {stores, books, pBooks, go: goTo}) 
 	const page = drawHome({
 		kind: "encounter",
 		title: "Your encounters",
-		about: "For the DM: prepare fights, and run them. They are saved on this device. Export one to keep a copy, or to move it to another device.",
+		about: ["For the DM: prepare fights, and run them. They are saved on this device. ", h("button", {type: "button", class: "text-button", onclick: showEncounterGuide}, "How it works")],
 		buttons,
 		content,
 		go,

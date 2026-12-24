@@ -1,9 +1,10 @@
 import {askEffect, checksOf, chipsOf, drawChecks, drawChips, effectButton} from "./effects.js";
 import {bringThem, menuOf, menuOfPicked, pAskInitiative} from "./change.js";
+import {difficultyButton} from "./difficulty.js";
 import {drawDeath} from "./death.js";
 import {isPicking, openRoll, pickTarget, targetOf, verdictOf} from "./result.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
-import {glyph, makeRows} from "../view.js";
+import {fill, glyph, makeRows} from "../view.js";
 import {h, icon, iconButton, menuButton} from "../../tools/shared/dom.js";
 import {hasReacted, reactionButton} from "./reaction.js";
 import {askAmount} from "./amount.js";
@@ -95,6 +96,7 @@ export function makeOrder (session) {
 	const drawRows = makeRows(list, it => drawRow(session, it));
 	const waiting = h("ol", {class: "order"});
 	const drawWaiting = makeRows(waiting, it => drawRow(session, it));
+	const difficulty = h("div", {class: "order-foot"});
 	const count = h("span", {class: "hint"});
 	const reserve = h("section", {class: "reserve"},
 		h("header", {},
@@ -113,9 +115,10 @@ export function makeOrder (session) {
 		const isOn = isPicking(session);
 		list.classList.toggle("is-picking", isOn);
 		drawRows((combat ? turns : fighters).map(it => lookAt(session, it, {isOn, shown})));
+		fill(difficulty, difficultyButton(session));
 		reserve.hidden = !others.length;
 		count.textContent = others.length;
 		drawWaiting(others.map(it => lookAt(session, it, {isOn: false, shown})));
 	};
-	return {el: h("section", {"class": "order-pane", "data-scroll": "order"}, bar, list, reserve), draw};
+	return {el: h("section", {"class": "order-pane", "data-scroll": "order"}, bar, list, difficulty, reserve), draw};
 }

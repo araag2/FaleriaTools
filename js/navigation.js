@@ -100,6 +100,7 @@ class NavBar {
 		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "names.html", aText: "Names"});
 
 		this._addElement_dropdown({category: NavBar._CAT_DUNGEON_MASTER});
+		this._addElement_li({keyPath: [NavBar._CAT_DUNGEON_MASTER], page: "characters/", aHash: "encounters", aText: "Encounter Tracker"}); // FaleriaTools
 		this._addElement_li({keyPath: [NavBar._CAT_DUNGEON_MASTER], page: "dmscreen.html", aText: "DM Screen"});
 		this._addElement_divider({keyPath: [NavBar._CAT_DUNGEON_MASTER]});
 		this._addElement_dropdown({keyPath: [NavBar._CAT_DUNGEON_MASTER], category: NavBar._CAT_ADVENTURES, isSide: true, page: "adventures.html"});

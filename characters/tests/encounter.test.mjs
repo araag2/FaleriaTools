@@ -1,4 +1,5 @@
-import {addCreatures, addParty, newEncounter, readEncounter} from "../model/encounter/encounter.js";
+import {addCreatures, newEncounter, readEncounter} from "../model/encounter/encounter.js";
+import {addParty} from "../model/encounter/party.js";
 import {applyRoll, damageOf, defenseFor, newTarget, outcomeOf, readDiceTyped, readHit, readTyped, rollAgain, rollFor} from "../model/encounter/outcome.js";
 import {endCombat, moveBefore, nextTurn, previousTurn, removeFighter, rollInitiative, setInitiative, startCombat, upNext} from "../model/encounter/turns.js";
 import {creatureOf, dice, getCreature, partOf, party, see, start} from "./fight.mjs";

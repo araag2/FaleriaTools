@@ -48,10 +48,11 @@ const CREATURES = new WeakMap();
 /** The creature with all that it has in its lair. */
 export function asInLair (creature) {
 	if (!CREATURES.has(creature)) {
-		const {legendary, legendaryInLair, lair, parts} = creature;
+		const {legendary, legendaryInLair, lair, parts, xp, xpInLair} = creature;
 		CREATURES.set(creature, {
 			...creature,
 			legendary: legendaryInLair || legendary,
+			xp: xpInLair ?? xp,
 			parts: [...parts.map(it => hasMore(it) ? {...it, uses: {...it.uses, max: it.uses.inLair}} : it), ...lair?.parts ?? []],
 		});
 	}

@@ -25,10 +25,18 @@ import {useMark} from "../marks.js";
 const LABELS = {other: "Legendary actions", mythic: "Mythic actions", lair: "Lair actions", passive: "Traits"};
 const ACTIVE = ["action", "bonus", "reaction", "other", "mythic", "lair"];
 
-function drawHero ({player, level, passive, note, roll}) {
+function drawHero (session, fighter) {
+	const {player, level, passive, note, roll, isKnown} = fighter;
 	const facts = [["Player", player], ["Level", level], ["Passive Perception", passive], ["Initiative", signed(roll.bonus)]].filter(([, val]) => val);
-	return [factList(facts), !!note && h("p", {class: "own-note"}, note)];
+	const play = playOf(session, fighter);
+	return [
+		isKnown && [drawScores(fighter, play), drawDefenses(fighter), drawSkills(fighter, play)],
+		factList(facts),
+		!!note && h("p", {class: "own-note"}, note),
+	];
 }
+/** What a click on one of its numbers does. */
+const playOf = (session, fighter) => ({check: (label, bonus) => rollCheck(session, fighter, label, bonus, session.ui.mode)});
 
 /** Drawn once, as it only changes with the creature. Each pane needs its own. */
 const BLOCKS = new WeakMap();
@@ -70,7 +78,7 @@ function drawCreature (session, fighter, pane) {
 	};
 	if (isMissing) return h("p", {class: "warning"}, "This creature isn't in the books any more, or its book can't be loaded without internet.");
 	if (layout.style === "book" && fighter.ent) return drawBook(fighter, pane);
-	const play = {check: (label, bonus) => rollCheck(session, fighter, label, bonus, session.ui.mode)};
+	const play = playOf(session, fighter);
 	const casts = parts.filter(it => it.spells?.groups.length);
 	const drawUnits = units => units.map(unit => [unit, parts.filter(it => it.unit === unit && !casts.includes(it))]).filter(([, list]) => list.length).map(([unit, list]) => h("section", {"class": "part", "data-unit": unit},
 		h("h3", {}, useMark(unit, {label: LABELS[unit]}), drawMore[unit]?.()),
@@ -116,13 +124,13 @@ export function drawFighter (session, it, pane) {
 		!!hero && it.isDown && drawDeath(session, it),
 		it.phases.length > 0 && drawPhases(session, it),
 		h("div", {class: "effects"},
-			!hero && !isMissing && modeSwitch(session, pane),
+			(it.isKnown || (!hero && !isMissing)) && modeSwitch(session, pane),
 			reactionButton(session, {isUsed: hasReacted(it), find: () => session.fighter(id), key: pane, label: "Reaction", title: " (R)"}),
 			canBeInLair(it) && lairButton(session, it, pane),
 			drawChips(session, id, chipsOf(session, id)),
 			drawChecks(session, it, checksOf(session, id)),
 			effectButton(session, id, [icon("add"), "Effect"], {"class": "text-button add-effect", "title": "Condition, spell or tag (E)", "data-key": `${pane}/add-effect`}),
 		),
-		hero ? drawHero(it) : drawCreature(session, it, pane),
+		hero ? drawHero(session, it) : drawCreature(session, it, pane),
 	];
 }

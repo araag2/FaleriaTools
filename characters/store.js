@@ -1,4 +1,5 @@
-import {readEncounter, readParty} from "./model/encounter/encounter.js";
+import {readEncounter} from "./model/encounter/encounter.js";
+import {readParty} from "./model/encounter/party.js";
 import {readCharacter} from "./model/character.js";
 
 /**

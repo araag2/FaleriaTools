@@ -1,5 +1,6 @@
 import {closeRoll, drawResult, endPicking, isPicking, rollText, togglePicking} from "./result.js";
-import {endCombat, isTouched, nextTurn, previousTurn, resetFight, upNext} from "../model/encounter/turns.js";
+import {endFight, reset} from "./end.js";
+import {isTouched, nextTurn, previousTurn, upNext} from "../model/encounter/turns.js";
 import {fill, glyph, keepPlace} from "../view.js";
 import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js";
 import {isLogOpen, layout, makeHandle, openLog, phone, setLayout, usual, wide} from "./layout.js";
@@ -10,6 +11,7 @@ import {makeOrder} from "./order.js";
 import {makeStage} from "./stage.js";
 import {react} from "./reaction.js";
 import {showAdd} from "./add.js";
+import {showEncounterGuide} from "./guide.js";
 import {showInitiative} from "./initiative.js";
 import {themeButton} from "../../tools/shared/theme.js";
 import {tokenOf} from "./token.js";
@@ -19,7 +21,7 @@ import {tokenOf} from "./token.js";
 /** On to the next turn, or back to the one before. The stat blocks stay: the DM reads those of others in between. */
 function go (session, turn) {
 	if (!session.encounter.combat) return;
-	clearUi(session);
+	Object.assign(session.ui, {roll: null, mode: null});
 	let news;
 	session.change(it => { news = turn(it, session.table); });
 	if (news.length) toast(news.join(" "));
@@ -55,22 +57,10 @@ function drawTurns (session) {
 const drawEmpty = session => h("div", {class: "encounter-empty"},
 	h("h2", {}, "Who is in this fight?"),
 	h("div", {class: "big-options"},
-		h("button", {type: "button", class: "big-option", onclick: () => pAddParty(session)}, glyph("users"), h("strong", {}, "Add your party"), h("span", {}, "Names, armor class and hit points. Typed in once, for all your encounters.")),
+		h("button", {type: "button", class: "big-option", onclick: () => pAddParty(session)}, glyph("users"), h("strong", {}, "Add your party"), h("span", {}, "Typed in once, or from the files of your players, for all your encounters.")),
 		h("button", {type: "button", class: "big-option", onclick: () => showAdd(session)}, glyph("dragon"), h("strong", {}, "Add monsters"), h("span", {}, "From all the books, or your own.")),
 	),
 );
-
-const clearUi = ({ui}) => Object.assign(ui, {roll: null, mode: null});
-function endFight (session) {
-	clearUi(session);
-	session.change(it => endCombat(it, session.table));
-	session.offerUndo("The fight is over. Hit points stay as they are.");
-}
-function reset (session) {
-	clearUi(session);
-	session.change(resetFight);
-	session.offerUndo("Everyone is as before the fight.");
-}
 
 /** The line next to a column. `side` is 1 if the column gets wider by dragging it to the right. */
 function columnLine (session, screen, column, side) {
@@ -114,9 +104,10 @@ export function showEncounter (root, session, {go: goTo}) {
 				["Add your party", () => pAddParty(session)],
 				["Edit your party", () => showParty(session)],
 				null,
-				!!session.encounter.combat && ["End the fight, keep hit points", () => endFight(session)],
+				!!session.encounter.combat && ["End the fight", () => endFight(session)],
 				isTouched(session.encounter) && ["Reset the fight", () => reset(session)],
 				["Export as a file", () => session.store.pExport(session.encounter.id)],
+				["How it works, and keys", showEncounterGuide],
 			], {class: "icon-button", title: "More", ariaLabel: "More"}),
 		),
 		parts,

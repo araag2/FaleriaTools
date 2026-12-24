@@ -44,7 +44,7 @@ export function showInitiative (session) {
 		const input = h("input", {type: "text", inputMode: "numeric", value: `${numbers[it.id] ?? ""}`, placeholder: "–", ariaLabel: `Initiative of ${it.base}`, onkeydown: goOn, oninput: () => { for (const {id} of all) numbers[id] = readNumber(input.value); }});
 		return h("label", {class: "initiative-line"},
 			drawToken(it, glyph("user")),
-			h("span", {class: "line-name"}, all.length > 1 ? `${it.base} × ${all.length}` : it.name),
+			h("span", {class: "line-name"}, all.length > 1 ? `${it.base} × ${all.length}` : it.name, !!it.hero && it.left < it.hp && h("small", {title: "Hit points from the last fight"}, `${it.left} / ${it.hp}`)),
 			h("span", {class: "hint"}, signed(it.roll.bonus)),
 			input,
 			h("button", {type: "button", class: "icon-button", title: `Roll for ${it.base}`, ariaLabel: `Roll for ${it.base}`, onclick: evt => { evt.preventDefault(); again(); input.value = numbers[it.id]; }}, glyph("dice-d20")),

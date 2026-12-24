@@ -1,12 +1,22 @@
-import {addParty, newMember, newParty} from "../model/encounter/encounter.js";
+import {addParty, isHurt, memberOf, newMember, newParty, rested, setMember} from "../model/encounter/party.js";
+import {build} from "../model/build.js";
+import {glyph} from "../view.js";
+import {readCharacter} from "../model/character.js";
 import {goBack, showDetails} from "../details.js";
-import {h, icon, iconButton, toast} from "../../tools/shared/dom.js";
+import {h, icon, iconButton, menuButton, pTell, toast} from "../../tools/shared/dom.js";
 import {Session} from "../session.js";
 
 /** The party: the players' characters, with the numbers that the DM needs. It is saved once, for all encounters. */
 
+const titleOf = ({members}) => members.map(it => it.name).filter(Boolean).join(", ");
 class PartySession extends Session {
-	work ({members}) { return {title: members.map(it => it.name).filter(Boolean).join(", ")}; }
+	work (party) { return {title: titleOf(party)}; }
+}
+/** Another state of the party of this encounter. */
+export function saveParty (session, party) {
+	session.party = party;
+	session.parties.save(party, titleOf(party));
+	session.refresh();
 }
 
 /** The one of this encounter, or the one that was used last. */
@@ -46,6 +56,38 @@ export async function showParty (session) {
 		party.change(it => { it.members.push(newMember()); });
 		document.querySelector(".party li:last-of-type input")?.focus();
 	};
+	/** Characters with all their numbers: those on this device, or from the files that players send. */
+	const pAddCharacters = async characters => {
+		await session.books.pLoad("item", "spell");
+		const members = characters.map(it => memberOf(it, build(it, session.books)));
+		party.change(it => { for (const member of members) setMember(it, member); });
+		toast(`${members.map(it => it.name).join(", ")}: the numbers are in.`, ["Undo", () => party.undo()]);
+	};
+	const files = h("input", {type: "file", accept: ".json,application/json", multiple: true, hidden: true});
+	files.onchange = async () => {
+		const read = [];
+		for (const file of files.files) await session.characters.pReadFile(file).then(it => read.push(it)).catch(e => pTell(`“${file.name}” can't be opened`, e.message));
+		files.value = "";
+		if (read.length) await pAddCharacters(read);
+	};
+	const records = await session.characters.pList();
+	const listCharacters = () => [
+		["From a file of a player...", () => files.click()],
+		records.length > 0 && null,
+		...records.map(({character, title}) => [h("span", {class: "menu-two"}, character.name || "Unnamed character", !!title && h("small", {}, title)), () => pAddCharacters([readCharacter(character)])]),
+	];
+	const drawWounds = ({members}) => h("p", {class: "party-wounds"},
+		glyph("droplet"),
+		h("span", {}, `Hurt from the last fight: ${members.filter(it => it.damage > 0).map(it => `${it.name} ${Math.max(0, it.hp - it.damage)} / ${it.hp}`).join(", ")}`),
+		h("button", {"type": "button",
+			"class": "button",
+			"data-key": "party/rest",
+			"title": "Everyone has all hit points again",
+			"onclick": () => {
+				party.change(it => { it.members = rested(it).members; });
+				if (!session.encounter.combat && session.table.fighters.some(it => it.hero && it.damage)) session.change(it => { for (const one of it.fighters) if (one.hero) one.damage = 0; });
+			}}, "Long rest"),
+	);
 	const drawMember = member => h("li", {},
 		FIELDS.map(([key, label, title = label, isNumber = false]) => h("input", {
 			"type": "text",
@@ -71,7 +113,7 @@ export async function showParty (session) {
 	);
 	showDetails({
 		title: "Your party",
-		subtitle: "Type in what you need to know. It is saved for all your encounters.",
+		subtitle: "What you need to know of your players’ characters, for all your encounters.",
 		isWide: true,
 		draw: () => {
 			const {file} = party;
@@ -81,8 +123,13 @@ export async function showParty (session) {
 					h("div", {class: "party-labels", ariaHidden: "true"}, FIELDS.map(([, label, title = label]) => h("span", {title}, label))),
 					h("ul", {}, file.members.map(drawMember)),
 				),
+				!session.encounter.combat && isHurt(file) && drawWounds(file),
 				h("div", {class: "party-foot"},
-					h("button", {"type": "button", "class": "text-button", "data-key": "party/add", "onclick": add}, icon("add"), "Add a character"),
+					h("div", {},
+						h("button", {"type": "button", "class": "text-button", "data-key": "party/add", "onclick": add}, icon("add"), "Type in a character"),
+						menuButton([glyph("file-import"), "From a character sheet"], listCharacters, {"class": "text-button", "data-key": "party/import", "title": "With all their numbers, as players made them in this app"}),
+						files,
+					),
 					canAdd && h("button", {"type": "button", "class": "button main", "data-key": "party/join", "onclick": () => { goBack(); join(session, party.file); }}, "Add to this encounter"),
 				),
 			];
