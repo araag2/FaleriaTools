@@ -55,6 +55,9 @@ export function icon (name) {
 /** A button with only an icon; `label` is its tooltip and what screen readers say. */
 export const iconButton = (name, label, onclick, props = {}) => h("button", {type: "button", class: "icon-button", title: label, ariaLabel: label, onclick, ...props}, icon(name));
 
+/** Fingers instead of a mouse: a phone or tablet, where typing opens a keyboard on the screen. The same as in base.css. */
+export const isTouch = () => matchMedia("(pointer: coarse)").matches;
+
 /** Show a popover, such as a menu, next to an element, on the side with room for it. Gives a function that moves it along. */
 function placeMenu (menu, anchor) {
 	// Inside an open dialog, the menu has to be part of it to be usable
@@ -63,12 +66,18 @@ function placeMenu (menu, anchor) {
 	const place = () => {
 		if (!anchor.isConnected) return; // the page was drawn again: it stays where it is
 		const at = anchor.getBoundingClientRect();
-		const isBelow = at.bottom + Math.min(menu.offsetHeight, 300) + 8 < innerHeight || at.top < innerHeight / 2;
-		menu.style.maxHeight = `${(isBelow ? innerHeight - at.bottom : at.top) - 16}px`;
+		// What the keyboard of a phone leaves of the window
+		const {offsetTop: top, height} = visualViewport;
+		const bottom = top + height;
+		const isBelow = at.bottom + Math.min(menu.offsetHeight, 300) + 8 < bottom || at.top < top + height / 2;
+		const end = Math.min(at.top, bottom);
+		menu.style.maxHeight = `${(isBelow ? bottom - at.bottom : end - top) - 16}px`;
 		// The page is as wide as its body: next to that is the scrollbar
 		menu.style.left = `${Math.max(8, Math.min(at.left, document.body.offsetWidth - menu.offsetWidth - 8))}px`;
-		menu.style.top = isBelow ? `${at.bottom + 4}px` : `${at.top - menu.offsetHeight - 4}px`;
+		menu.style.top = isBelow ? `${at.bottom + 4}px` : `${end - menu.offsetHeight - 4}px`;
 	};
+	const onResize = () => menu.isConnected ? place() : visualViewport.removeEventListener("resize", onResize);
+	visualViewport.addEventListener("resize", onResize);
 	place();
 	return place;
 }
@@ -135,7 +144,9 @@ export function bubble (anchor, draw, {class: className = ""} = {}) {
 		el.remove();
 	});
 	const place = placeMenu(el, anchor);
-	el.querySelector("input, textarea, button")?.focus();
+	const first = el.querySelector("input, textarea, button");
+	// Below a search is something to tap, which the keyboard would cover
+	if (!isTouch() || first?.type !== "search") first?.focus();
 }
 
 /**

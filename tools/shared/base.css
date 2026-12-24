@@ -150,3 +150,22 @@ input.switch:checked { background: var(--accent); }
 .toast.is-shown { pointer-events: auto; }
 .toast { position: fixed; bottom: 20px; left: 50%; translate: -50% 80px; padding: 9px 16px; background: light-dark(#25272a, #e6e5e1); color: light-dark(#fff, #191a1c); border-radius: 99px; opacity: 0; transition: 0.2s; pointer-events: none; z-index: 10; }
 .toast.is-shown { opacity: 1; translate: -50% 0; }
+
+/* ----- For fingers: phones and tablets ----- */
+
+@media (pointer: coarse) {
+	:root { --tap: 40px; }
+	/* Two quick taps are two taps, and don't zoom */
+	a, button, label, summary, input, select { touch-action: manipulation; }
+	/* Below 16px, iPhones zoom into the page to type */
+	input[type="text"], input[type="search"], select, textarea { font-size: 16px; }
+	input[type="checkbox"]:not(.switch) { width: 20px; height: 20px; }
+	.button, .text-button, .check, .option { min-height: var(--tap); }
+	.icon-button { align-items: center; justify-content: center; min-width: var(--tap); min-height: var(--tap); }
+	.pick .icon-button { min-width: 32px; min-height: 0; }
+	.segments button, .chip, .pick { min-height: 36px; }
+	.chip { display: inline-flex; align-items: center; }
+	.menu:not(.bubble) button { min-height: 44px; }
+	.search .icon { top: calc(50% - 8px); }
+	.more > summary { min-height: var(--tap); }
+}

@@ -225,7 +225,7 @@ export function drawResult (session) {
 		!!roll.save && h("div", {class: "result-save"}, h("strong", {}, `${ABILITY_NAMES[roll.save.ability]} save, DC ${roll.save.dc}`), h("span", {class: "hint"}, roll.hit ? "If it hits: read the text" : roll.save.isHalf ? "Half damage if saved" : "")),
 		h("div", {class: "result-for"},
 			!!targets.length && h("ul", {}, targets.map(it => drawTarget(session, roll, it))),
-			isOn && h("p", {class: "result-ask"}, glyph("bullseye"), targets.length ? "Click others, or again to leave one out" : isMany ? "Click everyone it is for" : "Click the target"),
+			isOn && h("p", {class: "result-ask"}, glyph("bullseye"), targets.length ? "Choose others, or one again to leave it out" : isMany ? "Choose everyone it is for" : "Choose the target"),
 			canHaveTargets(roll) && (!isOn || targets.length > 0) && h("div", {class: "result-more"},
 				h("button", {"type": "button", "class": targets.length && !isOn ? "text-button" : "button main", "data-key": "result/pick", "title": "Key T", "onclick": () => togglePicking(session)}, isOn ? "Done" : [glyph("bullseye"), choose]),
 			),

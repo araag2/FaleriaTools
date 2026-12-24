@@ -17,11 +17,11 @@ import {tokenOf} from "./token.js";
 
 /** The list of everyone in the fight, in the order of their turns, and below it those who are in reserve. */
 
-/** One that is clicked while the DM chooses targets is one. With Ctrl or Shift, several can be picked for the same damage. */
+/** One that is clicked while the DM chooses targets is one. With Ctrl or Shift, or after "Select several", more can be picked for the same damage. */
 function click (session, id, evt) {
-	const {picked} = session.ui;
+	const {picked, isPickingMore} = session.ui;
 	if (isPicking(session)) return pickTarget(session, id);
-	if (!evt.ctrlKey && !evt.metaKey && !evt.shiftKey) { picked.clear(); return session.open(id); }
+	if (!isPickingMore && !evt.ctrlKey && !evt.metaKey && !evt.shiftKey) { picked.clear(); return session.open(id); }
 	picked[picked.has(id) ? "delete" : "add"](id);
 	session.show();
 }
@@ -114,6 +114,7 @@ export function makeOrder (session) {
 	const draw = () => {
 		const {ui: {picked}, encounter: {combat}, table: {fighters, turns, reserve: others}, shown} = session;
 		for (const id of picked) if (!session.fighter(id)) picked.delete(id);
+		if (!picked.size) session.ui.isPickingMore = false;
 		bar.hidden = !picked.size;
 		bar.firstChild.textContent = `${picked.size} selected`;
 		const isOn = isPicking(session);

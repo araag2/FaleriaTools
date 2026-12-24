@@ -2,13 +2,14 @@ import {bookName, entriesOf, factsOf, pFollow, pGetPicture, pageOf, subtitleOf, 
 import {describeAmount} from "./model/bonuses.js";
 import {factList, linkButton, redraw, signed} from "./view.js";
 import {h, iconButton, labelled, logError, toast} from "../tools/shared/dom.js";
+import {makeCover} from "./back.js";
 
 /**
  * The panel with the details of something: beside the page on a computer, and from below on a phone.
  * Links in a text open in the same panel, with a way back.
  */
 
-/** What is open, the last one on top: {title, subtitle, href, isWide, content, draw}. */
+/** What is open, the last one on top: {title, subtitle, href, isWide, content, draw}, and `cover` for the Back of a phone. */
 let trail = [];
 let dialog = null;
 
@@ -40,15 +41,16 @@ function draw ({isAgain = false} = {}) {
 }
 
 function close () {
-	const was = dialog;
+	const was = {dialog, trail};
 	dialog = null;
 	trail = [];
-	was?.close();
-	was?.remove();
+	was.dialog?.close();
+	was.dialog?.remove();
+	for (const {cover} of was.trail) cover(false);
 }
 
 export function goBack () {
-	trail.pop();
+	trail.pop()?.cover(false);
 	if (trail.length) draw();
 	else close();
 }
@@ -58,7 +60,9 @@ export function goBack () {
  * which gives the elements again after each change, or null once there is nothing left to show.
  */
 export function showDetails (page) {
-	trail.push(page);
+	const cover = makeCover(() => goBack());
+	trail.push({...page, cover});
+	cover(true);
 	draw();
 }
 

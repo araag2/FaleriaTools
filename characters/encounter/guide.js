@@ -16,7 +16,7 @@ const PARTS = [
 	["Run it", [
 		"\"Start\" rolls for the monsters, and you type what the players rolled. Then \"Next turn\" goes on. The stat block that you read stays open.",
 		"Click an attack or ability to roll it, with its damage. If you want the app to apply it, click \"Choose target\" and then who it is for. In the bar at the bottom, you can still change it to half, double or none.",
-		"Click the hit points of anyone to type damage or healing, such as 14, 3d6 or 14 fire. Hold Ctrl and click several to change them all at once.",
+		"Click the hit points of anyone to type damage or healing, such as 14, 3d6 or 14 fire. \"Select several\" in the ··· menu is for changing many at once. With a mouse, you can also hold Ctrl and click them.",
 		"The arrow at the top takes back your last change, as often as you like.",
 	]],
 	["Conditions, spells and tags", [

@@ -24,6 +24,7 @@ The books only describe in words what most features do. For official ones, `mode
 |---|---|
 | `app.js` | Starts, and shows what the address says: the list, `#<id>` a sheet, `#<id>/create/<step>` the creator, `#<id>/level` leveling up, `#encounters` the list of encounters, `#encounter/<id>` one of them, and `#table/<code>` what the DM shares with players, which loads no books. |
 | `list.js`, `files.js` | The first screen with the characters, and what it shares with the one of the encounters: the page around the list, importing and copying a file. |
+| `back.js` | The Back of a phone: it first closes what covers the page (`makeCover`), such as a panel, a stat block or the log. Go to another page of the app with `go`, which waits for that (`leave`). |
 | `session.js` | The open file. `Session` is for any kind, and `CharacterSession` adds the sheet. Everything changes through `session.change(fn)`: it builds, saves, draws again, and can be undone. `session.amend(fn)` adds to the last change, such as what the dice said. `session.look(fn)` is for how the player looks at it (`character.view`: open tab, folded groups, dice off), which undo leaves alone. |
 | `store.js` | The only file that saves, with a `Store` for each kind of file (`KINDS`) (in the browser, IndexedDB; a change that is too late for it when the page closes waits in `localStorage`). Online saving would go here. |
 | `live.js` | The only file that connects devices, with the site's `lib/peerjs.js`: one sends texts under a code, others receive them. It keeps trying by itself. |
@@ -40,7 +41,7 @@ The books only describe in words what most features do. For official ones, `mode
 | `marks.js` | Action, bonus action, reaction, free, concentration, ritual: the same shape, color and word everywhere. The shapes and colors are in `tools/shared/symbols.js`, kind `use`. |
 | `looks.js` | The colors and icons that players can pick, for cards, tabs, features, items and the whole sheet. |
 | `offline.js`, `install.js` | `offline.js` is a service worker that keeps the app and the books on the device. `install.js` is its side in the page: it says which files the app uses, and shows "Install as an app" and that there is a new version. |
-| `manifest.webmanifest`, `icons/` | The installed app: its name, colors and icon. The PNGs are made from `icon.svg`. |
+| `manifest.webmanifest`, `encounters.webmanifest`, `icons/` | The installed app: its name, colors and icon. Installed from the encounters, it is an app of its own that starts with them. The PNGs are made from `icon.svg`. |
 | `guide.js` | "How it works", the guide for players (the one for the DM is in `encounter/guide.js`). Change it along with what it describes. |
 | `drag.js` | Dragging with the mouse, or with a finger after holding it. A place has `data-drop`. |
 | `rolls.js` | Rolling, and the box with the result. `checkButton` and `diceButton` are numbers that roll; dice in the books' texts roll too. |
@@ -94,12 +95,15 @@ The books only describe in words what most features do. For official ones, `mode
 - **In reserve** (`isReserve`): prepared, but not in the turn order. `table.reserve` has them, not `table.fighters`, and `session.fighter(id)` finds both.
 - **Folders** are only the paths in the encounters (`folder`), plus a list on the device for empty ones (`layout.folders`). A tag is the same one wherever it has the same name, so changing it changes all encounters that have it. Neither counts as a change of the fight: `changed` stays as it is.
 - **Spells load after the page**, a second or so: what needs them has to wait for `books.isLoaded("spell")`.
+- **Two links:** players get `/characters/`, where nothing says that there are encounters, and the DM `/characters/#encounters`. Once that was open on a device, its first screen has the switch between both (`isForDm` in `encounter/layout.js`). It only keeps things tidy for players: it doesn't lock anything.
+- **Selecting several** is `ui.picked`: with Ctrl and a click, or with "Select several" in the menu of a fighter, after which each click adds one (`ui.isPickingMore`). Whatever needs a key or hovering has to work without it too.
 - **Speed of the tracker:** `order.js` only draws rows again that show something else (`lookAt` is all that a row may show), and `screen.js` changes all parts in one `keepPlace`, so that the browser lays out the page once. With 30 creatures, a click takes about 40 milliseconds.
 - `encounter/` and `sheet/` don't use each other: what both need is next to them, such as `creature.js`.
 - **Offline use** only works on `https:`, so on the live site and not in the Faleria Editor or on a local server. There is no list of files to maintain: `install.js` sends what the page loaded, plus `pListLaterFiles()` in `books.js`. If the app gets a file that it only loads later, add it there. The worker follows imports to find new files, so write each import on one line.
 - **New versions:** the app always opens from the device, about 20 MB, and then looks at the `Last-Modified` of its page, which GitHub Pages sets to the time of publishing. If that changed, it gets everything into a second cache, which replaces the first once it is complete, and offers to reload. So nothing needs a version number, and a push reaches players the second time they open the app, or when they tap "Use it now". The site's own `sw.js` has nothing to do with this.
 - The page has `<base href="../">`, as the site's code looks for its data from the root: `<a href="#...">` doesn't work, set `location.hash`.
-- A change should show within 0.1 seconds, also with all spells listed. Check at full, half and phone width, light and dark.
+- **Fingers:** `@media (pointer: coarse)` at the end of `base.css` and both `style.css` makes what is tapped at least about 36 pixels high, or gives it room around it with an `::after`. Text fields have 16px there, as iPhones zoom into the page for less. In the code, that is `isTouch()`. Menus and boxes stay above the keyboard of a phone (`placeMenu` in `tools/shared/dom.js`), and a box that starts with a search doesn't open it.
+- A change should show within 0.1 seconds, also with all spells listed. Check at full, half and phone width (360 and 390 pixels, with touch), light and dark.
 
 ## Planned
 

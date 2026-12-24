@@ -28,7 +28,7 @@ function creatureOf (books, ent, changes) {
  * It needs the `books`, with the creatures of the encounter loaded, its `party` or null, and `parties` and `characters`, where those are saved.
  * In `ui`, the page remembers:
  *   shown      the id of the fighter that the DM looks at, or null for the first monster. It stays when turns go by. `isOpen` is whether a phone shows it
- *   picked     the ids of those that get the same damage or healing
+ *   picked     the ids of those that get the same damage or healing. While `isPickingMore`, a click adds others, which a mouse does with Ctrl
  *   mode       "Advantage" or "Disadvantage" for the next roll
  *   roll       the last roll: see result.js
  *   openParts  what the DM opened or closed the text of
@@ -38,7 +38,7 @@ function creatureOf (books, ent, changes) {
  *   rounds     Map with the rounds of the log that the DM folded or unfolded: see log.js
  */
 export class EncounterSession extends Session {
-	ui = {shown: null, isOpen: false, picked: new Set(), mode: null, roll: null, openParts: new Set(), editing: null, rounds: new Map()};
+	ui = {shown: null, isOpen: false, picked: new Set(), isPickingMore: false, mode: null, roll: null, openParts: new Set(), editing: null, rounds: new Map()};
 
 	work (encounter) {
 		return buildEncounter(encounter, {

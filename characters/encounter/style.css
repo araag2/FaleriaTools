@@ -269,6 +269,7 @@ kbd { padding: 0 6px; border-radius: 5px; background: color-mix(in srgb, current
 .fighter > .effects .effect-check { min-height: 24px; font-size: 12px; }
 .fighter-add { opacity: 0; font-size: 12px; }
 .fighter:hover .fighter-add, .fighter-add:focus-visible { opacity: 1; }
+@media (hover: none) { .fighter-add { opacity: 0.6; } }
 
 /* Death saves */
 .death { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; min-height: 28px; padding: 2px 11px; border-radius: 9px; background: light-dark(#fbe3e0, #4a2a27); color: var(--danger); font-size: 12.5px; font-weight: 600; }
@@ -673,7 +674,9 @@ body:has(.result:not([hidden])) .toast { bottom: 130px; }
 	.result-dice { display: none; } /* the log has them */
 	.result-part > div { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
 	.result-save { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
-	.result-for { flex-basis: 100%; }
+	.result-for { flex-basis: 100%; margin-right: -34px; }
+	.result-line:has(> .result-type.is-colored) > strong { display: none; } /* the types say that it is damage */
+	.result-who { flex-basis: 110px; }
 	body:has(.encounter) .toast.toast { bottom: 84px; }
 }
 @media (max-width: 640px) {
@@ -755,3 +758,70 @@ body:has(.result:not([hidden])) .toast { bottom: 130px; }
 .seat-state:is([data-state="Bloodied"]) { background: light-dark(#fbf0dc, #3a3122); color: light-dark(#7a5310, #e8c98f); }
 .seat-state:is([data-state="Almost down"], [data-state="Dying"]) { background: light-dark(#fbe3e0, #4a2a27); color: var(--danger); }
 .seat.is-current .seat-state[data-state] { background: var(--surface); }
+
+/* ----- For fingers: phones and tablets. The usual controls are in base.css ----- */
+
+@media (pointer: coarse) {
+	/* A list that is scrolled to its end doesn't reload the page */
+	:root:has(.encounter) { overscroll-behavior: none; }
+	.order-pane, .fighter-pane, .log-list, .effect-lists { overscroll-behavior: contain; }
+	.encounter > .bar { gap: 0; }
+	.folder-main { min-height: 44px; }
+	.shelf-tags .effect, .shelf-tags { gap: 8px; }
+	.preview .effect { min-height: 34px; }
+
+	/* The list: what is small can be tapped around it too */
+	.fighter { min-height: 52px; }
+	.fighter-turn, .fighter-hp { min-height: 44px; }
+	.fighter-main { min-height: 46px; }
+	.fighter > .icon-button { min-width: 30px; min-height: 44px; }
+	.fighter > .reaction { position: relative; }
+	.fighter > .reaction::after { content: ""; position: absolute; inset: -9px -14px -9px -2px; }
+	.fighter > .effects { gap: 5px; }
+	.fighter > .effects .effect { min-height: 28px; padding-inline: 10px; font-size: 12.5px; }
+	.effect-check, .fighter > .effects .effect-check { min-height: 36px; }
+	.effect-check button { min-width: 44px; justify-content: center; }
+	.verdict:is(button) { min-height: 36px; }
+	.difficulty-button { min-height: 38px; }
+	.picked-bar { gap: 6px; padding: 5px 4px 5px 10px; }
+	.picked-bar .button { padding-inline: 10px; }
+	.picked-bar .glyph { display: none; }
+
+	/* A stat block */
+	.fighter-head .segments button { min-height: 34px; min-width: 34px; }
+	.fighter-buttons .icon-button { min-height: 36px; }
+	.effect, .effects > .reaction, .lair-button { min-height: 36px; }
+	.effect.is-who { min-height: 34px; }
+	.mode-switch button { min-height: 32px; min-width: 38px; }
+	.score button { min-height: 32px; }
+	.fighter-pane button.grant { min-height: 32px; }
+	.act-main { min-height: 42px; }
+	.act-main .roll-button { min-height: 0; }
+	.act > .line > .icon-button { min-width: 34px; margin-right: -4px; }
+	.fighter-parts .pip { width: 22px; height: 22px; }
+	.fighter-parts .pips { gap: 6px; }
+	.spells h3 button { min-height: 38px; }
+	.death .pips { gap: 8px; }
+	.death .pip { width: 20px; height: 20px; }
+	.death button:not(.pip) { min-height: 36px; }
+
+	/* Changing it */
+	.edit-part :is(input[type="text"], select, textarea), .edit-save .is-number, .effect-line :is(input[type="text"], select) { font-size: 16px; }
+	.edit .adder, .edit .pick-bonus[type="text"] { min-height: 34px; }
+	.edit .pick-bonus[type="text"] { width: 48px; }
+	.edit-rolls .is-dice { width: 104px; }
+	.edit-rolls select { width: 136px; }
+
+	/* The log, and the last roll */
+	.log-round button { min-height: 38px; align-items: center; }
+	.log-turn { top: 42px; }
+	.log-actions .icon-button { min-width: 38px; min-height: 38px; padding: 0; }
+	.log-dies button { min-height: 42px; }
+	.result-part .segments button, .result-target .segments button { min-height: 36px; min-width: 41px; padding-inline: 8px; }
+	.result-part .check { min-height: 36px; }
+	.party { --cells: minmax(0, 1fr) 58px 58px 58px 58px 58px 40px; }
+}
+@media (pointer: coarse) and (max-width: 640px) {
+	.party { --cells: repeat(5, minmax(0, 1fr)) 36px; }
+	.party .icon-button { min-width: 36px; }
+}

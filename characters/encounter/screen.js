@@ -6,6 +6,7 @@ import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js"
 import {isLogOpen, layout, makeHandle, openLog, phone, setLayout, usual, wide} from "./layout.js";
 import {pAddParty, showParty} from "./party.js";
 import {listenToKeys} from "./keys.js";
+import {makeCover} from "../back.js";
 import {makeLog} from "./log.js";
 import {makeOrder} from "./order.js";
 import {makeStage} from "./stage.js";
@@ -117,6 +118,13 @@ export function showEncounter (root, session, {go: goTo}) {
 		parts,
 	);
 	const lines = [columnLine(session, screen, "order", 1), columnLine(session, screen, "log", -1)];
+	const toList = () => {
+		session.ui.isOpen = false;
+		session.show();
+	};
+	// On a phone they cover the list
+	const coverFighter = makeCover(toList);
+	const coverLog = makeCover(() => toggleLog(false));
 
 	let turnWas = null;
 	const draw = ({isTyping = false} = {}) => {
@@ -134,6 +142,8 @@ export function showEncounter (root, session, {go: goTo}) {
 			});
 		}
 		const isLogShown = isLogOpen();
+		coverFighter(phone.matches && ui.isOpen);
+		coverLog(phone.matches && isLogShown);
 		screen.classList.toggle("is-empty", !fighters.length);
 		screen.classList.toggle("has-fighter", ui.isOpen);
 		screen.classList.toggle("has-log", isLogShown);
@@ -173,7 +183,7 @@ export function showEncounter (root, session, {go: goTo}) {
 		"Escape": () => {
 			if (isPicking(session)) endPicking(session);
 			else if (session.ui.roll) closeRoll(session);
-			else if (session.ui.isOpen) { session.ui.isOpen = false; session.show(); }
+			else if (session.ui.isOpen) toList();
 		},
 	});
 	screen.addEventListener("textroll", evt => {

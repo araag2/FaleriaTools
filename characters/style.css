@@ -47,7 +47,7 @@ h3 { margin: 0; font-size: 13px; font-weight: 650; }
 
 /* ----- The creator ----- */
 
-.name-input[type="text"] { flex: 1; max-width: 460px; font-size: 18px; font-weight: 650; background: transparent; }
+.name-input[type="text"] { flex: 1; max-width: 460px; text-overflow: ellipsis; font-size: 18px; font-weight: 650; background: transparent; }
 .name-input[type="text"]:hover { background: var(--input-hover); }
 .name-input + .step-menu + .icon-button { margin-left: auto; }
 .step-menu { display: none; }
@@ -883,7 +883,10 @@ h2 > .use-mark .symbol { font-size: 13px; }
 	.option-text { padding-left: 16px; }
 	.option-info :is(.school, .use-mark) span { display: none; }
 	.option-info .use-mark { padding: 4px; }
-	.option-info .school { min-width: 0; }
+	.option-info .school, .option-info .book { min-width: 0; }
+	/* In the lists to add from, what is known of it goes below the name */
+	.option-row:has(> .add-button) > .option-main { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
+	.option-row:has(> .add-button) .option-name { flex: none; }
 	.step-foot .button { flex: 1; justify-content: center; padding: 11px; }
 	.step-foot > span { display: none; }
 	.stats { grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -901,7 +904,11 @@ h2 > .use-mark .symbol { font-size: 13px; }
 	.sheet-head .tile-label .glyph { display: none; }
 	.sheet-head .tile .roll-button { margin: 0; }
 	.sheet-head:not(.is-main) { gap: 12px; padding: 12px 16px; }
-	.sheet-head:not(.is-main) :is(.who, .tiles, .rests) { display: none; } /* room for what the tab is about */
+	/* Room for what the tab is about: the name goes to the bar */
+	.sheet-head:not(.is-main) :is(.who, .tiles, .rests, .hp-label) { display: none; }
+	.sheet-head:not(.is-main) .state { padding-top: 6px; }
+	.bar:has(~ .sheet-head:not(.is-main)) .short-head { display: flex; }
+	.bar:not(.is-below) .short-head b { display: none; }
 	.rests { width: 100%; }
 	.rests .button { flex: 1; justify-content: center; padding: 8px 4px; }
 	/* The tabs are at the bottom, within reach of a thumb */
@@ -911,7 +918,7 @@ h2 > .use-mark .symbol { font-size: 13px; }
 	.tabs .glyph { display: block; font-size: 17px; }
 	.sheet .bar { background: var(--page); backdrop-filter: none; } /* a filter would hold the tabs */
 	.short-head { flex: 1; }
-	.bar:not(.is-below) > .icon-button:first-child { margin-right: auto; }
+	.bar:not(.is-below):has(~ .sheet-head.is-main) > .icon-button:first-child { margin-right: auto; }
 	.rolled { inset: auto 12px 74px; min-width: 0; max-width: none; }
 	.toast { bottom: 78px; max-width: calc(100vw - 24px); border-radius: 14px; }
 	.who .portrait { width: 60px; }
@@ -970,3 +977,42 @@ h2 > .use-mark .symbol { font-size: 13px; }
 	.big-options { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
+
+/* ----- For fingers: phones and tablets. The usual controls are in base.css ----- */
+
+@media (pointer: coarse) {
+	.home-head p .text-button { margin: -10px 0; }
+	.coin input[type="text"], .note-head input[type="text"] { font-size: 16px; }
+	.entity-row, .set, .item-list button, .step, .left button { min-height: 44px; align-items: center; }
+	.option-row { contain-intrinsic-height: auto 48px; }
+	.option-main { min-height: 48px; }
+	.option-row > a.icon-button { min-width: 32px; }
+	.stat-bonus button, .names button, .grant:is(button), .wear, .way-use, .state-chip, .state-toggle, .class-tabs .chip, .movement .button { min-height: 38px; }
+	.foldable > summary { min-height: 40px; }
+	.tile-label, .passives button, .summon-numbers button { min-height: 32px; }
+	.sheet-head .tile { gap: 0; padding-top: 3px; }
+	.roll-button { min-height: 36px; }
+	.ability > .roll-button, .sheet-head .tile .roll-button { min-height: 0; }
+	.ability-save button { min-height: 34px; padding-inline: 8px; }
+	.ability-name, .short-head { min-height: 36px; }
+	.caster button { min-height: 36px; }
+	/* The title of a card can be tapped above and below it too, without taking more room */
+	.card-title { min-height: 40px; margin-block: -7px; }
+	.card-actions .segments button { min-height: 36px; padding-inline: 12px; }
+	.card-actions { flex-wrap: wrap; justify-content: flex-end; }
+	.skill, .line { min-height: 44px; }
+	.skill-name { min-height: 40px; }
+	.skill .roll-button { min-width: 48px; min-height: 40px; }
+	.line-main { min-height: 40px; }
+	.line > .icon-button { min-width: 34px; }
+	.prepare { display: grid; place-content: center; min-width: 38px; min-height: 40px; margin-inline: -9px -7px; }
+	.panel-in > header > .icon-button { margin-block: -7px; }
+	.panel-in > header > .icon-button:first-child { margin-left: -14px; }
+	.step-button { width: 38px; height: 38px; }
+	.socket { width: 38px; height: 38px; }
+	/* Points to tick off have the room around them */
+	.pip { position: relative; }
+	.pip::after { content: ""; position: absolute; inset: -8px -3px; }
+	.state-chip .icon-button, .grant .icon-button { min-width: 36px; min-height: 0; align-self: stretch; }
+	.log .icon-button { min-width: 36px; min-height: 36px; margin-block: -4px; }
+}

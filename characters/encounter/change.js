@@ -106,6 +106,13 @@ function minionItem (session, {id, base, isMinion}) {
 		: [label, () => makeMinions(session, all, !isMinion)];
 }
 
+/** The next clicks add others, to change them all at once. The list shows what can be done with them. */
+function pickMore (session, id) {
+	session.ui.picked.add(id);
+	Object.assign(session.ui, {isPickingMore: true, isOpen: false});
+	session.show();
+}
+
 const COPIES = [1, 2, 3, 4, 5, 6, 8, 10];
 
 export const menuOf = (session, fighter) => {
@@ -113,6 +120,7 @@ export const menuOf = (session, fighter) => {
 	return [
 		isReserve ? ["Bring into the fight", () => bringThem(session, [id])] : ["Set initiative", () => pAskInitiative(session, fighter)],
 		!isReserve && ["Put in reserve", () => putInReserve(session, fighter)],
+		["Select several", () => pickMore(session, id)],
 		null,
 		!!ref && ["Read the whole stat block", () => pShowLink(linkToCreature(ref))],
 		!!hero && ["Edit your party", () => showParty(session)],

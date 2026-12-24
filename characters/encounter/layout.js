@@ -23,6 +23,11 @@ export function setLayout (more) {
 }
 export const usual = USUAL;
 
+/** Whether the list of encounters was ever open on this device: it is the one of a DM then. Players don't need to see that there are any. */
+export function isForDm () {
+	try { return localStorage.getItem(KEY) !== null; } catch { return false; }
+}
+
 /** One part at a time, as on a phone: the same width as in style.css. */
 export const phone = matchMedia("(max-width: 900px)");
 /** Whether the log has a column of its own. */

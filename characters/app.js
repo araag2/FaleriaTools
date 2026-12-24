@@ -4,6 +4,7 @@ import {CharacterSession} from "./session.js";
 import {Store} from "./store.js";
 import {followLinks, refreshDetails} from "./details.js";
 import {keepOnDevice} from "./install.js";
+import {leave} from "./back.js";
 import {newCharacter} from "./model/character.js";
 import {pLoadEncounter} from "./encounter/session.js";
 import {pShowEncounters} from "./encounter/home.js";
@@ -22,6 +23,7 @@ import {showSheet} from "./sheet/sheet.js";
  *   nothing for the list of characters, #<id> for a sheet, #<id>/create/<step> for the creator, and #<id>/level to level up
  *   #encounters for their list, and #encounter/<id> for one
  *   #table/<code> for what the DM shares with the players
+ * Players get the link without anything, and the DM the one to the encounters.
  */
 
 const root = document.body;
@@ -35,7 +37,7 @@ let session = null;
 /** Stops listening to what the DM shares. */
 let leaveTable = () => {};
 
-const go = (...parts) => { location.hash = parts.filter(Boolean).join("/"); };
+const go = (...parts) => leave(() => { location.hash = parts.filter(Boolean).join("/"); });
 
 /** Open a file, unless it already is: `pMake` gives its session, or null if it is gone. False if there is nothing to show then. */
 async function pOpen (id, pMake) {
@@ -74,6 +76,8 @@ async function pShowEncounter (id, view) {
 
 async function pShow () {
 	const [first, ...rest] = location.hash.slice(1).split("/");
+	// Installed from the encounters, the app starts with those
+	document.querySelector("link[rel=manifest]").href = `characters/${/^encounters?$/.test(first) ? "encounters" : "manifest"}.webmanifest`;
 	leaveTable();
 	leaveTable = () => {};
 	if (first === "table") {

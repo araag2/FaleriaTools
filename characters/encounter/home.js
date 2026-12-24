@@ -132,6 +132,7 @@ function showPanel (id, go) {
 }
 
 export async function pShowEncounters (root, {stores, books, pBooks, go: goTo}) {
+	setLayout({}); // from now on, the page with the characters leads here too: see isForDm
 	library ??= new Library({stores, books, pBooks});
 	await library.pRefresh();
 	const go = (...parts) => {

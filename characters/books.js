@@ -103,6 +103,7 @@ export class Books {
 			"fonts/fontawesome/fa-solid-900.woff2",
 			"fonts/Convergence-Regular.woff2",
 			"lib/peerjs.js",
+			"characters/encounters.webmanifest",
 		];
 	}
 

@@ -7,10 +7,10 @@ import {test} from "node:test";
 
 test("every file for offline use is there", async () => {
 	const page = fs.readFileSync("characters/index.html", "utf8");
-	const manifest = JSON.parse(fs.readFileSync("characters/manifest.webmanifest", "utf8"));
+	const manifests = ["manifest", "encounters"].map(it => JSON.parse(fs.readFileSync(`characters/${it}.webmanifest`, "utf8")));
 	const files = [
 		...[...page.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="([^"]+)"/g)].map(it => it[1]),
-		...manifest.icons.map(it => `characters/${it.src}`),
+		...manifests.flatMap(({icons}) => icons).map(it => `characters/${it.src}`),
 		...await books.pListLaterFiles(),
 	];
 	assert.ok(files.length > 30);

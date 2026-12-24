@@ -1,5 +1,6 @@
 import {h, pAsk, pTell} from "../tools/shared/dom.js";
 import {deviceNote} from "./install.js";
+import {isForDm} from "./encounter/layout.js";
 import {segments} from "./view.js";
 import {themeButton} from "../tools/shared/theme.js";
 
@@ -12,9 +13,9 @@ export function ago (time) {
 }
 export const savedNote = ({changed, exported}) => `Changed ${ago(changed)} · ${exported ? `Exported ${ago(exported)}` : "Never exported"}`;
 
-/** The page: `kind` is "character" or "encounter", `buttons` are next to the title, and `content` is what is below it. */
+/** The page: `kind` is "character" or "encounter", `buttons` are next to the title, and `content` is what is below it. Players only see the one with the characters. */
 export const drawHome = ({kind, title, about, buttons, content, go, ...props}) => h("main", {class: "home", ...props},
-	h("nav", {class: "home-kinds"}, segments([["character", "Characters"], ["encounter", "Encounters"]], kind, to => go(to === "encounter" && "encounters"))),
+	isForDm() && h("nav", {class: "home-kinds"}, segments([["character", "Characters"], ["encounter", "Encounters"]], kind, to => go(to === "encounter" && "encounters"))),
 	h("header", {class: "home-head"},
 		h("div", {}, h("h1", {}, title), h("p", {class: "hint"}, about)),
 		h("div", {class: "buttons"}, themeButton(), buttons),
