@@ -83,7 +83,7 @@ function apply (session, more) {
 /** The DM has something to say then. */
 function tellPhases (session, results) {
 	const reached = results.filter(it => it.phases);
-	toast(reached.map(({name, phases}) => `${name}: ${phases.map(it => [it.name, it.hp && `It has ${it.hp} hit points now.`, it.note].filter(Boolean).join(". ").replace("..", ".")).join(" ")}`).join(" "), ["Show", () => session.open(reached[0].id)]);
+	toast(reached.map(({name, phases}) => `${name}: ${phases.map(it => [it.name && `${it.name}.`, it.hp && `It has ${it.hp} hit points now.`, it.note].filter(Boolean).join(" ")).join(" ")}`).join(" "), ["Show", () => session.open(reached[0].id)]);
 }
 const changeRoll = (session, more) => {
 	const {roll, targets} = session.ui.roll;

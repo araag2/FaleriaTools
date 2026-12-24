@@ -1,13 +1,12 @@
 import {bubble, h, icon, menuButton, pAskText, toast} from "../../tools/shared/dom.js";
 import {colorField, paint} from "../looks.js";
-import {glyph, portrait} from "../view.js";
+import {glyph} from "../view.js";
 import {nameOf} from "./library.js";
 import {groupFighters, hasTag} from "../model/encounter/library.js";
 import {difficultyMark} from "./difficulty.js";
 import {drawHitPointBar} from "../hit-points.js";
 import {isTouched} from "../model/encounter/turns.js";
-import {layout} from "./layout.js";
-import {numberOf} from "../model/creatures.js";
+import {crOf, ratingOf} from "../model/creatures.js";
 import {savedNote} from "../files.js";
 import {tokenOf} from "./token.js";
 
@@ -133,11 +132,9 @@ const SIDES = [
 	["The party", it => it.side === "party" && !it.isReserve],
 ];
 
-const ratingOf = ({ent}) => ent?.cr?.cr ?? ent?.cr;
-
 /** `isHurt` is whether anyone is: until then, there is no need to compare. */
 function drawGroup ({base, count, down, ac, hp, left, one}, isHurt) {
-	const rating = one.hero ? null : ratingOf(one);
+	const rating = one.ent ? crOf(one.ent) : null;
 	const facts = [rating && `CR ${rating}`, ...one.isMissing ? ["Not in the books"] : [`AC ${ac}`, (!isHurt || count > 1) && `${one.hp} HP`], one.isMinion && (count > 1 ? "minions" : "minion"), one.isChanged && "changed", down > 0 && (count > 1 ? `${down} down` : "down")].filter(Boolean).join(" · ");
 	return h("li", {class: down === count ? "is-down" : ""},
 		tokenOf({...one, name: base}, "preview"),
@@ -154,7 +151,7 @@ function drawFighters (library, record) {
 	const isHurt = groups.some(it => it.left < it.hp);
 	const mark = difficultyMark(table.fighters);
 	return [mark && h("p", {class: "preview-difficulty"}, mark, h("span", {class: "hint"}, "for the party in it")), ...SIDES.map(([title, test]) => {
-		const some = groups.filter(test).sort((a, b) => (numberOf(ratingOf(b.one)) || 0) - (numberOf(ratingOf(a.one)) || 0));
+		const some = groups.filter(test).sort((a, b) => (ratingOf(b.one.ent ?? {}) || 0) - (ratingOf(a.one.ent ?? {}) || 0));
 		const count = some.reduce((sum, it) => sum + it.count, 0);
 		return some.length > 0 && h("section", {}, h("h3", {}, title, h("small", {class: "hint"}, count)), h("ul", {class: "groups"}, some.map(it => drawGroup(it, isHurt))));
 	})];

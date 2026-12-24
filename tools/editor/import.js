@@ -1,11 +1,10 @@
-import {FormError, asList, isObject} from "./fields.js";
-import {Book, getEntries} from "./books.js";
+import {FormError, asList, isObject, isSameText} from "./fields.js";
+import {getEntries} from "./books.js";
 import {allTypes, getType, guessType} from "./types/index.js";
+import {bookSelect} from "./pickers.js";
 import {h, icon, labelled, pAsk} from "../shared/dom.js";
 
 /** Entries from elsewhere: what other people made, or what the site's own homebrew builder gives. */
-
-const isSameText = (a, b) => a.toLowerCase() === b.toLowerCase();
 
 /** Everything that refers to the books `ids` refers to `id` instead, also in texts: {@spell Frost|Old}, or "Rage|Barbarian|Old|1". */
 function moveSources (val, ids, id, key = "") {
@@ -62,7 +61,7 @@ export function describeEntries (types) {
 
 /** Ask what to import, and where to. Gives {book, entries, onClash} or null. */
 export async function pAskImport ({library, book}) {
-	const books = h("select", {}, library.books.map(it => h("option", {value: it.id, selected: it === book}, it.name)));
+	const books = bookSelect(library, book);
 	const text = h("textarea", {class: "json-input", spellcheck: false, ariaLabel: "What to import", placeholder: "Paste an entry, a list of entries or a whole book file here"});
 	const file = h("input", {type: "file", accept: ".json,application/json", hidden: true});
 	const kinds = h("select", {}, h("option", {value: ""}, "Choose..."), allTypes().map(it => h("option", {value: it.prop}, it.label)));

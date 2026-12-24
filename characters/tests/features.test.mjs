@@ -1,4 +1,4 @@
-import {applyFeature, canUse, castSpell, getUsableSlots, leaveForm, leftOf, nextRound, setUsed, takeForm, takeRest, toggleOn} from "../model/play.js";
+import {applyFeature, canUse, castSpell, getUsableSlots, leaveForm, leftOf, nextRound, setUsed, takeForm, takeRest} from "../model/play.js";
 import {endInfusion, infuse} from "../model/infusions.js";
 import {make, pickAll, sheetOf, worn} from "./help.mjs";
 import {movementOf, ride, setWayToMove, startCombat} from "../model/round.js";
@@ -242,8 +242,6 @@ test("what features add to spells: Agonizing Blast on each beam, and only on tha
 	assert.deepEqual([dice("eldritch blast|phb").dice, dice("eldritch blast|phb").times], ["1d10 + 4", 2]);
 	assert.equal(dice("chill touch|phb").dice, "2d8");
 });
-
-const beast = name => ({...readCreature(books.get("monster", `${name}|xmm`) ?? books.get("monster", `${name}|mm`)), speed: "50 ft."});
 
 test("Wild Shape: which beasts, and what stays the character's own", async () => {
 	await books.pLoadCreatures(["MM", "XMM"]);

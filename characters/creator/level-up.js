@@ -1,11 +1,11 @@
 import {MAX_LEVEL, changeClass, compareSheets, levelDown, levelUp, nextLevels} from "../model/levels.js";
-import {describeRequirements, drawFeature, hitPointInput} from "./class.js";
+import {drawFeature, hitPointInput} from "./class.js";
 import {h, icon, iconButton} from "../../tools/shared/dom.js";
-import {averageOf} from "../model/rules.js";
+import {averageOf, describeRequirements} from "../model/rules.js";
 import {drawChoice} from "./choice.js";
 import {drawPicker} from "./entity.js";
 import {ownItems} from "../model/equipment.js";
-import {redraw, segments, signed} from "../view.js";
+import {added, redraw, segments} from "../view.js";
 import {rollDice} from "../model/dice.js";
 import {themeButton} from "../../tools/shared/theme.js";
 import {toText, entriesOf} from "../texts.js";
@@ -55,16 +55,15 @@ function drawClasses (session, state) {
 	const next = nextLevels(character);
 	const level = sheet.level + 1;
 	if (sheet.level >= MAX_LEVEL) return [h("h1", {}, `Level ${MAX_LEVEL}`), h("p", {class: "hint"}, "There are no levels above this one.")];
-	const redrawAll = () => session.onChange({isTyping: false});
 	if (!next.length || state.isNewClass) {
 		return [
 			h("h1", {}, next.length ? "Another class" : `Level ${level}: which class?`),
-			!!next.length && h("button", {type: "button", class: "text-button go-back", onclick: () => { state.isNewClass = false; redrawAll(); }}, icon("back"), "Back to your classes"),
+			!!next.length && h("button", {type: "button", class: "text-button go-back", onclick: () => { state.isNewClass = false; session.show(); }}, icon("back"), "Back to your classes"),
 			drawPicker(session, {
 				kind: "class",
 				current: state.candidate ?? null,
 				isOption: it => !next.some(({ref}) => ref === `${it.name}|${it.source}`),
-				pick: ref => { state.candidate = ref; redrawAll(); },
+				pick: ref => { state.candidate = ref; session.show(); },
 				intro: ent => {
 					const needs = next.length ? describeRequirements(ent) : "";
 					return [
@@ -86,7 +85,7 @@ function drawClasses (session, state) {
 				const ent = books.get("class", ref);
 				return ent && option(`${ent.name} ${to}`, namesAt(ent, to), () => take(session, ref));
 			}),
-			option("Another class", "Start with a second class, next to the one you have.", () => { state.isNewClass = true; redrawAll(); }),
+			option("Another class", "Start with a second class, next to the one you have.", () => { state.isNewClass = true; session.show(); }),
 		),
 	];
 }
@@ -125,7 +124,7 @@ function drawNews (session, state, {done}) {
 				h("div", {class: "choice-group about"}, features.map(it => drawFeature(session, it, features.length <= 3))),
 			),
 			h("footer", {class: "step-foot"},
-				sheet.level < MAX_LEVEL ? h("button", {type: "button", class: "button", onclick: () => { session.ui.levelUp = null; session.onChange({isTyping: false}); scrollTo(0, 0); }}, "Another level") : h("span"),
+				sheet.level < MAX_LEVEL ? h("button", {type: "button", class: "button", onclick: () => { session.ui.levelUp = null; session.show(); scrollTo(0, 0); }}, "Another level") : h("span"),
 				h("button", {type: "button", class: "button main", onclick: done}, left ? "Choose the rest later" : "Done", icon("open")),
 			),
 		],
@@ -147,7 +146,7 @@ function drawHitPoints (session, {row, index, faces}) {
 	return h("section", {class: "sub-step"},
 		h("header", {}, h("h2", {}, "Hit points")),
 		h("div", {class: "choice-group"},
-			h("div", {class: "hp-ways"}, segments([["average", `Average of a d${faces}: ${averageOf(faces)}`], ["rolled", `Roll a d${faces}`]], isRolled ? "rolled" : "average", how => { if (how === "rolled") set(roll()); else set(null); }, {key: "hp"}), h("span", {class: "hint"}, `${row.hp ?? averageOf(faces)} ${signed(mod).replace(/^./, "$& ")} Constitution`)),
+			h("div", {class: "hp-ways"}, segments([["average", `Average of a d${faces}: ${averageOf(faces)}`], ["rolled", `Roll a d${faces}`]], isRolled ? "rolled" : "average", how => set(how === "rolled" ? roll() : null), {key: "hp"}), h("span", {class: "hint"}, `${row.hp ?? averageOf(faces)} ${added(mod)} Constitution`)),
 			isRolled && h("div", {class: "hp-rolls"}, hitPointInput(session, {row, index, faces}), h("button", {type: "button", class: "button", onclick: () => set(roll())}, "Roll again")),
 		),
 	);

@@ -1,4 +1,4 @@
-import {CUSTOM, blockName, blockText, clone, isObject, isSame, newBlock, setBlockName, setBlockText, setKey} from "./fields.js";
+import {CUSTOM, blockName, blockText, clone, isObject, isSame, isSameText, newBlock, setBlockName, setBlockText, setKey} from "./fields.js";
 import {allTypes, getType} from "./types/index.js";
 import {describeGroup, getGroups, newSpellList} from "./spells.js";
 import {drawSpellList} from "./spell-lists.js";
@@ -65,8 +65,6 @@ const siteUrl = url => /^https?:/.test(url) ? url : new URL(`../../${url}`, impo
 const thumbnail = url => url ? h("img", {class: "thumbnail", src: siteUrl(url), alt: "", loading: "lazy"}) : h("span", {class: "thumbnail"}, icon("picture"));
 
 // ----- Lists of values -----
-
-const isSameText = (a, b) => a.toLowerCase() === b.toLowerCase();
 
 /** Text for a value that isn't plain text, such as {resist: ["fire"], note: "while in dim light"}. */
 function describe (val) {

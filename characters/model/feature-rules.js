@@ -5,7 +5,7 @@ import {cleric} from "./classes/cleric.js";
 import {druid} from "./classes/druid.js";
 import {feats, fightingStyles, styleOptions} from "./feats.js";
 import {fighter} from "./classes/fighter.js";
-import {infusions} from "./infusions.js";
+import {infusions} from "./classes/infusions.js";
 import {monk} from "./classes/monk.js";
 import {paladin} from "./classes/paladin.js";
 import {ranger} from "./classes/ranger.js";

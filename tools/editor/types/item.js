@@ -1,7 +1,7 @@
 import {CUSTOM, FormError, choice, combo, field, flag, group, hasOnly, integer, list, number, parseNumber, part, same, setKey, text} from "../fields.js";
-import {BONUSES, CONDITIONS, DAMAGE_TYPES, DICE} from "./options.js";
+import {BONUSES, DAMAGE_TYPES, DICE} from "./options.js";
 import {effectsSection} from "./effects.js";
-import {description, filter, loreSection, makeType, nameField, section, toOwn} from "./base.js";
+import {conditionList, damageList, description, filter, loreSection, makeType, nameField, section, toOwn} from "./base.js";
 import * as versions from "./item-versions.js";
 
 // ----- Types and properties: each edition of the rules has its own -----
@@ -109,7 +109,6 @@ const isWeapon = values => ["M", "R"].includes(codeOf(values)) || hasAny(values,
 const isArmor = values => ["LA", "MA", "HA", "S"].includes(codeOf(values)) || hasAny(values, ["ac", "strength", "stealth"]);
 
 const bonus = (id, label, opts) => field(id, label, combo(same(BONUSES)), {placeholder: "+0", ...opts});
-const damageList = (id, label) => field(id, label, list(DAMAGE_TYPES), {symbols: "damage", isWide: true});
 
 const sections = [
 	section("Basics", [
@@ -146,7 +145,7 @@ const sections = [
 		bonus("bonusSpellSaveDc", "Bonus to spell save DC"),
 		damageList("resist", "Gives resistance to"),
 		damageList("immune", "Gives immunity to"),
-		field("conditionImmune", "Gives immunity to conditions", list(CONDITIONS), {symbols: "condition", isWide: true}),
+		conditionList("conditionImmune", "Gives immunity to conditions"),
 		flag("curse", "Cursed"),
 		flag("sentient", "Sentient"),
 	], {isFolded: true, hint: "Shown with the item, and used by the site's search filters."}),

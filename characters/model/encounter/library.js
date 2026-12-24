@@ -80,9 +80,9 @@ export function findEncounters (records, {folder = "", search = "", tags = [], s
 /* ----- What is in one ----- */
 
 /** The fighters of an encounter as built, the same ones together: [{key, base, side, isReserve, count, down, ac, hp, left, one}], where `one` is the first of them. */
-export function groupFighters ({fighters, reserve}) {
+export function groupFighters ({everyone}) {
 	const groups = new Map();
-	for (const it of [...fighters, ...reserve]) {
+	for (const it of everyone) {
 		const key = [it.side, it.isReserve, it.hero ?? it.base, it.ac, it.hp].join("/");
 		const group = groups.get(key) ?? {key, base: it.base, side: it.side, isReserve: it.isReserve, count: 0, down: 0, ac: it.ac, hp: 0, left: 0, one: it};
 		groups.set(key, {...group, count: group.count + 1, down: group.down + it.isDown, hp: group.hp + it.hp, left: group.left + it.left});

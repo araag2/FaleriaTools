@@ -41,6 +41,15 @@ test("conditions are shared by those who have them, and end once nobody does", (
 	assert.equal(encounter.effects.length, 2, "spells can come from two casters");
 });
 
+test("a save that is asked still counts for one that went in reserve", () => {
+	const {encounter, add, goTo, id} = fight();
+	add({name: "Hold", save: {ability: "wis", dc: 12}}, "Goblin 1");
+	goTo("Goblin 2");
+	keepInReserve(encounter, see(encounter), id("Goblin 1"));
+	assert.equal(encounter.checks.length, 1);
+	assert.deepEqual(answer(encounter, see(encounter), encounter.checks[0].id, true), ["Goblin 1 is free of Hold."]);
+});
+
 test("concentration: on one thing at a time, and gone once helpless or down", () => {
 	const {encounter, add, has, hit, id} = fight();
 	const from = id("Mage");

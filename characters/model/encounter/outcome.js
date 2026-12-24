@@ -135,7 +135,7 @@ const DO = {damage: hurt, heal, temp: (it, _, amount) => gainTemporary(it, amoun
 
 /** Do a roll to all its targets. Gives what it did, for the log. `phases` are those that began with it, as [{name, note, hp}]. */
 export const applyRoll = (encounter, table, roll, targets) => targets.map(target => {
-	const fighter = [...table.fighters, ...table.reserve].find(it => it.id === target.id);
+	const fighter = table.everyone.find(it => it.id === target.id);
 	const stored = find(encounter, target.id);
 	const {verdict, save, amount} = outcomeOf(roll, fighter, target);
 	stored.damage ??= fighter.damage;

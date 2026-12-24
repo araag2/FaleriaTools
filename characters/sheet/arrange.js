@@ -3,7 +3,7 @@ import {cardOf, columnWidth, tabsFor} from "./cards.js";
 import {colorField, ownGlyph, paint, signField, tabGlyph} from "../looks.js";
 import {segments} from "../view.js";
 import {goBack, showDetails} from "../details.js";
-import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js";
+import {h, icon, iconButton, menuButton} from "../../tools/shared/dom.js";
 import {OWN_KINDS} from "./own-cards.js";
 import {makeDraggable} from "../drag.js";
 import {textField} from "./forms.js";
@@ -14,7 +14,6 @@ import {textField} from "./forms.js";
  */
 
 const isPhone = matchMedia("(max-width: 640px)");
-const undoable = (session, text, ...more) => toast(text, ["Undo", () => session.undo()], ...more);
 
 /* ----- A card ----- */
 
@@ -45,12 +44,12 @@ function showCardForm (session, id) {
 function removeCard (session, id) {
 	const {name} = cardOf(session, id);
 	session.change(it => deleteCard(it, id));
-	undoable(session, `The card ${name} was deleted.`);
+	session.offerUndo(`The card ${name} was deleted.`);
 }
 function send (session, card, from, to, open) {
 	const {name} = cardOf(session, card);
 	session.change(it => sendCard(it, card, from.id, to.id));
-	undoable(session, `${name} moved to ${to.label}.`, ["Show", () => open(to)]);
+	session.offerUndo(`${name} moved to ${to.label}.`, ["Show", () => open(to)]);
 }
 /** The tabs that a card can go to. */
 const canTake = (tab, card) => !tab.isWhole && !cardsOf(tab).includes(card);
@@ -76,7 +75,7 @@ const cardMenu = (session, tab, card, open) => {
 		!!others.length && ["To another tab", others.map(it => [it.label, () => send(session, card, tab, it, open)])],
 		["Take off this tab", () => {
 			session.change(it => takeCard(it, tab.id, card));
-			undoable(session, `${cardOf(session, card).name} is no longer on ${tab.label}. "Add a card" brings it back.`);
+			session.offerUndo(`${cardOf(session, card).name} is no longer on ${tab.label}. "Add a card" brings it back.`);
 		}],
 		!!cardOf(session, card).isOwn && ["Delete", () => removeCard(session, card), {isDanger: true}],
 	];
@@ -168,8 +167,8 @@ function drawTools (session, tab, {open, done}) {
 			h("h2", {}, "Arrange"),
 			h("div", {class: "card-actions"},
 				menuButton("Back to the original", () => [
-					tab.isArranged && !tab.isOwn && [`The cards of ${tab.label}`, () => { session.change(it => resetTab(it, tab.id)); undoable(session, `${tab.label} is as it was.`); }],
-					["All tabs, cards and colors", () => { session.change(it => { it.layout = null; }); undoable(session, "Everything is as it was. Your own cards are under \"Add a card\"."); }],
+					tab.isArranged && !tab.isOwn && [`The cards of ${tab.label}`, () => { session.change(it => resetTab(it, tab.id)); session.offerUndo(`${tab.label} is as it was.`); }],
+					["All tabs, cards and colors", () => { session.change(it => { it.layout = null; }); session.offerUndo("Everything is as it was. Your own cards are under \"Add a card\"."); }],
 				], {class: "text-button"}),
 				h("button", {type: "button", class: "button main", onclick: done}, "Done"),
 			),
@@ -187,7 +186,7 @@ function drawTools (session, tab, {open, done}) {
 					onclick: () => {
 						open(all[at - 1] ?? all[at + 1]);
 						session.change(it => removeTab(it, tab.id));
-						undoable(session, `The tab ${tab.label} was deleted. Your own cards on it are under "Add a card".`);
+						session.offerUndo(`The tab ${tab.label} was deleted. Your own cards on it are under "Add a card".`);
 					}}, icon("remove"), "Delete this tab")
 				: h("button", {type: "button", class: "button", disabled: isLast, onclick: () => session.change(it => changeTab(it, tab.id, {isHidden: !tab.isHidden}))}, icon(tab.isHidden ? "shown" : "hidden"), tab.isHidden ? "Show this tab" : "Hide this tab"),
 			h("button", {type: "button", class: "button", onclick: () => newTab(session, open)}, icon("add"), "New tab"),

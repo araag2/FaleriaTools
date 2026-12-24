@@ -1,4 +1,4 @@
-import {ABILITIES, ABILITY_NAMES, SKILLS, sentence} from "../model/rules.js";
+import {ABILITIES, ABILITY_NAMES, SENSES, SKILLS, sentence} from "../model/rules.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
 import {h, icon, iconButton, labelled, pAsk} from "../../tools/shared/dom.js";
 import {DAMAGE_TYPES} from "../model/equipment.js";
@@ -61,7 +61,6 @@ const KINDS = {
 	proficiencies: [["skill", "Skill"], ["expertise", "Expertise"], ["save", "Saving throw"], ["armor", "Armor"], ["weapon", "Weapon"], ["mastery", "Weapon mastery"], ["tool", "Tool"], ["language", "Language"]],
 };
 const PLURALS = {resist: "Resistances", immune: "Immunities", conditionImmune: "Can't be", vulnerable: "Vulnerabilities", armor: "Armor", weapon: "Weapons", mastery: "Weapon masteries", tool: "Tools", language: "Languages"};
-const SENSES = ["darkvision", "blindsight", "tremorsense", "truesight"];
 /** Only these show on the sheet by name: skills and saves are elsewhere. */
 const isShown = kind => kind in PLURALS;
 

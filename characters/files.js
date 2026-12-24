@@ -36,22 +36,27 @@ async function pImport (store, file, {kind, one}) {
 	await store.pPut(record);
 	return record;
 }
-/** The button for that. `onDone(records)` gets what came in. */
-export function importButton (store, {kind, one, isMany = false}, onDone) {
+/** A hidden input to pick files with. `pRead(file)` reads one, and `onDone` gets all that it gave. The user hears of those that it can't read. */
+export function fileInput (pRead, onDone, {isMany = false} = {}) {
 	const input = h("input", {type: "file", accept: ".json,application/json", multiple: isMany, hidden: true});
 	input.onchange = async () => {
-		const records = [];
+		const read = [];
 		for (const file of input.files) {
 			try {
-				records.push(await pImport(store, file, {kind, one}));
+				read.push(await pRead(file));
 			} catch (e) {
 				await pTell(isMany ? `“${file.name}” can't be opened` : "This file can't be opened", e.message);
 			}
 		}
 		input.value = "";
-		const added = records.filter(Boolean);
-		if (added.length) onDone(added);
+		const found = read.filter(Boolean);
+		if (found.length) onDone(found);
 	};
+	return input;
+}
+/** The button for the files of a store. `onDone(records)` gets what came in. */
+export function importButton (store, {isMany, ...kind}, onDone) {
+	const input = fileInput(file => pImport(store, file, kind), onDone, {isMany});
 	return [h("button", {type: "button", class: "button", onclick: () => input.click()}, "Import"), input];
 }
 

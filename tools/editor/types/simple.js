@@ -1,8 +1,8 @@
 import {CUSTOM, choice, combo, field, flag, group, integer, isObject, list, parseNumber, part, same, setKey, text} from "../fields.js";
-import {ABILITY_NAMES, ALIGNMENTS, CONDITIONS, DAMAGE_TYPES, SIZES} from "./options.js";
+import {ABILITY_NAMES, ALIGNMENTS, SIZES} from "./options.js";
 import {abilityBonuses, armors, languages, skills, tools, weapons} from "./grants.js";
 import {effectsSection} from "./effects.js";
-import {description, filter, introField, loreSection, makeType, nameField, namedBlocks, section} from "./base.js";
+import {conditionList, damageList, description, filter, introField, loreSection, makeType, nameField, namedBlocks, section} from "./base.js";
 
 /** The types with a name, a description and a few fields of their own. */
 
@@ -18,7 +18,6 @@ const simple = ({fields = [], more = [], text: txt = [description("", {isWide: t
 
 /** The value of a code, for the small text in the list. */
 const labelOf = (options, val) => options.find(([it]) => it === val)?.[1] ?? "";
-const damageList = (id, label) => field(id, label, list(DAMAGE_TYPES), {symbols: "damage", isWide: true});
 
 // ----- Characters -----
 
@@ -188,7 +187,7 @@ export const object = simple({
 		numberOrText("ac", "Armor Class"),
 		numberOrText("hp", "Hit Points"),
 	],
-	more: [section("Defenses", [damageList("resist", "Resistances"), damageList("immune", "Immunities"), damageList("vulnerable", "Vulnerabilities"), field("conditionImmune", "Condition immunities", list(CONDITIONS), {symbols: "condition", isWide: true})])],
+	more: [section("Defenses", [damageList("resist", "Resistances"), damageList("immune", "Immunities"), damageList("vulnerable", "Vulnerabilities"), conditionList("conditionImmune", "Condition immunities")])],
 	infoLabel: "Kind",
 	info: ent => labelOf(OBJECT_TYPES, ent.objectType),
 	isLike: ent => !!ent.objectType,

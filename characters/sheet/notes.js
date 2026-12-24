@@ -1,4 +1,4 @@
-import {h, icon, iconButton, toast} from "../../tools/shared/dom.js";
+import {h, icon, iconButton} from "../../tools/shared/dom.js";
 import {drawLooks, drawTexts} from "../creator/about.js";
 
 /** Notes, and the story of the character. */
@@ -10,7 +10,7 @@ function drawNote (session, {id, title, text}) {
 			h("input", {"type": "text", "value": title, "placeholder": "Title", "ariaLabel": "Title", "data-key": `note/${id}/title`, "oninput": typed("title")}),
 			iconButton("remove", "Delete this note", () => {
 				session.change(it => { it.notes = it.notes.filter(note => note.id !== id); });
-				toast("The note was deleted.", ["Undo", () => session.undo()]);
+				session.offerUndo("The note was deleted.");
 			}),
 		),
 		h("textarea", {"value": text, "placeholder": "People, places, plans...", "ariaLabel": "Note", "rows": 6, "data-key": `note/${id}/text`, "oninput": typed("text")}),

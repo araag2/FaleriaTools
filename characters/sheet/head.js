@@ -149,7 +149,7 @@ function drawState (session) {
 				iconButton("close", "Stop concentrating", change((_, it) => endConcentration(it))),
 			),
 			!!session.sheet.form && h("span", {class: "state-chip is-form"},
-				h("button", {type: "button", title: "What it can do", onclick: () => session.look(view => { view.tab = "summons"; })}, glyph("paw"), `In the form of ${session.sheet.form.name}`),
+				h("button", {type: "button", title: "What it can do", onclick: () => session.openTab("summons")}, glyph("paw"), `In the form of ${session.sheet.form.name}`),
 				iconButton("close", "Leave the form", change((_, it) => leaveForm(it))),
 			),
 			buffChips(session),

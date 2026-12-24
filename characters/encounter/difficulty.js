@@ -17,10 +17,10 @@ function placeOf (sum, steps) {
 }
 
 function explain (session) {
-	const {fighters, reserve} = session.table;
+	const {fighters, reserve, everyone} = session.table;
 	const it = difficultyOf(fighters);
 	if (!it) return [];
-	const all = reserve.some(({side}) => side === "foe") && difficultyOf([...fighters, ...reserve]);
+	const all = reserve.some(({side}) => side === "foe") && difficultyOf(everyone);
 	const sum = it.xp * it.times;
 	const bar = h("div", {class: "difficulty-bar"}, h("i", {title: "This fight"}), DIFFICULTIES.slice(1).map(([id, name]) => h("span", {}, h("b", {}, name), write(it.budget[id]))));
 	bar.style.setProperty("--at", `${placeOf(sum, DIFFICULTIES.slice(1).map(([id]) => it.budget[id])) * 100}%`);

@@ -1,7 +1,7 @@
 import {Session} from "../session.js";
 import {buildEncounter} from "../model/encounter/build.js";
 import {describeCreature} from "../texts.js";
-import {hideToast, logError, toast} from "../../tools/shared/dom.js";
+import {hideToast, logError} from "../../tools/shared/dom.js";
 import {layout} from "./layout.js";
 import {keepHarmless} from "../model/encounter/log.js";
 import {newEncounter} from "../model/encounter/encounter.js";
@@ -62,14 +62,14 @@ export class EncounterSession extends Session {
 	fighter (id) { return [...this.table.turns, ...this.table.reserve].find(it => it.id === id) ?? null; }
 	/** The one that the DM looks at. */
 	get shown () {
-		const {fighters, reserve} = this.table;
-		return this.fighter(this.ui.shown) ?? [...fighters, ...reserve].find(it => !it.hero) ?? fighters[0] ?? null;
+		const {fighters, everyone} = this.table;
+		return this.fighter(this.ui.shown) ?? everyone.find(it => !it.hero) ?? fighters[0] ?? null;
 	}
 
-	/** Say what was done, with a way back as long as nothing else changes: turns go by fast. */
-	offerUndo (txt, ...actions) {
+	/** The way back is there as long as nothing else changes: turns go by fast. */
+	offerUndo (text, ...actions) {
 		this.#offered = this.mark;
-		toast(txt, ["Undo", () => this.undo()], ...actions);
+		super.offerUndo(text, ...actions);
 	}
 	#offered = null;
 	endOffer () {
@@ -78,6 +78,11 @@ export class EncounterSession extends Session {
 		hideToast();
 	}
 
+	/** Back to the list, on a phone. */
+	close () {
+		this.ui.isOpen = false;
+		this.show();
+	}
 	/** Show one of them. The lair is in the stat block of who lives there. */
 	open (id) {
 		const {of} = this.fighter(id) ?? {};

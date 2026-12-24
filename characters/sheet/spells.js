@@ -6,10 +6,10 @@ import {checkButton, diceButton, rollAmount, rollTotal} from "../rolls.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
 import {drawChoice, toggle} from "../creator/choice.js";
 import {goBack, showDetails, showEntry, showNumber} from "../details.js";
-import {h, icon, menuButton, toast} from "../../tools/shared/dom.js";
+import {h, icon, menuButton} from "../../tools/shared/dom.js";
 import {describeCost, drawBar, isInCombat, use} from "./use.js";
 import {ABILITY_NAMES, spellLevelName} from "../model/rules.js";
-import {drawPips, drawStepper, pAskLeft} from "../uses.js";
+import {drawPips, drawStepper, drawUses, pAskLeft} from "../uses.js";
 import {bonusesOn, costOf, readSpellDice} from "../model/spellcasting.js";
 import {refOf} from "../model/character.js";
 import {showBrowser} from "../browse.js";
@@ -44,6 +44,11 @@ const costText = ({cost}) => describeCost({name: "point", amount: cost});
 /** The dice of a spell cast by a source, with a slot of a level, and what features add to it. */
 export const diceOf = ({sheet, books}, {ent, level}, source, slotLevel = level) => readSpellDice(ent, sheet.level, sheet.abilities[source.ability].mod, slotLevel, bonusesOn(sheet.spellcasting, source, ent, books));
 
+/** The damage or healing of a spell, as something to roll next. */
+const rollSpell = (session, {name}, {dice, type}, isCritical = false) => rollAmount(session, name, dice, {type, isCritical});
+/** What can follow a hit. */
+const afterHit = (session, ent, dice) => dice && !dice.isHealing ? {label: "Damage", fn: isCritical => rollSpell(session, ent, dice, isCritical)} : null;
+
 function cast (session, spell, source, {slot, use: own, isRitual}) {
 	const {ent} = spell;
 	const {state} = session.character;
@@ -58,16 +63,14 @@ function cast (session, spell, source, {slot, use: own, isRitual}) {
 		if (isSelf) start(it, buffs[0]);
 	});
 	const dice = diceOf(session, spell, source, slot?.level);
-	const rollDamage = isCritical => rollAmount(session, ent.name, dice.dice, {type: dice.type, isCritical});
 	const summons = summonWith(session, {ent, source, level: slot?.level ?? spell.level});
-	toast(
+	session.offerUndo(
 		[`You cast ${ent.name}.`, spent && `${spent} spent.`, isConcentration && before && before !== ent.name && `Concentration on ${before} ends.`].filter(Boolean).join(" "),
-		["Undo", () => session.undo()],
 		!isSelf && !!buffs.length && ["Buff yourself", () => buffs.length > 1 || buffs[0].pick ? showBuffs(session, {search: buffs[0].spell ?? ent.name, isMine: true}) : session.change(it => start(it, buffs[0]))],
 		!!summons && !summons.isMain && ["Summon", summons.open],
-		!!dice && !ent.spellAttack && !session.isRollOff && [`Roll ${dice.dice}`, () => rollDamage(false)],
+		!!dice && !ent.spellAttack && !session.isRollOff && [`Roll ${dice.dice}`, () => rollSpell(session, ent, dice)],
 	);
-	if (ent.spellAttack?.length && !session.isRollOff) rollTotal(session, ent.name, source.attack, {next: dice && !dice.isHealing ? {label: "Damage", fn: rollDamage} : null});
+	if (ent.spellAttack?.length && !session.isRollOff) rollTotal(session, ent.name, source.attack, {next: afterHit(session, ent, dice)});
 	if (summons?.isMain) summons.open();
 }
 
@@ -90,7 +93,6 @@ export function drawSpellRow (session, spell, source, {isShort = false, prepared
 	const dice = diceOf(session, spell, source);
 	const isReady = spell.isPrepared !== false;
 	const abilityId = Object.keys(ABILITY_NAMES).find(id => ABILITY_NAMES[id].toLowerCase() === save);
-	const next = dice && !dice.isHealing ? {label: "Damage", fn: isCritical => rollAmount(session, ent.name, dice.dice, {type: dice.type, isCritical})} : null;
 	const open = () => showEntry("spell", ent, {before: mode === "added" && h("button", {type: "button",
 		class: "button",
 		onclick: () => {
@@ -104,12 +106,12 @@ export function drawSpellRow (session, spell, source, {isShort = false, prepared
 			h("span", {class: "line-name"}, ent.name, h("small", {class: "use-marks"}, spellMarks(short, {isWithTime: !isShort}), [isShort && (spell.level ? spellLevelName(spell.level) : "Cantrip"), short.range, mode === "added" && "Added by you"].filter(Boolean).join(" · "))),
 		),
 		h("span", {class: "spell-numbers"},
-			!!ent.spellAttack?.length && checkButton(session, ent.name, it => (it.spellcasting.sources.find(({id}) => id === source.id) ?? source).attack, {next}),
+			!!ent.spellAttack?.length && checkButton(session, ent.name, it => (it.spellcasting.sources.find(({id}) => id === source.id) ?? source).attack, {next: afterHit(session, ent, dice)}),
 			!!save && colored(h("span", {class: "save-chip", title: `The target makes a ${ABILITY_NAMES[abilityId]} save against ${source.dc.value}`}, abilityId.toUpperCase(), h("b", {}, source.dc.value)), "ability", ABILITY_NAMES[abilityId]),
 			dice?.times > 1 && h("small", {class: "times", title: `${dice.times} times, each with a roll of its own`}, `${dice.times} ×`),
 			!!dice && diceButton(session, ent.name, dice.dice, dice),
 		),
-		!!use?.id && drawPips(use.max, session.character.state.uses[use.id] ?? 0, count => session.change(({state}) => { if (count) state.uses[use.id] = count; else delete state.uses[use.id]; }), ent.name),
+		!!use?.id && drawUses({...use, name: ent.name}, session),
 		isReady || short.isRitual ? castButton(session, spell, source) : null,
 	);
 }

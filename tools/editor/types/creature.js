@@ -1,8 +1,8 @@
 import {
 	CUSTOM, FormError, asList, blocks, choice, clone, combo, field, group, hasOnly, integer, isObject, isSame, list, parseNumber, part, setKey, text,
 } from "../fields.js";
-import {ABILITIES, ALIGNMENTS, CONDITIONS, CREATURE_TYPES, DAMAGE_TYPES, SIZES, SKILLS, SKILL_OPTIONS, titled} from "./options.js";
-import {filter, loreSection, makeType, nameField, section, toOwn} from "./base.js";
+import {ABILITIES, ALIGNMENTS, CREATURE_TYPES, DAMAGE_TYPES, SIZES, SKILLS, SKILL_OPTIONS, titled} from "./options.js";
+import {conditionList, damageList, filter, loreSection, makeType, nameField, section, toOwn} from "./base.js";
 
 const TYPE_TAGS = [
 	"any race", "human", "elf", "dwarf", "halfling", "gnome", "half-elf", "half-orc", "orc", "tiefling", "dragonborn", "goblinoid", "gnoll", "kobold", "lizardfolk", "yuan-ti", "gith",
@@ -318,8 +318,8 @@ export const creature = makeType({
 		section("Defenses", [
 			resist,
 			field("immune", "Immunities", list([...DAMAGE_TYPES, [nonmagical("immune"), NONMAGICAL_LABEL]]), {symbols: "damage", isWide: true}),
-			field("vulnerable", "Vulnerabilities", list(DAMAGE_TYPES), {symbols: "damage", isWide: true}),
-			field("conditionImmune", "Condition immunities", list(CONDITIONS), {symbols: "condition", isWide: true}),
+			damageList("vulnerable", "Vulnerabilities"),
+			conditionList("conditionImmune", "Condition immunities"),
 		]),
 		section("Traits and actions", [...BLOCKS.map(([id, label]) => blocks(id, label)), spellLists], {layout: "tabs"}),
 		section("Environment", [environment], {isFolded: true}),

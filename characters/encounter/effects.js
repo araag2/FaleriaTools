@@ -1,7 +1,7 @@
 import {ABILITIES, ABILITY_NAMES, CONDITIONS, sentence} from "../model/rules.js";
 import {addEffect, answer, changeEffect, concentrationOf, effectsOf, endEffect, findEffect, labelOf, takeEffect} from "../model/encounter/effects.js";
 import {bubble, h, icon, toast} from "../../tools/shared/dom.js";
-import {colorField, paint} from "../looks.js";
+import {colorField, effectChip, paint} from "../looks.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
 import {describeRounds, roundsOf} from "../model/lasting.js";
 import {fill, glyph, signed} from "../view.js";
@@ -14,7 +14,6 @@ import {shortSpell} from "../texts.js";
 
 /** Conditions, spells and tags: the chips that show them, the small boxes to put them on and change them, and the saves that they ask for. */
 
-const everyone = ({table: {fighters, reserve}}) => [...fighters, ...reserve];
 const nameOf = (session, id) => session.fighter(id)?.name ?? "somebody";
 const tell = news => { if (news.length) toast(news.join(" ")); };
 
@@ -32,16 +31,12 @@ export const chipsOf = ({encounter}, id) => effectsOf(encounter, id).map(it => (
 	isHeld: it.isConcentration && it.from === id, // it concentrates on it
 }));
 
-function drawChip (session, fighterId, {id, kind, sign, name, color, note, left, isHeld}) {
-	const title = [isHeld ? `Concentrating on ${name}` : name, left && `${describeRounds(left)} left`, note].filter(Boolean).join(" · ");
-	const el = h("button", {"type": "button", "class": `effect is-${kind}`, title, "data-key": `${fighterId}/effect/${id}`, "onclick": evt => openEffect(session, id, fighterId, evt.currentTarget)},
-		isHeld ? symbol("use", "concentration") : kind === "condition" ? symbol("condition", sign) : null,
-		name,
-		!!left && h("small", {}, left),
-	);
-	if (kind === "tag") return paint(el, color);
-	return isHeld ? colored(el, "use", "concentration") : colored(el, "condition", sign);
-}
+const drawChip = (session, fighterId, it) => effectChip("button", it, {
+	"notes": [it.left && `${describeRounds(it.left)} left`, it.note],
+	"type": "button",
+	"data-key": `${fighterId}/effect/${it.id}`,
+	"onclick": evt => openEffect(session, it.id, fighterId, evt.currentTarget),
+}, !!it.left && h("small", {}, it.left));
 export const drawChips = (session, fighterId, chips) => chips.map(it => drawChip(session, fighterId, it));
 
 /* ----- Saves that they ask for ----- */
@@ -178,7 +173,7 @@ function openEffect (session, id, fighterId, anchor) {
 			return el;
 		};
 		const line = (label, ...content) => h("div", {class: "effect-line"}, h("span", {class: "label"}, label), h("div", {}, content));
-		const fighters = everyone(session).map(one => [one.id, one.name]);
+		const fighters = session.table.everyone.map(one => [one.id, one.name]);
 		const {until, save} = it;
 		const lasts = until && !DURATIONS.some(([left]) => left === until.left) ? [...DURATIONS, [until.left, describeRounds(until.left)]].sort(([a], [b]) => (a ?? 0) - (b ?? 0)) : DURATIONS;
 		const spell = it.kind === "effect" && spellsNamed(session.books, name => name === it.name)[0];

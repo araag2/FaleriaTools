@@ -1,7 +1,7 @@
 import {h, iconButton} from "../../tools/shared/dom.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
 import {ABILITIES, ABILITY_NAMES, POINTS, STANDARD_ARRAY, isBonusPossible, modifier, pointsSpent, requirementsOf} from "../model/rules.js";
-import {signed} from "../view.js";
+import {segments, signed} from "../view.js";
 
 /** The stats: point buy or the standard array, and the bonus of +2 and +1, or three times +1. */
 
@@ -72,8 +72,8 @@ export function drawStats (session) {
 	const problems = sheet.warnings.filter(it => it.step === "stats" && !it.isOpen);
 	return [
 		h("div", {class: "stats-bar"},
-			h("div", {class: "segments", role: "tablist"}, METHODS.map(([to, label]) => h("button", {type: "button", role: "tab", ariaSelected: `${to === method}`, onclick: () => setMethod(to)}, label))),
-			method === "points" && h("div", {class: `points ${left ? "is-open" : ""}`}, h("b", {}, spent === null ? "?" : left), " of 27 points left"),
+			segments(METHODS, method, setMethod, {key: "method"}),
+			method === "points" && h("div", {class: `points ${left ? "is-open" : ""}`}, h("b", {}, spent === null ? "?" : left), ` of ${POINTS} points left`),
 		),
 		h("div", {class: "stats"}, ABILITIES.map(card)),
 		h("p", {class: isBonusOpen ? "bonus-line is-open" : "bonus-line"}, h("strong", {}, "Your bonus: "), given.length ? given.join(", ") : "", isBonusOpen && `${given.length ? ". " : ""}Give +2 to one and +1 to another, or +1 to three.`),

@@ -1,7 +1,7 @@
 import {classesOf, refOf, subclassRef} from "./character.js";
 import {matchesWeapon} from "./equipment.js";
 import {featureRules, rulesAt} from "./feature-rules.js";
-import {ABILITIES, ABILITY_NAMES, SKILLS, TOOLS, atLevel, firstLevel, sentence} from "./rules.js";
+import {ABILITIES, ABILITY_NAMES, DEFENSES, SENSES, SKILLS, TOOLS, atLevel, firstLevel, sentence} from "./rules.js";
 
 /**
  * Reads what a character is made of: the features it has, what those give, and every choice there is to make.
@@ -25,8 +25,6 @@ const isRef = val => val.includes("|");
 const PROFICIENCIES = {skillProficiencies: "skill", toolProficiencies: "tool", languageProficiencies: "language", armorProficiencies: "armor", weaponProficiencies: "weapon", savingThrowProficiencies: "save"};
 const KIND_LABELS = {skill: "Skills", tool: "Tools", language: "Languages", armor: "Armor", weapon: "Weapons", save: "Saving throws", expertise: "Expertise"};
 const ANY_LABELS = {anyArtisansTool: "Artisan's tools", anyGamingSet: "Gaming set", anyMusicalInstrument: "Musical instrument", anyProficientSkill: "Expertise", anyProficientTool: "Expertise"};
-const DEFENSES = ["resist", "immune", "vulnerable", "conditionImmune"];
-const SENSES = ["darkvision", "blindsight", "tremorsense", "truesight"];
 
 /** The rules of a feature that the rest of the app reads from it (see feature-rules.js). */
 const KEPT_RULES = ["bonuses", "uses", "weapons", "unarmed", "isSwitch", "lasts", "group", "isOffHandFull", "pool", "roll", "attacks", "bonusAttack", "marks", "infusion", "infuses", "infusesMore", "gives", "recover", "freeCast", "asBonus", "masters", "form", "formMore", "isReliable", "asks", "again", "atInitiative", "extendsDarkvision", "swapsFreely"];

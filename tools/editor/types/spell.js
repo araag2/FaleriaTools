@@ -1,6 +1,6 @@
-import {CONDITIONS, DAMAGE_TYPES, titled} from "./options.js";
+import {titled} from "./options.js";
 import {CUSTOM, FormError, choice, clone, combo, field, group, hasOnly, integer, isObject, isSame, list, number, parseNumber, part, setKey, text} from "../fields.js";
-import {description, filter, loreSection, makeType, nameField, section} from "./base.js";
+import {conditionList, damageList, description, filter, loreSection, makeType, nameField, section} from "./base.js";
 import {entriesToText, textToEntries} from "../../shared/text.js";
 
 const CLASS_LISTS = "data/generated/gendata-spell-source-lookup.json";
@@ -217,8 +217,8 @@ export const spell = makeType({
 		]),
 		section("Description", [description("", {isWide: true}), {...higher, isWide: true}]),
 		section("Search filters", [
-			field("damageInflict", "Damage it deals", list(DAMAGE_TYPES), {symbols: "damage", isWide: true}),
-			field("conditionInflict", "Conditions it causes", list(CONDITIONS), {symbols: "condition", isWide: true}),
+			damageList("damageInflict", "Damage it deals"),
+			conditionList("conditionInflict", "Conditions it causes"),
 			field("savingThrow", "Saving throws", list(SAVES), {symbols: "ability", isWide: true}),
 		], {isFolded: true, hint: "What the filters on the Spells page find it by."}),
 		loreSection,

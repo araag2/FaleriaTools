@@ -33,7 +33,7 @@ export function drawPicker (session, {kind, current, pick, intro = () => null, d
 			? [
 				h("header", {class: "entity-head"},
 					h("div", {}, h("h2", {}, ent.name), h("p", {class: "hint"}, bookName(ent.source))),
-					h("button", {type: "button", class: "button change", onclick: () => { state.isBrowsing = true; session.onChange({isTyping: false}); }}, "Change"),
+					h("button", {type: "button", class: "button change", onclick: () => { state.isBrowsing = true; session.show(); }}, "Change"),
 					linkButton(pageOf(kind, ent)),
 				),
 				intro(ent),

@@ -2,10 +2,13 @@
 
 const PART = /([+\-−]?)\s*(?:(\d*)d(\d+)|(\d+))/g;
 
+/** A text of the books with only the words of its links: "{@dice 1d6 + 4}" is "1d6 + 4". */
+export const withoutTags = txt => `${txt}`.replace(/\{@\w+ ([^|}]*)[^}]*\}/g, "$1");
+
 /** {dice: [{count, faces, sign}], plus} */
 export function readDice (txt) {
 	const out = {dice: [], plus: 0};
-	for (const [, sign, count, faces, number] of `${txt}`.replace(/\{@\w+ ([^|}]*)[^}]*\}/g, "$1").matchAll(PART)) {
+	for (const [, sign, count, faces, number] of withoutTags(txt).matchAll(PART)) {
 		const by = sign && sign !== "+" ? -1 : 1;
 		if (faces) out.dice.push({count: Number(count || 1), faces: Number(faces), sign: by});
 		else out.plus += by * Number(number);

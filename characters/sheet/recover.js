@@ -2,7 +2,7 @@ import {POINT_COSTS, spellLevelName} from "../model/rules.js";
 import {POINTS_ID} from "../model/spellcasting.js";
 import {drawStepper} from "../uses.js";
 import {goBack, showDetails} from "../details.js";
-import {h, toast} from "../../tools/shared/dom.js";
+import {h} from "../../tools/shared/dom.js";
 import {leftOf, pointsFromSlot, recoverSlot, slotFromPoints, spend, spentSlots} from "../model/play.js";
 import {describeCost, use, useFeature} from "./use.js";
 
@@ -43,7 +43,7 @@ export function showRecovery (session, feature) {
 					useFeature(session, feature, it => {
 						for (const [level, count] of picked) for (let i = 0; i < count; i++) if (points) spend(it, session.sheet, POINTS_ID, -POINT_COSTS[level]); else recoverSlot(it, level);
 					});
-					toast(`${feature.name}: ${points ? "your points are" : "the slots are"} back.`, ["Undo", () => session.undo()]);
+					session.offerUndo(`${feature.name}: ${points ? "your points are" : "the slots are"} back.`);
 				}}, "Get them back"),
 		);
 	};

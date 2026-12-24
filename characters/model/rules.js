@@ -4,6 +4,9 @@ export const sentence = txt => txt ? txt[0].toUpperCase() + txt.slice(1) : txt;
 
 export const ABILITIES = [["str", "Strength"], ["dex", "Dexterity"], ["con", "Constitution"], ["int", "Intelligence"], ["wis", "Wisdom"], ["cha", "Charisma"]];
 export const ABILITY_NAMES = Object.fromEntries(ABILITIES);
+/** The keys with which the books say what someone resists, and what it can sense. */
+export const DEFENSES = ["resist", "immune", "vulnerable", "conditionImmune"];
+export const SENSES = ["darkvision", "blindsight", "tremorsense", "truesight"];
 /** Without exhaustion, which has levels. */
 export const CONDITIONS = ["blinded", "charmed", "deafened", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"];
 
@@ -100,3 +103,5 @@ export function requirementsOf (ent) {
 	const {or = primary.length > 1 ? primary : [], ...all} = ent.multiclassing?.requirements ?? (primary.length === 1 ? primary[0] : {});
 	return [...toPairs(all).map(pair => [pair]), ...(or.length ? [or.flatMap(toPairs)] : [])];
 }
+/** "Dexterity 13 and Wisdom 13": what it takes to have a class next to another one. */
+export const describeRequirements = ent => requirementsOf(ent).map(group => group.map(([id, score]) => `${ABILITY_NAMES[id]} ${score}`).join(" or ")).join(" and ");

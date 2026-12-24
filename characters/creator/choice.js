@@ -1,8 +1,9 @@
 import {h, icon, iconButton, pAskText, toast} from "../../tools/shared/dom.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
 import {ABILITIES, ABILITY_NAMES, sentence, spellLevelName} from "../model/rules.js";
-import {bookShort, entriesOf, factsOf, pageOf, schoolOf, shortSpell, toText} from "../texts.js";
-import {factList, linkButton, searchInput, segments} from "../view.js";
+import {bookShort, pageOf, schoolOf, shortSpell} from "../texts.js";
+import {entryText} from "../details.js";
+import {linkButton, searchInput, segments} from "../view.js";
 import {spellMarks} from "../marks.js";
 
 /**
@@ -59,14 +60,16 @@ function elsewhere (choice, session, value) {
 	return all.length > (isPicked ? 1 : 0) ? (all.find(it => it.from !== choice.from) ?? all[0]).from : null;
 }
 
+/** The options, and what the player picked or added besides those. */
+const withAdded = ({picked}, options) => [...options, ...picked.filter(it => !options.some(({value}) => value === it)).map(it => ({value: it, label: sentence(splitValue(it)[1])}))];
+
 function drawChips (choice, session, options) {
 	const {id, picked, count} = choice;
 	const isFull = count > 1 && picked.length >= count;
-	const added = picked.filter(it => !options.some(option => option.value === it)).map(it => ({value: it, label: sentence(splitValue(it)[1])}));
 	const doubles = picked.map(it => [it, elsewhere(choice, session, it)]).filter(([, from]) => from);
 	return [
 		h("div", {class: "chips"},
-			[...options, ...added].map(({value, label}) => {
+			withAdded(choice, options).map(({value, label}) => {
 				const isPicked = picked.includes(value);
 				const from = isPicked ? null : elsewhere(choice, session, value);
 				const sign = symbol(...symbolFor(value));
@@ -91,9 +94,8 @@ const otherButton = (choice, session) => h("button", {
 /** Many names: a dropdown for each. */
 function drawNames (choice, session, options) {
 	const {picked, count} = choice;
-	const names = [...options, ...picked.filter(it => !options.some(option => option.value === it)).map(it => ({value: it, label: sentence(splitValue(it)[1])}))];
 	return [
-		drawSelects(choice, session, names.map(it => ({...it, note: picked.includes(it.value) ? "" : elsewhere(choice, session, it.value) ? " (you have it)" : ""})), {isOnce: true}),
+		drawSelects(choice, session, withAdded(choice, options).map(it => ({...it, note: picked.includes(it.value) ? "" : elsewhere(choice, session, it.value) ? " (you have it)" : ""})), {isOnce: true}),
 		choice.allowsOther && picked.length < count && otherButton(choice, session),
 	];
 }
@@ -109,7 +111,7 @@ function drawIncrease (choice, session, options) {
 	const setHow = how => {
 		ui[key] = how;
 		if (picked.length) session.pick(id, []);
-		else session.onChange({isTyping: false});
+		else session.show();
 	};
 	const stat = ([ability, name]) => {
 		const {score, max} = sheet.abilities[ability];
@@ -147,7 +149,7 @@ const drawSets = (choice, session, options) => h("div", {class: "sets"}, options
 
 /* ----- Rows with a text ----- */
 
-const PAGE_KINDS = {optionalfeature: "optionalfeature", feat: "feat", spell: "spell", subclass: "subclass"};
+const WITH_PAGE = ["optionalfeature", "feat", "spell", "subclass"];
 
 function drawRows (choice, session, options) {
 	const {id, picked, count, kind} = choice;
@@ -164,9 +166,9 @@ function drawRows (choice, session, options) {
 		const info = kind === "spell" ? drawSpellInfo(ent) : note ?? (isLong && ent.source ? bookShort(ent.source) : "");
 		const main = h("button", {type: "button", class: "option-main", ariaPressed: `${isPicked}`, "data-key": `${id}/${value}`, onclick: () => { ui.isBrowsing &&= !canToggle(ui.choice, value); toggle(ui.choice, session, value); }}, h("span", {class: "mark"}, icon("check")), h("span", {class: "option-name"}, label), h("span", {class: "option-info"}, info));
 		const el = h("div", {class: `option-row ${isPicked ? "is-picked" : ""} ${isUnmet ? "is-unmet" : ""}`, "data-name": label.toLowerCase()}, main);
-		const text = () => h("div", {class: "option-text"}, factList(factsOf(kind, ent)), toText(entriesOf(ent)), ent.entriesHigherLevel && toText(ent.entriesHigherLevel));
+		const text = () => h("div", {class: "option-text"}, entryText(kind, ent));
 		// A feature that has no page of its own is on the page of its class
-		const href = pageOf(PAGE_KINDS[ent.__prop] ?? kind, ent) ?? (ent.className ? pageOf("class", {name: ent.className, source: ent.classSource}) : null);
+		const href = pageOf(WITH_PAGE.includes(ent.__prop) ? ent.__prop : kind, ent) ?? (ent.className ? pageOf("class", {name: ent.className, source: ent.classSource}) : null);
 		el.append(linkButton(href) || "");
 		if (isOpen) el.append(text());
 		if (!(isPicked && count === 1)) {
@@ -190,7 +192,7 @@ function drawRows (choice, session, options) {
 	};
 
 	const chosen = options.filter(it => picked.includes(it.value));
-	if (!isListShown) return h("div", {class: "option-rows"}, chosen.map(row), h("button", {type: "button", class: "text-button", onclick: () => { ui.isBrowsing = true; session.onChange({isTyping: false}); }}, "Change"));
+	if (!isListShown) return h("div", {class: "option-rows"}, chosen.map(row), h("button", {type: "button", class: "text-button", onclick: () => { ui.isBrowsing = true; session.show(); }}, "Change"));
 	if (!isLong) return h("div", {class: "option-rows"}, options.map(row));
 
 	// The picked ones stay on top; the others can be searched

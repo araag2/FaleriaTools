@@ -11,7 +11,6 @@ import {describeEntries, pAskImport} from "./import.js";
 import {drawForm} from "./widgets.js";
 import {getBase} from "./copies.js";
 import {getBookActions} from "./book-actions.js";
-import {getType} from "./types/index.js";
 import {h, icon, iconButton, logError, menuButton, pAsk, pConfirm, pTell, toast} from "../shared/dom.js";
 import {pAskBook, pAskCopy, pPickSource} from "./pickers.js";
 import {themeButton} from "../shared/theme.js";
@@ -230,12 +229,12 @@ const pImport = () => pTry("Can't import this", async () => {
 	const answer = await pAskImport({library: state.library, book: state.book});
 	if (!answer) return;
 	const {book, entries, onClash} = answer;
-	const {added, replaced, skipped} = await state.library.pImport(book, entries, onClash);
+	const {added, replaced, skipped, index} = await state.library.pImport(book, entries, onClash);
 	closeEntry();
 	state.list.setScope(book);
 	const parts = [added && `${added} new`, replaced && `${replaced} replaced`, skipped && `${skipped} skipped`].filter(Boolean);
 	toast(`Imported ${describeEntries(entries.map(it => it.type))} into ${book.name}: ${parts.join(", ")}.`);
-	if (entries.length === 1 && !skipped) await pOpenEntry(book, entries[0].type, book.data[entries[0].type.prop].length - 1);
+	if (entries.length === 1 && !skipped) await pOpenEntry(book, entries[0].type, index);
 });
 
 const pSetHidden = (rows, isHidden) => pTry("Can't change this", () => state.hiding.pSetEntries(rows, isHidden));

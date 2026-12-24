@@ -2,7 +2,7 @@
  * FaleriaTools patch script.
  *
  * Re-applies everything FaleriaTools changes in upstream files, on top of a fresh upstream
- * (5etools-mirror-3/5etools-2014-src) checkout. Safe to run more than once.
+ * (5etools-mirror-3/5etools-src) checkout. Safe to run more than once.
  *   1. RULES:  the "5etools" -> "FaleriaTools" branding (regex replacements).
  *   2. HOOKS:  small code insertions that call into our own `js/faleria.js`
  *              (site-wide disabled sources + the "Faleria" source filter group).

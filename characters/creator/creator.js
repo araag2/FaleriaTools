@@ -1,5 +1,5 @@
-import {h, icon, menuButton} from "../../tools/shared/dom.js";
-import {redraw} from "../view.js";
+import {h, icon, iconButton, menuButton} from "../../tools/shared/dom.js";
+import {nameInput, redraw} from "../view.js";
 import {themeButton} from "../../tools/shared/theme.js";
 import {openCount, stepsFor} from "./steps.js";
 import {drawSummary} from "./summary.js";
@@ -10,15 +10,7 @@ export function showCreator (root, session, {step: stepId, go, id}) {
 	const current = () => steps().find(it => it.id === stepId) ?? steps()[0];
 	const open = step => go(id, "create", step);
 
-	const name = h("input", {
-		type: "text",
-		class: "name-input",
-		placeholder: "Name your character",
-		ariaLabel: "Name",
-		value: session.character.name,
-		maxLength: 80,
-		oninput: () => session.change(it => { it.name = name.value; }, {key: "name"}),
-	});
+	const name = nameInput(session, "Name your character");
 	const nav = h("nav", {class: "steps", ariaLabel: "Steps"});
 	const stepMenu = h("div", {class: "step-menu"});
 	const content = h("div", {class: "step-content"});
@@ -52,7 +44,7 @@ export function showCreator (root, session, {step: stepId, go, id}) {
 
 	root.replaceChildren(h("div", {class: "creator"},
 		h("header", {class: "bar"},
-			h("button", {type: "button", class: "icon-button", title: "Your characters", ariaLabel: "Your characters", onclick: () => go()}, icon("back")),
+			iconButton("back", "Your characters", () => go()),
 			name,
 			stepMenu,
 			themeButton(),

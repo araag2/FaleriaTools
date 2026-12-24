@@ -1,12 +1,11 @@
 import * as defaultStore from "./store.js";
-import {asList} from "./fields.js";
+import {asList, isSameText} from "./fields.js";
 import {Copies} from "./copies.js";
 import {allTypes, getType} from "./types/index.js";
 import {getHideRows} from "./config.js";
 
 /** Everything the site knows: the custom books, and the official ones in data/, which are only read when they are needed. */
 
-const isSameText = (a, b) => a.toLowerCase() === b.toLowerCase();
 const {compare} = new Intl.Collator();
 /** What the kinds of official books are called here. All adventures are one kind, and everything else is "Other". */
 const BOOK_KINDS = {"core": "Core rules", "supplement": "Supplements", "supplement-alt": "Supplements", "homecraft": "Supplements", "recipe": "Supplements", "setting": "Settings", "setting-alt": "Settings"};

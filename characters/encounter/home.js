@@ -23,7 +23,7 @@ function drawFolder ({path, name, depth, count}) {
 	const open = () => {
 		setLayout({folder: path});
 		library.ui.isFoldersOpen = false;
-		library.onChange({isTyping: false});
+		library.show();
 	};
 	const isReal = !!path;
 	const el = h("li", {"class": "folder", "style": `--depth: ${depth}`, "data-drop": path === "" ? null : `${FOLDER}${path ?? ""}`},
@@ -55,7 +55,7 @@ function drawFolders () {
 		...folders.length ? [{path: null, name: "In no folder", depth: 0, count: encounters.filter(it => !it.folder).length}] : [],
 	];
 	return [
-		h("button", {"type": "button", "class": "folder-now", "ariaExpanded": `${!!library.ui.isFoldersOpen}`, "data-key": "folders", "onclick": () => { library.ui.isFoldersOpen = !library.ui.isFoldersOpen; library.onChange({isTyping: false}); }}, glyph("folder-open"), all.find(it => it.path === layout.folder)?.name, icon("down")),
+		h("button", {"type": "button", "class": "folder-now", "ariaExpanded": `${!!library.ui.isFoldersOpen}`, "data-key": "folders", "onclick": () => { library.ui.isFoldersOpen = !library.ui.isFoldersOpen; library.show(); }}, glyph("folder-open"), all.find(it => it.path === layout.folder)?.name, icon("down")),
 		h("ul", {class: `folders ${library.ui.isFoldersOpen ? "is-unfolded" : ""}`}, all.map(it => drawFolder(it)),
 			h("li", {}, h("button", {"type": "button", "class": "text-button", "data-key": "folder-add", "onclick": () => pAskFolder(library)}, icon("add"), "New folder")),
 		),
@@ -73,7 +73,7 @@ function drawRow (go, {id, folder, tags, title, isShown, name, when, isElsewhere
 	const open = () => {
 		if (library.ui.selected === id && isShown) return go("encounter", id);
 		library.ui.selected = id;
-		library.onChange({isTyping: false});
+		library.show();
 		if (phone.matches) showPanel(id, go);
 	};
 	const el = h("li", {class: `shelf-row ${isShown ? "is-shown" : ""}`},
@@ -98,7 +98,7 @@ function drawRow (go, {id, folder, tags, title, isShown, name, when, isElsewhere
 /** `rows` is the list itself, which is brought up to date and not drawn again. */
 function drawShelf (rows, found) {
 	const {ui, tags} = library;
-	const again = () => library.onChange({isTyping: false});
+	const again = () => library.show();
 	const toggle = name => {
 		ui.tags = ui.tags.includes(name) ? ui.tags.filter(it => it !== name) : [...ui.tags, name];
 		again();
@@ -136,7 +136,7 @@ export async function pShowEncounters (root, {stores, books, pBooks, go: goTo}) 
 	library ??= new Library({stores, books, pBooks});
 	await library.pRefresh();
 	const go = (...parts) => {
-		if (document.querySelector("dialog[open]")) document.querySelector("dialog[open]").close();
+		document.querySelector("dialog[open]")?.close();
 		goTo(...parts);
 	};
 

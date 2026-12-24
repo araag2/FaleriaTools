@@ -1,4 +1,5 @@
-import {CUSTOM, FormError, blocks, clone, entries, field, hasOnly, isObject, setKey, text} from "../fields.js";
+import {CONDITIONS, DAMAGE_TYPES} from "./options.js";
+import {CUSTOM, FormError, blocks, clone, entries, field, hasOnly, isObject, list, setKey, text} from "../fields.js";
 import {entriesToText, textToEntries} from "../../shared/text.js";
 
 /**
@@ -14,6 +15,10 @@ export const nameField = field("name", "Name", text, {
 		setKey(out, "name", val.trim());
 	},
 });
+
+/** Types of damage, or conditions, such as those that something is immune to. */
+export const damageList = (id, label) => field(id, label, list(DAMAGE_TYPES), {symbols: "damage", isWide: true});
+export const conditionList = (id, label) => field(id, label, list(CONDITIONS), {symbols: "condition", isWide: true});
 
 export const description = (label = "Description", opts = {}) => field("entries", label, entries, opts);
 

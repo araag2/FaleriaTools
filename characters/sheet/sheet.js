@@ -2,7 +2,7 @@ import {drawArrange, dragTab} from "./arrange.js";
 import {drawCards, tabsFor} from "./cards.js";
 import {drawHead, pChangeHitPoints} from "./head.js";
 import {glyph, redraw} from "../view.js";
-import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js";
+import {h, icon, iconButton, menuButton} from "../../tools/shared/dom.js";
 import {addSpells} from "./spells.js";
 import {hitPointsOf} from "../model/play.js";
 import {levelDown} from "../model/levels.js";
@@ -13,7 +13,7 @@ import {themeButton} from "../../tools/shared/theme.js";
 function takeLevelBack (session) {
 	const {level} = session.sheet;
 	session.change(levelDown);
-	toast(`Level ${level} is gone. What you picked for it comes back with it.`, ["Undo", () => session.undo()]);
+	session.offerUndo(`Level ${level} is gone. What you picked for it comes back with it.`);
 }
 
 /** The character sheet: a bar with the tabs, the character's state, and the cards of the open tab. Gives the function that draws it again after a change. */
@@ -35,7 +35,7 @@ export function showSheet (root, session, {go, id}) {
 	const shownTabs = () => tabsFor(session, {isWithHidden: ui.isArranging});
 	const current = () => shownTabs().find(it => it.id === session.character.view.tab) ?? shownTabs()[0];
 	const open = tab => {
-		session.look(view => { view.tab = tab.id; });
+		session.openTab(tab.id);
 		// The cards of another tab start at the top, below the bar
 		const top = head.getBoundingClientRect().bottom + scrollY - bar.offsetHeight;
 		if (scrollY > top) scrollTo(0, top);

@@ -108,7 +108,7 @@ export function drawFighter (session, it, pane) {
 	if (session.ui.editing?.id === id && !isMissing) return drawEditor(session, it);
 	return [
 		h("header", {class: "fighter-head"},
-			iconButton("back", "Back to the list", () => { session.ui.isOpen = false; session.show(); }, {class: "icon-button fighter-back"}),
+			iconButton("back", "Back to the list", () => session.close(), {class: "icon-button fighter-back"}),
 			tokenOf(it, "head"),
 			h("div", {class: "fighter-who"}, h("h2", {}, name, session.table.current?.id === id && h("span", {class: "turn-mark"}, glyph("play"), "Current turn")), h("p", {class: "hint"}, hero ? player || "Player's character" : [kind, isChanged && "changed", isHidden && "hidden from players"].filter(Boolean).join(" · "))),
 			h("div", {class: "fighter-corner"},

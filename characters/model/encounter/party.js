@@ -1,5 +1,5 @@
-import {ABILITIES} from "../rules.js";
-import {newFighter} from "./encounter.js";
+import {ABILITIES, DEFENSES} from "../rules.js";
+import {newDeath, newFighter} from "./encounter.js";
 
 /**
  * The party that the DM plays with, a file of its own that all encounters share: {id, name, members}. A member has numbers, not decisions, as players bring them:
@@ -25,7 +25,6 @@ export function addParty (encounter, party) {
 
 /* ----- From the file of a character ----- */
 
-const DEFENSES = ["resist", "immune", "vulnerable", "conditionImmune"];
 /** What the DM needs of a character, from its sheet. */
 export const memberOf = ({id, name}, {level, ac, hp, initiative, passives, abilities, saves, skills, grants, speeds}) => ({
 	name: name || "Unnamed character",
@@ -53,11 +52,15 @@ export function setMember (party, member) {
 /* ----- Between fights ----- */
 
 /** The party as hurt as `table` has it, for the next fight. */
-export const carryOver = (party, {fighters, reserve}) => ({...party,
+export const carryOver = (party, {everyone}) => ({...party,
 	members: party.members.map(it => {
-		const {damage = it.damage} = [...fighters, ...reserve].find(({hero}) => hero === it.id) ?? {};
+		const {damage = it.damage} = everyone.find(({hero}) => hero === it.id) ?? {};
 		return {...it, damage: Math.min(it.hp, damage)};
 	})});
 export const isHurt = ({members}) => members.some(it => it.damage > 0);
 /** After a long rest */
 export const rested = party => ({...party, members: party.members.map(it => ({...it, damage: 0}))});
+/** The same for the characters of an encounter that isn't being fought. */
+export function restHeroes (encounter) {
+	for (const it of encounter.fighters) if (it.hero) Object.assign(it, {damage: 0, temp: 0, death: newDeath()});
+}

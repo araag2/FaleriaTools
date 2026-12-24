@@ -111,7 +111,7 @@ const wearing = session => wearersOf(session).filter(it => it.isMount || session
 export const companions = {
 	title: "Mounts and companions",
 	isShown: session => !!wearing(session).length,
-	draw: session => wearing(session).map(it => h("div", {class: "part"}, h("h3", {}, h("button", {type: "button", title: "Show it", onclick: () => session.look(view => { view.tab = "summons"; })}, it.name)), drawGear(session, it))),
+	draw: session => wearing(session).map(it => h("div", {class: "part"}, h("h3", {}, h("button", {type: "button", title: "Show it", onclick: () => session.openTab("summons")}, it.name)), drawGear(session, it))),
 };
 
 export const equipment = {

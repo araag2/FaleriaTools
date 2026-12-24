@@ -7,6 +7,10 @@ export const glyph = name => h("i", {class: `fas fa-${name} glyph`, ariaHidden: 
 
 /** "+3", with a real minus sign. */
 export const signed = value => `${value < 0 ? "−" : "+"}${Math.abs(value)}`;
+/** "+ 3", as something added to a number before it. */
+export const added = value => `${value < 0 ? "−" : "+"} ${Math.abs(value)}`;
+/** The other way around: the whole number that is typed, or null if it isn't one. */
+export const readWhole = txt => /^\s*[+\-−]?\d{1,4}\s*$/.test(txt) ? Number(txt.replace("−", "-")) : null;
 
 /** Change a part of the page without losing the user's place: what has a `data-key` gets the focus back, with the cursor where it was. */
 export function keepPlace (el, change) {
@@ -59,6 +63,9 @@ export function portrait (picture, name, props = {}) {
 
 export const factList = facts => facts.length ? h("dl", {class: "facts"}, facts.map(([label, val]) => h("div", {}, h("dt", {}, label), h("dd", {}, val)))) : null;
 
+/** What a number is made of: [[from, value]] */
+export const partList = parts => h("ul", {class: "number-parts"}, parts.map(([from, val]) => h("li", {}, h("span", {}, from), h("b", {}, val))));
+
 /** A name that unfolds. `draw` gives what is in it, once it is shown. */
 export function foldable (name, {note = "", draw, isOpen = false, onToggle = () => {}, ...props}) {
 	const box = h("details", {class: "foldable", open: isOpen, ...props}, h("summary", {}, icon("open"), h("span", {class: "foldable-name"}, name), note && h("small", {}, note)));
@@ -71,8 +78,14 @@ export function foldable (name, {note = "", draw, isOpen = false, onToggle = () 
 /** A link to the page of an entry on the site, in a new tab. */
 export const linkButton = href => href && h("a", {class: "icon-button", href, target: "_blank", rel: "noopener", title: "Open in FaleriaTools", ariaLabel: "Open in FaleriaTools"}, icon("site"));
 
+/** The same for a menu. */
+export const openPage = href => window.open(href, "_blank", "noopener");
+
 /** One of a few: [[id, label]]. `key` tells several of them on a page apart. */
 export const segments = (options, current, pick, {key = "segment"} = {}) => h("div", {class: "segments", role: "tablist"}, options.map(([id, label]) => h("button", {"type": "button", "role": "tab", "ariaSelected": `${id === current}`, "data-key": `${key}/${id}`, "onclick": () => pick(id)}, label)));
+
+/** The name of what is open, to change it in place. */
+export const nameInput = (session, placeholder) => h("input", {type: "text", class: "name-input", placeholder, ariaLabel: "Name", value: session.file.name, maxLength: 80, oninput: evt => session.change(it => { it.name = evt.target.value; }, {key: "name"})});
 
 /** A search above a list. `onSearch` gets what is typed, in lower case. */
 export const searchInput = (placeholder, value, onSearch, props = {}) => h("div", {class: "search"}, icon("search"), h("input", {type: "search", placeholder, ariaLabel: placeholder, value, oninput: evt => onSearch(evt.target.value.trim().toLowerCase()), ...props}));

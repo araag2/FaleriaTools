@@ -32,6 +32,18 @@ export function drawStepper ({value, note = "", key, less, more, labels = ["Less
 	return h("span", {class: "counter"}, step("−", labels[0], less), ask ? h("button", {"type": "button", "class": "count", "title": "Type a number", "data-key": `${key}/ask`, "onclick": ask}, h("b", {}, value)) : h("b", {}, value), note && h("small", {}, note), step("+", labels[1], more));
 }
 
+/** How many of something to add, from 1 up: `el` shows it, `get()` gives it, and `set(1)` starts over. */
+export function makeCounter (key) {
+	const el = h("span", {});
+	let count = 1;
+	const set = to => {
+		count = to;
+		el.replaceChildren(drawStepper({value: count, key, less: count > 1 ? () => set(count - 1) : null, more: () => set(count + 1), labels: ["One less", "One more"]}));
+	};
+	set(1);
+	return {el, set, get: () => count};
+}
+
 /** The points of a feature, an item with charges, or a spell with uses of its own. */
 export const drawUses = (it, session) => drawPips(it.max, session.character.state.uses[it.id] ?? 0, count => session.change(character => setUsed(character, it, count)), it.name);
 

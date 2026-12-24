@@ -1,12 +1,10 @@
-import {glyph} from "./view.js";
+import {glyph, readWhole} from "./view.js";
 import {h, pAsk} from "../tools/shared/dom.js";
 
 /** Hit points, of the character and of the creatures it summoned. */
 
 export const DAMAGE = ["damage", [glyph("droplet"), "Damage"], "danger"];
 export const HEAL = ["heal", [glyph("heart"), "Heal"], "heal"];
-
-const readNumber = txt => /^\s*[+-]?\d{1,4}\s*$/.test(txt) ? Number(txt) : null;
 
 /** Ask for a number and what to do with it: [button, number], or null. Enter is for damage, which happens most. */
 export async function pAskAmount (title, buttons, {more = null} = {}) {
@@ -16,9 +14,9 @@ export async function pAskAmount (title, buttons, {more = null} = {}) {
 		class: "question hp-question",
 		content: h("div", {}, input, more),
 		buttons,
-		check: () => readNumber(input.value) == null ? "Enter a number." : "",
+		check: () => readWhole(input.value) === null ? "Enter a number." : "",
 	});
-	return how && [how, readNumber(input.value)];
+	return how && [how, readWhole(input.value)];
 }
 
 /** `marks` are numbers of hit points at which something happens. */

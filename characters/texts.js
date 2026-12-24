@@ -1,5 +1,6 @@
 import {ABILITY_NAMES, requirementsOf, sentence, spellLevelName} from "./model/rules.js";
 import {colored} from "../tools/shared/symbols.js";
+import {crOf} from "./model/creatures.js";
 import {DAMAGE_TYPES} from "./model/equipment.js";
 import {h} from "../tools/shared/dom.js";
 
@@ -122,7 +123,7 @@ const FACTS = {
 		["Immunities", [damageOf(ent.immune), ent.conditionImmune && plainOf(Parser.getFullCondImm(ent.conditionImmune))].filter(Boolean).join("; ")],
 		["Vulnerabilities", damageOf(ent.vulnerable)],
 		["Languages", joined(ent.languages ?? [])],
-		["Challenge", ent.cr && `${ent.cr.cr ?? ent.cr}`],
+		["Challenge", ent.cr && `${crOf(ent)}`],
 	],
 	item: ent => [
 		["Damage", ent.dmg1 && `${ent.dmg1} ${Parser.dmgTypeToFull(ent.dmgType) ?? ""}`],

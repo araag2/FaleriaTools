@@ -1,5 +1,4 @@
-import {isWeapon, matchesWeapon, ownItems} from "./equipment.js";
-import {splitOff} from "./infusions.js";
+import {isWeapon, matchesWeapon, ownItems, splitOff} from "./equipment.js";
 
 /**
  * Weapons that a feature works with, because the character picked them: a hex weapon, a pact weapon, a bonded weapon.

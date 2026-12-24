@@ -103,7 +103,7 @@ async function pLoadRest () {
 	await pBooks;
 	await books.pLoad("spell", "item");
 	session?.refresh();
-	session?.onChange({isTyping: false});
+	session?.show();
 	keepOnDevice(books);
 }
 

@@ -1,3 +1,4 @@
+import {colored, symbol} from "../tools/shared/symbols.js";
 import {foldable, glyph} from "./view.js";
 import {h} from "../tools/shared/dom.js";
 
@@ -36,6 +37,17 @@ export function paint (el, id) {
 	el.style.setProperty("--hue", hue ?? "");
 	el.style.setProperty("--strength", strength ?? "");
 	return el;
+}
+
+/** A chip for a condition, an effect or a tag of an encounter, in its own color. `notes` are added to its title, and `more` comes after its name. */
+export function effectChip (tag, {kind, sign, name, color, isHeld}, {notes = [], ...props} = {}, ...more) {
+	const el = h(tag, {class: `effect is-${kind}`, title: [isHeld ? `Concentrating on ${name}` : name, ...notes].filter(Boolean).join(" · "), ...props},
+		isHeld ? symbol("use", "concentration") : kind === "condition" && symbol("condition", sign),
+		name,
+		more,
+	);
+	if (kind === "tag") return paint(el, color);
+	return isHeld ? colored(el, "use", "concentration") : colored(el, "condition", sign);
 }
 
 /** An icon that a player picked. A character file can come from someone else, so only those that can be picked count. */

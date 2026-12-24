@@ -1,9 +1,10 @@
-import {addParty, isHurt, memberOf, newMember, newParty, rested, setMember} from "../model/encounter/party.js";
+import {addParty, isHurt, memberOf, newMember, newParty, restHeroes, rested, setMember} from "../model/encounter/party.js";
 import {build} from "../model/build.js";
-import {glyph} from "../view.js";
+import {fileInput} from "../files.js";
+import {glyph, readWhole} from "../view.js";
 import {readCharacter} from "../model/character.js";
 import {goBack, showDetails} from "../details.js";
-import {h, icon, iconButton, menuButton, pTell, toast} from "../../tools/shared/dom.js";
+import {h, icon, iconButton, menuButton} from "../../tools/shared/dom.js";
 import {Session} from "../session.js";
 
 /** The party: the players' characters, with the numbers that the DM needs. It is saved once, for all encounters. */
@@ -61,15 +62,9 @@ export async function showParty (session) {
 		await session.books.pLoad("item", "spell");
 		const members = characters.map(it => memberOf(it, build(it, session.books)));
 		party.change(it => { for (const member of members) setMember(it, member); });
-		toast(`${members.map(it => it.name).join(", ")}: the numbers are in.`, ["Undo", () => party.undo()]);
+		party.offerUndo(`${members.map(it => it.name).join(", ")}: the numbers are in.`);
 	};
-	const files = h("input", {type: "file", accept: ".json,application/json", multiple: true, hidden: true});
-	files.onchange = async () => {
-		const read = [];
-		for (const file of files.files) await session.characters.pReadFile(file).then(it => read.push(it)).catch(e => pTell(`“${file.name}” can't be opened`, e.message));
-		files.value = "";
-		if (read.length) await pAddCharacters(read);
-	};
+	const files = fileInput(file => session.characters.pReadFile(file), pAddCharacters, {isMany: true});
 	const records = await session.characters.pList();
 	const listCharacters = () => [
 		["From a file of a player...", () => files.click()],
@@ -85,7 +80,7 @@ export async function showParty (session) {
 			"title": "Everyone has all hit points again",
 			"onclick": () => {
 				party.change(it => { it.members = rested(it).members; });
-				if (!session.encounter.combat && session.table.fighters.some(it => it.hero && it.damage)) session.change(it => { for (const one of it.fighters) if (one.hero) one.damage = 0; });
+				if (!session.encounter.combat && session.table.everyone.some(it => it.hero && it.damage)) session.change(restHeroes);
 			}}, "Long rest"),
 	);
 	const drawMember = member => h("li", {},
@@ -101,14 +96,15 @@ export async function showParty (session) {
 			"onfocus": evt => { if (isNumber) evt.target.select(); },
 			"oninput": evt => {
 				const {value} = evt.target;
-				if (isNumber && !/^\s*[+-]?\d{1,3}\s*$/.test(value)) return;
-				party.change(it => { it.members.find(({id}) => id === member.id)[key] = isNumber ? Number(value) : value; }, {key: `party/${member.id}/${key}`});
+				const now = isNumber ? readWhole(value) : value;
+				if (now === null) return;
+				party.change(it => { it.members.find(({id}) => id === member.id)[key] = now; }, {key: `party/${member.id}/${key}`});
 			},
 			"onkeydown": evt => { if (evt.key === "Enter" && member === party.file.members.at(-1)) add(); },
 		})),
 		iconButton("remove", `Remove ${member.name || "this one"}`, () => {
 			party.change(it => { it.members = it.members.filter(({id}) => id !== member.id); });
-			toast(`${member.name || "The character"} left the party.`, ["Undo", () => party.undo()]);
+			party.offerUndo(`${member.name || "The character"} left the party.`);
 		}),
 	);
 	showDetails({

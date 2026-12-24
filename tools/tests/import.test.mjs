@@ -56,12 +56,19 @@ test("adding them to a book: replacing, keeping both, or skipping", async () => 
 	const spells = {spell: [{name: "frost", level: 2}, {name: "Ice", level: 3}], subrace: [{name: "High", raceName: "Gnome", raceSource: "PHB"}]};
 	const pImport = async onClash => {
 		const {library} = await Library.pLoad({store});
-		const counts = await library.pImport(library.books[0], parse(spells).entries, onClash);
+		const {index, ...counts} = await library.pImport(library.books[0], parse(spells).entries, onClash);
+		assert.equal(index, 1, "the last one is the subrace");
 		return [counts, library.books[0].data.spell.map(it => `${it.name} ${it.level}`), library.books[0].data.subrace.length];
 	};
 	assert.deepEqual(await pImport("replace"), [{added: 2, replaced: 1, skipped: 0}, ["frost 2", "Ice 3"], 2]);
 	assert.deepEqual(await pImport("skip"), [{added: 2, replaced: 0, skipped: 1}, ["Frost 1", "Ice 3"], 2]);
 	assert.deepEqual(await pImport("rename"), [{added: 3, replaced: 0, skipped: 0}, ["Frost 1", "frost 2 2", "Ice 3"], 2]);
+
+	const {library} = await Library.pLoad({store});
+	const pImportOne = async (spell, onClash) => (await library.pImport(library.books[0], parse({spell: [spell]}).entries, onClash)).index;
+	assert.equal(await pImportOne({name: "Ice", level: 3}, "replace"), 1);
+	assert.equal(await pImportOne({name: "Frost", level: 9}, "replace"), 0, "where the one before was, not at the end");
+	assert.equal(await pImportOne({name: "Frost", level: 9}, "skip"), null);
 });
 
 test("filters, and what is hidden along with an entry", async () => {

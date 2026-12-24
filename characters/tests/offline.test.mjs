@@ -17,6 +17,14 @@ test("every file for offline use is there", async () => {
 	assert.deepEqual(files.filter(it => !fs.existsSync(it)), []);
 });
 
+test("links to the rules of the books work: their loader needs the site's index of them", () => {
+	for (const page of ["characters/index.html", "tools/editor/preview.html"]) {
+		const html = fs.readFileSync(page, "utf8");
+		const [index, loader] = ["omnidexer", "utils-dataloader"].map(it => html.indexOf(`src="js/${it}.js"`));
+		assert.ok(index > 0 && index < loader, page);
+	}
+});
+
 test("all imports are written so that the worker finds them", () => {
 	const all = fs.readdirSync("characters", {recursive: true}).map(it => `characters/${it.replaceAll("\\", "/")}`).filter(it => it.endsWith(".js") && it !== "characters/offline.js");
 	for (const it of all) {

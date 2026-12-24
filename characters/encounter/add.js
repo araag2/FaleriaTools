@@ -2,13 +2,13 @@ import {TYPES} from "../creature.js";
 import {bookShort, statBlock} from "../texts.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
 import {h, icon, labelled, logError, pAsk, toast} from "../../tools/shared/dom.js";
-import {numberOf, typeOf} from "../model/creatures.js";
+import {crOf, numberOf, typeOf} from "../model/creatures.js";
 import {addCreatures} from "../model/encounter/encounter.js";
-import {drawStepper} from "../uses.js";
+import {makeCounter} from "../uses.js";
 import {goBack} from "../details.js";
 import {join} from "./change.js";
 import {newEntry} from "../model/encounter/monster.js";
-import {segments} from "../view.js";
+import {readWhole, segments} from "../view.js";
 import {sentence} from "../model/rules.js";
 import {showBrowser} from "../browse.js";
 import {startEditing} from "./edit.js";
@@ -16,37 +16,32 @@ import {startEditing} from "./edit.js";
 /** Adding monsters: from the books, or typed in. */
 
 const RATINGS = ["0", "1/8", "1/4", "1/2", ...Array.from({length: 30}, (_, i) => `${i + 1}`)];
-const crOf = ({cr}) => cr?.cr ?? cr;
-
-const readNumber = ({value}) => /^\s*\d{1,4}\s*$/.test(value) ? Number(value) : null;
 
 /** One that isn't in the books: its name and numbers, and whether the DM wants to go on with what it can do. */
 async function pAskOwn () {
 	const name = h("input", {type: "text", placeholder: "Bandit, wall, summoned beast..."});
 	const [hp, ac, initiative] = ["10", "12", "0"].map(value => h("input", {type: "text", inputMode: "numeric", value}));
+	const read = () => {
+		const [hpNow, acNow, bonus] = [hp, ac, initiative].map(it => readWhole(it.value));
+		return hpNow > 0 && acNow !== null && acNow >= 0 && bonus !== null ? {hp: hpNow, ac: acNow, initiative: bonus} : null;
+	};
 	const answer = await pAsk({
 		title: "Make your own",
 		content: h("div", {class: "own-creature"}, labelled("Name", name), labelled("Hit points", hp), labelled("Armor class", ac), labelled("Initiative bonus", initiative)),
 		buttons: [["", "Cancel"], ["more", "Add, and give it attacks"], ["yes", "Add", "main"]],
-		check: () => !name.value.trim() ? "Give it a name." : readNumber(hp) && readNumber(ac) !== null && !Number.isNaN(Number.parseInt(initiative.value)) ? "" : "Hit points, armor class and initiative are numbers.",
+		check: () => !name.value.trim() ? "Give it a name." : read() ? "" : "Hit points, armor class and initiative are numbers.",
 	});
 	if (!answer) return null;
-	return {own: newEntry({name: name.value.trim(), hp: readNumber(hp), ac: readNumber(ac), initiative: Number.parseInt(initiative.value)}), isMore: answer === "more"};
+	return {own: newEntry({name: name.value.trim(), ...read()}), isMore: answer === "more"};
 }
 
 export function showAdd (session) {
 	const {books} = session;
 	let side = "foe";
-	let count = 1;
 	/** Which creatures are there: null while the usual ones load, then "usual", and "loading", "all" or "failed" for the other books. */
 	let state = null;
 
-	const counter = h("span", {});
-	const setCount = to => {
-		count = to;
-		counter.replaceChildren(drawStepper({value: count, key: "add/count", less: count > 1 ? () => setCount(count - 1) : null, more: () => setCount(count + 1), labels: ["One less", "One more"]}));
-	};
-	setCount(1);
+	const counter = makeCounter("add/count");
 	const sides = h("span", {});
 	const setSide = to => {
 		side = to;
@@ -57,9 +52,10 @@ export function showAdd (session) {
 	/** Gives the new ones. */
 	const add = (more, name) => {
 		let added;
+		const count = counter.get();
 		join(session, it => { added = addCreatures(it, {count, ...side === "reserve" ? {isReserve: true} : {side}, ...more}); });
 		session.offerUndo(`${count > 1 ? `${count} × ` : ""}${name} ${side === "reserve" ? "waiting in reserve" : "added"}.`);
-		setCount(1);
+		counter.set(1);
 		return added;
 	};
 	const pAddOwn = async () => {
@@ -102,7 +98,7 @@ export function showAdd (session) {
 		add: ent => add({ref: `${ent.name}|${ent.source}`}, ent.name),
 		top: h("div", {class: "summon-top"},
 			sides,
-			h("span", {class: "summon-count"}, "How many", counter),
+			h("span", {class: "summon-count"}, "How many", counter.el),
 			h("button", {type: "button", class: "text-button", onclick: pAddOwn}, icon("add"), "Make your own"),
 		),
 	});

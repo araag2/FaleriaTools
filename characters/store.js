@@ -9,9 +9,9 @@ import {readCharacter} from "./model/character.js";
 
 /** `read` brings a file up to date, or throws an error for the user if it is something else. */
 const KINDS = {
-	character: {database: "faleria-characters", read: readCharacter, extension: "faleria.json", unnamed: "Character", wrong: "This file isn't a Faleria character."},
-	encounter: {database: "faleria-encounters", read: readEncounter, extension: "encounter.json", unnamed: "Encounter", wrong: "This file isn't a Faleria encounter."},
-	party: {database: "faleria-parties", read: readParty, extension: "party.json", unnamed: "Party", wrong: "This file isn't a Faleria party."},
+	character: {database: "faleria-characters", read: readCharacter, extension: "faleria.json", unnamed: "Character"},
+	encounter: {database: "faleria-encounters", read: readEncounter, extension: "encounter.json", unnamed: "Encounter"},
+	party: {database: "faleria-parties", read: readParty, extension: "party.json", unnamed: "Party"},
 };
 const SAVE_DELAY = 300;
 
@@ -122,12 +122,9 @@ export class Store {
 
 	/** What is in a file of the user. Throws an error for the user if it is something else. */
 	async pReadFile (file) {
-		let json;
-		try {
-			json = JSON.parse(await file.text());
-		} catch {
-			throw new Error(this.#opts.wrong);
-		}
+		const text = await file.text();
+		let json = null; // which is none of them either
+		try { json = JSON.parse(text); } catch { /* `read` says what is wrong */ }
 		return this.#opts.read(json);
 	}
 }

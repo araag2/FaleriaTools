@@ -42,13 +42,16 @@ export function getAttacks ({main = [], off = [], ready = []}, context) {
 	return [...all.filter((it, i) => all.findIndex(other => keyOf(other) === keyOf(it)) === i), getUnarmedStrike(context)];
 }
 
+/** The ability with the highest modifier. */
+const bestOf = ({abilities}, ids) => ids.reduce((best, it) => abilities[it].mod > abilities[best].mod ? it : best);
+
 function getAttack (item, context) {
 	const {sheet, sum, books, grants, prof, most, has, features, isOffHand, isFull} = context;
 	const isRanged = typeOf(item) === "R";
 	const kind = isRanged ? "ranged" : "melee";
 	const special = getSpecial("weapons", context, it => !it.filter || matchesWeapon(item, it.filter));
 	const abilities = [isRanged ? "dex" : "str", ...(hasProperty(item, "F") ? ["dex"] : []), ...item.abilities ?? [], ...special.flatMap(it => it.abilities)];
-	const ability = abilities.reduce((best, it) => sheet.abilities[it].mod > sheet.abilities[best].mod ? it : best);
+	const ability = bestOf(sheet, abilities);
 	const isProficient = item.isProficient || isProficientWith(item, grants, books);
 	const magic = key => Number(item[key] ?? item.bonusWeapon ?? 0);
 	const mod = [ABILITY_NAMES[ability], sheet.abilities[ability].mod];
@@ -85,7 +88,7 @@ function getAttack (item, context) {
 function getUnarmedStrike (context) {
 	const {sheet, sum, prof, most} = context;
 	const special = getSpecial("unarmed", context);
-	const ability = ["str", ...special.flatMap(it => it.abilities)].reduce((best, it) => sheet.abilities[it].mod > sheet.abilities[best].mod ? it : best);
+	const ability = bestOf(sheet, ["str", ...special.flatMap(it => it.abilities)]);
 	const faces = Math.max(0, ...special.map(it => it.faces));
 	const mod = [ABILITY_NAMES[ability], sheet.abilities[ability].mod];
 	const damage = sum(["damage.unarmed", "damage.melee", `damage.melee.${ability}`, "damage"], mod);

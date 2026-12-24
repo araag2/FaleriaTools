@@ -2,6 +2,7 @@ import {HERO_DIE, spendHeroDie} from "./model/play.js";
 import {addResult, isInRound} from "./model/round.js";
 import {build} from "./model/build.js";
 import {rollDice} from "./model/dice.js";
+import {toast} from "../tools/shared/dom.js";
 
 const MAX_UNDO = 50;
 
@@ -69,6 +70,9 @@ export class Session {
 		this.#update({isTyping: false});
 	}
 
+	/** Say what was done, with a way back. */
+	offerUndo (text, ...actions) { toast(text, ["Undo", () => this.undo()], ...actions); }
+
 	#update (how) {
 		this.refresh();
 		this.store.save(this.file, this.result.title);
@@ -90,6 +94,9 @@ export class CharacterSession extends Session {
 	work (character) { return build(character, this.books); }
 	get character () { return this.file; }
 	get sheet () { return this.result; }
+
+	/** Open a tab of the sheet. */
+	openTab (id) { this.look(view => { view.tab = id; }); }
 
 	/** Store what is picked for a choice. */
 	pick (id, values) {

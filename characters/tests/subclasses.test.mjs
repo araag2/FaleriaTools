@@ -2,6 +2,7 @@ import {applyFeature, canUse, enterCombat, isRenewing, leftOf, setUsed, takeForm
 import {make, sheetOf, worn} from "./help.mjs";
 import assert from "node:assert/strict";
 import {books} from "./site.mjs";
+import {endCombat} from "../model/round.js";
 import {readCreature} from "../model/creatures.js";
 import {readSpellDice, bonusesOn} from "../model/spellcasting.js";
 import {test} from "node:test";
@@ -82,6 +83,9 @@ test("battle master: maneuvers roll the die they spend, and Relentless", () => {
 	assert.equal(left(old, "Combat Superiority"), 6);
 	empty(old, "Combat Superiority");
 	assert.equal(canUse(old, sheetOf(old), feature(old, "Precision Attack")), false);
+	enterCombat(old, sheetOf(old));
+	assert.equal(left(old, "Combat Superiority"), 0, "it is the same combat");
+	endCombat(old);
 	enterCombat(old, sheetOf(old));
 	assert.equal(left(old, "Combat Superiority"), 1);
 });

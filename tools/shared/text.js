@@ -4,8 +4,8 @@
 
 const IMAGE_LINE = /^!\[([^\]\n]*)\]\(([^()\s]+)\)$/;
 
-const hasOnly = (obj, keys) => Object.keys(obj).every(k => keys.includes(k));
-const isObject = val => typeof val === "object" && val !== null && !Array.isArray(val);
+export const hasOnly = (obj, keys) => Object.keys(obj).every(k => keys.includes(k));
+export const isObject = val => typeof val === "object" && val !== null && !Array.isArray(val);
 const isPlainText = val => typeof val === "string" && val !== "" && val === val.trim() && !val.includes("\n") && !/^(- |## |!\[)/.test(val);
 
 export const pictureEntry = (url, title = "") => ({type: "image", href: {type: "external", url}, ...(title ? {title} : {})});

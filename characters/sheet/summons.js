@@ -8,14 +8,14 @@ import {applyFeature, leaveForm, takeForm} from "../model/play.js";
 import {canBecome} from "../model/shape.js";
 import {describeRounds, end, roundsOf} from "../model/lasting.js";
 import {ride, riddenBy} from "../model/round.js";
-import {factList, glyph, segments, signed} from "../view.js";
-import {newCreature, readCreature, typeOf} from "../model/creatures.js";
+import {factList, glyph, readWhole, segments, signed} from "../view.js";
+import {crOf, newCreature, readCreature, typeOf} from "../model/creatures.js";
 import {goBack, pShowLink, showDetails, showNumber} from "../details.js";
 import {h, icon, iconButton, logError, menuButton, toast} from "../../tools/shared/dom.js";
 import {rollAmount, rollCheck, rollTotal} from "../rolls.js";
 import {drawGear} from "./equipment.js";
 import {drawGroup, shownFeatures} from "./features.js";
-import {drawStepper} from "../uses.js";
+import {makeCounter} from "../uses.js";
 import {manualFor} from "../books.js";
 import {sentence} from "../model/rules.js";
 import {showBrowser} from "../browse.js";
@@ -62,13 +62,18 @@ async function pPrepare (session, ent, origin) {
 
 /* ----- Bringing them ----- */
 
-const openTab = session => session.look(view => { view.tab = "summons"; });
+/** Tells that it is here, with a way to its tab. */
+const tell = (session, text) => session.offerUndo(text, session.character.view.tab !== "summons" && ["Show", () => session.openTab("summons")]);
+const tellFailed = e => {
+	toast("This creature couldn't be loaded.");
+	logError(e);
+};
 
 /** `origin` is the spell it comes from, if that is still at work. */
 function bring (session, creature, {count = 1, origin = null, isMount = false} = {}) {
 	const spell = origin?.ent;
 	session.change(it => summon(it, creature, {count, isMount, ...spell && {spell: spell.name, left: roundsOf(spell), isMine: shortSpell(spell).isConcentration}}));
-	toast(`${creature.name}${count > 1 ? ` × ${count}` : ""} ${count > 1 ? "are" : "is"} here.`, ["Undo", () => session.undo()], session.character.view.tab !== "summons" && ["Show", () => openTab(session)]);
+	tell(session, `${creature.name}${count > 1 ? ` × ${count} are` : " is"} here.`);
 }
 
 const OWN = "Your spells and features";
@@ -82,8 +87,7 @@ export async function bringNamed (session, name) {
 		const ent = books.creatures({isWithHidden: true}).find(it => it.name === name);
 		if (ent) bring(session, await pPrepare(session, ent, null));
 	} catch (e) {
-		toast("This creature couldn't be loaded.");
-		logError(e);
+		tellFailed(e);
 	}
 }
 
@@ -95,7 +99,7 @@ function become (session, creature, feature) {
 	};
 	if (feature) use(session, {unit: feature.activation, name: feature.name, note: creature.name}, fn);
 	else session.change(fn);
-	toast(`You have the form of ${creature.name} now.`, ["Undo", () => session.undo()], session.character.view.tab !== "summons" && ["Show", () => openTab(session)]);
+	tell(session, `You have the form of ${creature.name} now.`);
 }
 export const showForms = (session, feature) => showSummons(session, {as: "form", feature});
 
@@ -117,18 +121,12 @@ export function showSummons (session, {cast = null, as = cast && isSteed(cast.en
 
 	const origins = [origin, ...originsOf(session)].filter(Boolean).filter((it, i, all) => all.findIndex(other => other.name === it.name) === i);
 	let shown = new Set(books.creatures());
-	let count = 1;
 	let isLoading = true;
-	const counter = h("span", {});
-	const setCount = to => {
-		count = to;
-		counter.replaceChildren(drawStepper({value: count, key: "summon/count", less: count > 1 ? () => setCount(count - 1) : null, more: () => setCount(count + 1), labels: ["One less", "One more"]}));
-	};
-	setCount(1);
+	const counter = makeCounter("summon/count");
 	const start = (creature, from) => {
 		goBack();
 		if (isForm) become(session, creature, feature);
-		else bring(session, creature, {count, origin: from, isMount: isMount || !!creature.isMount});
+		else bring(session, creature, {count: counter.get(), origin: from, isMount: isMount || !!creature.isMount});
 	};
 	let isUsual = () => false;
 	const own = character.creatures.map(it => h("span", {class: "grant"},
@@ -154,7 +152,7 @@ export function showSummons (session, {cast = null, as = cast && isSteed(cast.en
 		],
 		getList: ({isWithHidden, filter}) => books.creatures({isWithHidden: true}).filter(it => (isWithHidden && books.isUsual(it)) || filter === origin?.name || filter === USUAL || shown.has(it) || origins.some(from => isFrom(from, it, shown))),
 		isLoading: () => isLoading,
-		drawInfo: ent => [colored(h("span", {class: "creature-type"}, symbol("creature", typeOf(ent) ?? "")), "creature", typeOf(ent)), !!ent.cr && h("span", {}, `CR ${ent.cr.cr ?? ent.cr}`), h("span", {class: "book"}, bookShort(ent.source))],
+		drawInfo: ent => [colored(h("span", {class: "creature-type"}, symbol("creature", typeOf(ent) ?? "")), "creature", typeOf(ent)), !!ent.cr && h("span", {}, `CR ${crOf(ent)}`), h("span", {class: "book"}, bookShort(ent.source))],
 		drawText: ent => {
 			const box = h("div");
 			pScale(session, ent, origin).then(it => box.append(statBlock(it))).catch(logError);
@@ -163,14 +161,11 @@ export function showSummons (session, {cast = null, as = cast && isSteed(cast.en
 		add: ent => {
 			// Without a spell that was just cast, it belongs to the one the character concentrates on, if that can bring it
 			const from = origin ?? origins.find(it => it.name === session.character.state.concentration && isFrom(it, ent, shown));
-			pPrepare(session, ent, from ?? origins.find(it => isFrom(it, ent, shown))).then(it => start(it, from)).catch(e => {
-				toast("This creature couldn't be loaded.");
-				logError(e);
-			});
+			pPrepare(session, ent, from ?? origins.find(it => isFrom(it, ent, shown))).then(it => start(it, from)).catch(tellFailed);
 		},
 		top: h("div", {class: "summon-top"},
 			feature ? h("p", {class: "hint"}, describeForm(feature.becomes)) : segments(cast ? WAYS.slice(0, 2) : WAYS, as, to => { goBack(); showSummons(session, {cast, as: to}); }),
-			!isForm && h("span", {class: "summon-count"}, "How many", counter),
+			!isForm && h("span", {class: "summon-count"}, "How many", counter.el),
 			!!own.length && !isForm && h("span", {class: "summon-own"}, "Yours", own),
 			!isForm && h("button", {type: "button",
 				class: "text-button",
@@ -217,7 +212,7 @@ function showForm (session, id) {
 		const setDamage = more => it => { it.damage = [{dice: "0", type: null, ...it.damage?.[0], ...more}, ...(it.damage ?? []).slice(1)].filter(own => own.dice); };
 		return h("div", {class: "part-row"},
 			field("name", name, {ariaLabel: "Name", placeholder: "Name", oninput: evt => session.change(it => putIn((part, val) => { part.name = val; })(it, evt.target.value), {key: `summon/${partId}/name`})}),
-			field("hit", hit == null ? "" : signed(hit), {ariaLabel: "To hit", placeholder: "To hit", onchange: evt => session.change(it => putIn(part => { const val = Number.parseInt(evt.target.value.replace("−", "-")); if (Number.isNaN(val)) delete part.hit; else part.hit = val; })(it))}),
+			field("hit", hit == null ? "" : signed(hit), {ariaLabel: "To hit", placeholder: "To hit", onchange: evt => session.change(it => putIn(part => { const val = readWhole(evt.target.value); if (val === null) delete part.hit; else part.hit = val; })(it))}),
 			field("dice", dice ?? "", {ariaLabel: "Damage", placeholder: "1d6 + 2", onchange: evt => session.change(it => putIn(setDamage({dice: evt.target.value.trim()}))(it))}),
 			h("select", {"ariaLabel": "Damage type", "data-key": `summon/${partId}/type`, "onchange": evt => session.change(it => putIn(setDamage({type: DAMAGES[evt.target.selectedIndex][0]}))(it))}, DAMAGES.map(([to, label]) => h("option", {selected: to === (type ?? null)}, label))),
 			iconButton("remove", "Remove", () => change(it => { it.parts = it.parts.filter(part => part.id !== partId); })),
@@ -282,7 +277,7 @@ export function rideOn (session, mount) {
 	const before = riddenBy(session.character);
 	session.change(it => ride(it, session.sheet, mount?.id ?? null));
 	const cost = session.character.state.combat ? " That takes half of your own movement." : "";
-	toast(`${mount ? `You ride ${mount.name}: its speed counts now.` : `You are off ${before.name}.`}${cost}`, ["Undo", () => session.undo()]);
+	session.offerUndo(`${mount ? `You ride ${mount.name}: its speed counts now.` : `You are off ${before.name}.`}${cost}`);
 }
 function rideButton (session, creature) {
 	const isRidden = riddenBy(session.character) === creature;
@@ -294,7 +289,7 @@ function rideButton (session, creature) {
 function dismiss (session, {id, name}) {
 	const hadItems = session.character.items?.some(it => it.wearer === id);
 	session.change(it => end(it, id));
-	toast(`${name} is gone.${hadItems ? " What it had is in your inventory." : ""}`, ["Undo", () => session.undo()]);
+	session.offerUndo(`${name} is gone.${hadItems ? " What it had is in your inventory." : ""}`);
 }
 
 /** One of the creatures: its name if there are several, and its hit points. */

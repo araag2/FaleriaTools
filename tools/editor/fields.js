@@ -1,4 +1,4 @@
-import {entriesToText, textToEntries} from "../shared/text.js";
+import {entriesToText, hasOnly, isObject, textToEntries} from "../shared/text.js";
 
 /**
  * Fields: what a form shows, and how that maps to an entry's JSON. Nothing here touches the page (see widgets.js).
@@ -18,9 +18,10 @@ export class FormError extends Error {}
 
 // ----- Plain JSON helpers -----
 
-export const isObject = val => typeof val === "object" && val !== null && !Array.isArray(val);
+export {hasOnly, isObject};
 export const asList = val => Array.isArray(val) ? val : val == null ? [] : [val];
-export const hasOnly = (obj, keys) => Object.keys(obj).every(k => keys.includes(k));
+/** Whether two names are the same: the site doesn't look at capitals either. */
+export const isSameText = (a, b) => String(a ?? "").toLowerCase() === String(b ?? "").toLowerCase();
 
 export function clone (val) {
 	if (Array.isArray(val)) return val.map(clone);
@@ -54,8 +55,6 @@ export function parseNumber (text, label, {isRequired = false, isInteger = false
 	if (!(isInteger ? /^[+-]?\d+$/ : /^[+-]?(\d+\.?\d*|\.\d+)$/).test(text)) throw new FormError(`"${label}" must be a ${isInteger ? "whole " : ""}number (got "${text}").`);
 	return Number(text);
 }
-
-const isSameText = (a, b) => a.toLowerCase() === b.toLowerCase();
 
 export const text = {
 	widget: "text",

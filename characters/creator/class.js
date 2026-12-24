@@ -1,24 +1,23 @@
 import {MAX_LEVEL, changeClass, rolledLevels, setClassLevel} from "../model/levels.js";
-import {averageOf, requirementsOf} from "../model/rules.js";
+import {averageOf} from "../model/rules.js";
 import {foldable, segments} from "../view.js";
 import {h, icon, iconButton, toast} from "../../tools/shared/dom.js";
 import {drawChoice} from "./choice.js";
 import {drawPicker} from "./entity.js";
 import {rollDice} from "../model/dice.js";
 import {toText} from "../texts.js";
-import {ABILITY_NAMES} from "../model/rules.js";
 import {classesOf} from "../model/character.js";
 
 /** The class step: the classes with their levels, hit points, and level by level what there is to choose and what the character gets. */
 
-export const isOfClass = (cls, id) => id === cls.id || !!id?.startsWith(`${cls.id}/`);
+const isOfClass = (cls, id) => id === cls.id || !!id?.startsWith(`${cls.id}/`);
 
 export function drawClass (session) {
 	const {character, sheet, ui} = session;
 	const all = classesOf(character);
 	const at = Math.min(ui.classAt ?? 0, all.length - 1);
 	const {ref, level} = all[at];
-	const open = i => { ui.classAt = i; session.onChange({isTyping: false}); };
+	const open = i => { ui.classAt = i; session.show(); };
 	const nameOf = it => it ? session.books.get("class", it)?.name ?? it.split("|")[0] : "New class";
 	const add = () => {
 		if (character.levels.length >= MAX_LEVEL) return toast(`Level ${MAX_LEVEL} is the highest.`);
@@ -74,7 +73,7 @@ function drawHitPoints (session, ref) {
 	const setHow = how => {
 		ui[key] = how;
 		if (how === "average") session.change(({levels}) => { for (const {index} of rows) delete levels[index].hp; });
-		else session.onChange({isTyping: false});
+		else session.show();
 	};
 	const open = rows.filter(({row}) => row.hp == null);
 	return h("section", {class: "choice"},
@@ -129,6 +128,3 @@ export function drawFeature ({ui}, feature, isOpenAtFirst) {
 	const open = ui.unfolded ??= new Map();
 	return foldable(feature.name, {draw: () => toText(feature.entries), isOpen: open.get(feature.id) ?? isOpenAtFirst, onToggle: isOpen => { open.set(feature.id, isOpen); }});
 }
-
-/** "Dexterity 13 and Wisdom 13": what it takes to have a class next to another one. */
-export const describeRequirements = ent => requirementsOf(ent).map(group => group.map(([id, score]) => `${ABILITY_NAMES[id]} ${score}`).join(" or ")).join(" and ");

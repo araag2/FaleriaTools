@@ -1,13 +1,11 @@
-import {bookShort, entriesOf, factsOf, pageOf, toText} from "./texts.js";
-import {factList, linkButton, searchInput} from "./view.js";
+import {bookShort, pageOf} from "./texts.js";
+import {linkButton, searchInput} from "./view.js";
 import {h, icon} from "../tools/shared/dom.js";
-import {showDetails} from "./details.js";
+import {entryText, showDetails} from "./details.js";
 
 /** A list of the books to add things from: search, read, and add as many as needed. */
 
 const SHOWN = 60;
-
-const drawEntry = (kind, ent) => [factList(factsOf(kind, ent)), toText(entriesOf(ent)), ent.entriesHigherLevel && toText(ent.entriesHigherLevel)];
 
 /**
  * `getList({isWithHidden})` gives entries, `filters` are [label, test], and `drawInfo(ent)` gives what to show next to a name.
@@ -15,7 +13,7 @@ const drawEntry = (kind, ent) => [factList(factsOf(kind, ent)), toText(entriesOf
  * `add(ent)` adds one, with `label` on its button, and `top` is anything to show above the search. `filter` is the label of the one to start with.
  * While `isLoading()`, the list isn't complete. Gives a function that draws the list again.
  */
-export function showBrowser ({title, kind, getList, filters = [], filter = "", more = [], drawInfo = ent => bookShort(ent.source), drawText = ent => drawEntry(kind, ent), add, label = "Add", hidden = "Also from books that are switched off on the site", top = null, isLoading = () => false}) {
+export function showBrowser ({title, kind, getList, filters = [], filter = "", more = [], drawInfo = ent => bookShort(ent.source), drawText = ent => entryText(kind, ent), add, label = "Add", hidden = "Also from books that are switched off on the site", top = null, isLoading = () => false}) {
 	const state = {search: "", filter, shown: SHOWN, isWithHidden: false};
 	const tests = more.map(() => null);
 	const rows = h("div", {class: "option-rows"});

@@ -1,10 +1,9 @@
-import {colored, symbol} from "../../tools/shared/symbols.js";
 import {fill, glyph, makeRows} from "../view.js";
 import {h, iconButton} from "../../tools/shared/dom.js";
 import {drawHitPointBar} from "../hit-points.js";
 import {isCode, receive} from "../live.js";
 import {isOurPicture} from "../texts.js";
-import {paint} from "../looks.js";
+import {effectChip} from "../looks.js";
 import {readView} from "../model/encounter/player-view.js";
 import {themeButton} from "../../tools/shared/theme.js";
 import {tokenOf} from "./token.js";
@@ -22,12 +21,6 @@ const WAITING = {
 /** The same in short, above what was seen last. */
 const LOST = {connecting: "Connecting again...", away: "Your DM isn't connected at the moment. This is what you saw last.", trouble: "The connection is lost. Trying again..."};
 
-function drawEffect ({kind, sign, name, color, isHeld}) {
-	const el = h("span", {class: `effect is-${kind}`, title: isHeld ? `Concentrating on ${name}` : name}, isHeld ? symbol("use", "concentration") : symbol("condition", sign), name);
-	if (kind === "tag") return paint(el, color);
-	return isHeld ? colored(el, "use", "concentration") : colored(el, "condition", sign);
-}
-
 const drawHp = ({hp, state}) => h("span", {class: "seat-hp"},
 	hp?.left !== undefined && h("span", {}, h("b", {}, hp.left), ` / ${hp.max}`, !!hp.temp && h("em", {title: "Temporary hit points"}, `+${hp.temp}`)),
 	hp && (hp.share === undefined ? drawHitPointBar(hp.left, hp.max) : drawHitPointBar(hp.share, 1)),
@@ -41,7 +34,7 @@ const drawSeat = ({isCurrent, ...it}) => h("li", {class: `seat is-${it.side} ${i
 	h("strong", {}, it.name),
 	it.ac !== null && h("span", {class: "seat-ac", title: "Armor class"}, glyph("shield-halved"), it.ac),
 	drawHp(it),
-	it.effects.length > 0 && h("span", {class: "effects"}, it.effects.map(drawEffect)),
+	it.effects.length > 0 && h("span", {class: "effects"}, it.effects.map(one => effectChip("span", one))),
 );
 
 /** Who comes after the one whose turn it is. */

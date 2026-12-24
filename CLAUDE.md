@@ -20,7 +20,9 @@ If `upstream` is missing or still points to `5etools-2014-src`: `git remote add 
 
 Always push to `origin` (for example `git push origin main`). We have no write access to `upstream`, so its push URL is deliberately invalid.
 
-## Local environment gotchas (Windows, this machine)
+## Local environment gotchas
+
+**macOS:** nothing special. Node 24 is the default there, so leave out `volta run --node 24` and `--engine-strict=false` in the commands below, and write `python3` instead of `python`. The rest of this section is about the Windows machine.
 
 - **The repo path contains `&` (`D&D`).** This breaks npm's cmd.exe shims and lifecycle scripts:
   - Install with `npm ci --ignore-scripts --engine-strict=false`. Plain `npm ci` fails in a postinstall step.
@@ -108,6 +110,7 @@ git merge -s ours main -m "Merge old main (superseded by upstream vX.Y.Z sync)" 
 git checkout main && git merge --ff-only sync/upstream-vX.Y.Z
 ```
 
+- Before the tests, install the packages again if `package-lock.json` changed (see "Install deps"). With older ones, linting fails because `lint-js.js` is missing.
 - After a sync, new upstream books are switched on unless listed in `disabledSources`. Ask the user whether new books should start switched off.
 - Patch rules should match both editions' wording where they differ (e.g. "Races"/"Species", `5etools-src`/`5etools-2014-src` URLs).
 - `node/faleria-patch.js` is idempotent. It prints a replacement count for each branding rule and `applied / already present / anchor missing` for each hook, and it exits 1 if a hook can't be applied. On a fresh upstream tree, update a failing rule's regex or a hook's anchor rather than hand-editing files.

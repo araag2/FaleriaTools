@@ -1,6 +1,7 @@
 import {duplicate, find, ofItsKind, rename, setMinion} from "../model/encounter/encounter.js";
 import {bringIn, keepInReserve, removeFighter, rollInitiative, setInitiative} from "../model/encounter/turns.js";
 import {linkToCreature} from "../texts.js";
+import {readWhole} from "../view.js";
 import {sharing} from "./sharing.js";
 import {pAskText} from "../../tools/shared/dom.js";
 import {pShowLink} from "../details.js";
@@ -15,11 +16,10 @@ export function join (session, fn) {
 	if (session.encounter.combat) session.amend(it => setInitiative(it, session.table, rollInitiative(it, session.table)));
 }
 
-const readWhole = txt => /^\s*[+\-−]?\d{1,4}\s*$/.test(txt) ? Number(txt.replace("−", "-")) : null;
-
 export async function pAskInitiative (session, {id, name, initiative}) {
 	const txt = await pAskText({title: `Initiative of ${name}`, label: "Initiative", value: `${initiative ?? ""}`});
-	if (txt !== null && readWhole(txt) !== null) session.change(it => setInitiative(it, session.table, {[id]: readWhole(txt)}));
+	const value = txt === null ? null : readWhole(txt);
+	if (value !== null) session.change(it => setInitiative(it, session.table, {[id]: value}));
 }
 
 async function pRename (session, {id, name, base}) {
@@ -49,13 +49,14 @@ export function removeOne (session, {id, name}) {
 	session.offerUndo(`${name} is gone.`);
 }
 
-/** Several at once: what `fn(encounter, table, id)` does to each, and what to say. */
-function changeAll (session, fn, txt) {
+/** Several at once: what `fn(encounter, table, id)` does to each, and what to say of one, or of several. */
+function changeAll (session, fn, [one, several]) {
 	const ids = [...session.ui.picked];
+	const {name} = session.fighter(ids[0]);
 	session.ui.picked.clear();
 	// One after the other: with each that goes, it can be another one's turn
 	ids.forEach((id, i) => session[i ? "amend" : "change"](it => fn(it, session.table, id)));
-	session.offerUndo(`${ids.length} creatures ${txt}.`);
+	session.offerUndo(ids.length > 1 ? `${ids.length} creatures ${several}.` : `${name} ${one}.`);
 }
 function makeMinions (session, ids, is) {
 	session.ui.picked.clear();
@@ -91,9 +92,9 @@ export function menuOfPicked (session) {
 		monsters.length > 0 && [isAny ? "Make them minions" : "No minions any more", () => makeMinions(session, monsters.map(it => it.id), isAny)],
 		sharing.isKnown && monsters.length > 0 && [isSeen ? "Hide from players" : "Show to players", () => setHidden(session, monsters.map(it => it.id), isSeen)],
 		waiting.length > 0 && ["Bring into the fight", () => { session.ui.picked.clear(); bringThem(session, waiting.map(it => it.id)); }],
-		waiting.length < all.length && ["Put in reserve", () => changeAll(session, keepInReserve, "are in reserve")],
+		waiting.length < all.length && ["Put in reserve", () => changeAll(session, keepInReserve, ["is in reserve", "are in reserve"])],
 		null,
-		["Remove", () => changeAll(session, removeFighter, "are gone"), {isDanger: true}],
+		["Remove", () => changeAll(session, removeFighter, ["is gone", "are gone"]), {isDanger: true}],
 	];
 }
 

@@ -9,11 +9,12 @@ import {colored} from "../../tools/shared/symbols.js";
 import {drawStepper, drawUses} from "../uses.js";
 import {entryDetails, entrySubtitle, goBack, showDetails} from "../details.js";
 import {drawBar} from "./use.js";
-import {glyph} from "../view.js";
+import {glyph, openPage} from "../view.js";
 import {makeDraggable} from "../drag.js";
 import {h, icon, menuButton, toast} from "../../tools/shared/dom.js";
 import {infuseMenu} from "./infusions.js";
 import {markButtons, marksOf} from "./weapons.js";
+import {sentence} from "../model/rules.js";
 import {showBrowser} from "../browse.js";
 
 /** The inventory: what is carried, coins, and adding, changing and making items. What is worn is in equipment.js. */
@@ -57,7 +58,7 @@ const change = (session, id, fn) => session.change(it => changeItem(it, session.
 function remove (session, id) {
 	const {name} = find(session, id);
 	session.change(it => removeItem(it, session.sheet, id));
-	toast(`${name} was removed.`, ["Undo", () => session.undo()]);
+	session.offerUndo(`${name} was removed.`);
 }
 function setCount (session, id, count) {
 	if (count < 1) remove(session, id);
@@ -167,7 +168,7 @@ export function showItem (session, id, {isEditing = false} = {}) {
 }
 
 const KINDS = [["", "Something else"], ["M", "Melee weapon"], ["R", "Ranged weapon"], ["LA", "Light armor"], ["MA", "Medium armor"], ["HA", "Heavy armor"], ["S", "Shield"], ["P", "Potion"], ["SC", "Scroll"], ["RG", "Ring"], ["WD", "Wand"]];
-const RARITIES = ["none", "common", "uncommon", "rare", "very rare", "legendary", "artifact"].map(it => [it, it === "none" ? "Not magical" : it[0].toUpperCase() + it.slice(1)]);
+const RARITIES = ["none", "common", "uncommon", "rare", "very rare", "legendary", "artifact"].map(it => [it, it === "none" ? "Not magical" : sentence(it)]);
 const PROPERTIES = [["F", "Finesse"], ["L", "Light"], ["H", "Heavy"], ["2H", "Two-handed"], ["V", "Versatile"], ["R", "Reach"], ["T", "Thrown"]];
 const RECHARGES = [["dawn", "At dawn"], ["restShort", "After a short rest"], ["restLong", "After a long rest"], [undefined, "Never by itself"]];
 
@@ -191,7 +192,7 @@ function drawForm (session, item) {
 		selectField(session, "item/rarity", "Rarity", RARITIES, item.rarity ?? "none", put("rarity")),
 		isWeapon(item) && [
 			text("dmg1", "Damage", {placeholder: "1d8"}),
-			selectField(session, "item/dmgType", "Damage type", Object.entries(DAMAGE_TYPES).map(([letter, name]) => [letter, name[0].toUpperCase() + name.slice(1)]), item.dmgType, put("dmgType")),
+			selectField(session, "item/dmgType", "Damage type", Object.entries(DAMAGE_TYPES).map(([letter, name]) => [letter, sentence(name)]), item.dmgType, put("dmgType")),
 			selectField(session, "item/weaponCategory", "Proficiency", [["simple", "Simple weapons"], ["martial", "Martial weapons"]], item.weaponCategory, put("weaponCategory")),
 			text("range", "Range (ft.)", {placeholder: "20/60"}),
 			h("div", {class: "field is-wide checks"}, PROPERTIES.map(([letter, label]) => checkField(session, `item/property/${letter}`, label, (item.property ?? []).some(it => letterOf(it) === letter), set((it, isOn) => { it.property = isOn ? [...it.property ?? [], letter] : it.property.filter(other => letterOf(other) !== letter); })))),
@@ -242,7 +243,7 @@ export function addItems (session, place = null) {
 		const fits = slotsFor(item, wearer);
 		equip(character, session.sheet, item.id, slot === "other" || !fits.length || fits.includes(slot) ? slot : null, wearer);
 	};
-	if (!session.books.isLoaded("item")) return toast("The items are still loading. Try again in a moment.");
+	if (!session.books.isLoaded("item")) return tellLoading();
 	showBrowser({
 		title: place?.wearer ? `Add items to ${place.wearer.name}` : "Add items",
 		kind: "item",
@@ -259,6 +260,7 @@ export function addItems (session, place = null) {
 
 export const isLoading = ({books, character}) => !books.isLoaded("item") && !character.items;
 export const loading = () => h("p", {class: "hint"}, "Loading the items...");
+export const tellLoading = () => toast("The items are still loading. Try again in a moment.");
 const addButton = session => h("button", {type: "button", class: "text-button", onclick: () => addItems(session)}, icon("add"), "Add items");
 
 const noteOf = (session, item, isWithCount = false) => {
@@ -281,7 +283,7 @@ export function drawItem (session, item) {
 			["Duplicate", () => duplicate(session, item.id)],
 			...infuseMenu(session, item),
 			!!wearers.length && ["Give to", wearers.map(it => [it.name, () => putOn(session, item, null, it)])],
-			!!pageOf("item", item) && ["Open in FaleriaTools", () => window.open(pageOf("item", item), "_blank", "noopener")],
+			!!pageOf("item", item) && ["Open in FaleriaTools", () => openPage(pageOf("item", item))],
 			null,
 			["Remove", () => remove(session, item.id), {isDanger: true}],
 		], {class: "icon-button", title: "More", ariaLabel: `More for ${item.name}`}),

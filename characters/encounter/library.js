@@ -26,6 +26,9 @@ export class Library {
 		Object.assign(this, {store: stores.encounter, stores, books, pBooks, onChange: () => {}});
 	}
 
+	/** Draw the page again, after a change of `ui` or of what is in the store. */
+	show () { this.onChange({isTyping: false}); }
+
 	async pRefresh () {
 		const all = await this.store.pList();
 		this.records = all.flatMap(it => {
@@ -65,7 +68,7 @@ export class Library {
 		record.title = table.title;
 		this.#built.set(id, {table, record});
 		if (isNew) await this.store.pPut(record);
-		this.onChange({isTyping: false});
+		this.show();
 	}
 
 	/* ----- Changes ----- */
@@ -100,20 +103,20 @@ export class Library {
 	async pAdd (records) {
 		await this.#pPut(records);
 		this.ui.selected = records[0].encounter.id;
-		this.onChange({isTyping: false});
+		this.show();
 	}
 	pDuplicate (id) { return this.pAdd([copyOf(this.get(id), KIND)]); }
 	async pDelete (id) {
 		const record = this.get(id);
 		await this.store.pDelete(id);
 		this.records = this.records.filter(it => it !== record);
-		this.onChange({isTyping: false});
+		this.show();
 		return () => this.#pPut([record]);
 	}
 	async pExport (id) {
 		await this.store.pExport(id);
 		await this.pRefresh();
-		this.onChange({isTyping: false});
+		this.show();
 	}
 
 	/** Typing "Act 1/The old mine" makes both. */
@@ -121,7 +124,7 @@ export class Library {
 		const path = cleanPath(`${parent}/${name}`);
 		if (path) setLayout({folders: [...layout.folders, path], folder: path});
 		this.#keepFolders();
-		this.onChange({isTyping: false});
+		this.show();
 		return path;
 	}
 	/** Give a folder another path, along with all that is in it. */
@@ -129,7 +132,7 @@ export class Library {
 		const undo = await this.#pChange(it => isInFolder(it.folder, from), it => { it.folder = pathAfter(it.folder, from, to); });
 		setLayout({folders: layout.folders.map(it => pathAfter(it, from, to)).filter(Boolean), folder: layout.folder && pathAfter(layout.folder, from, to)});
 		this.#keepFolders();
-		this.onChange({isTyping: false});
+		this.show();
 		return undo;
 	}
 	pRenameFolder (path, name) { return this.#pChangeFolder(path, cleanPath(`${parentOf(path)}/${name}`)); }

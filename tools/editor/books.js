@@ -1,6 +1,6 @@
 import * as defaultStore from "./store.js";
 import {ChangedOnDiskError} from "./store.js";
-import {FormError, clone, setKey} from "./fields.js";
+import {FormError, clone, isSameText, setKey} from "./fields.js";
 import {SharedFile} from "./shared-file.js";
 import {SiteConfig, getHideRows} from "./config.js";
 import {allTypes, getOwnerType, getType} from "./types/index.js";
@@ -10,7 +10,6 @@ import {getBase} from "./copies.js";
 
 const FOLDER = "homebrew/";
 const ID_PATTERN = /^[A-Za-z][A-Za-z0-9_-]{1,19}$/;
-const isSameText = (a, b) => String(a ?? "").toLowerCase() === String(b ?? "").toLowerCase();
 
 /**
  * The entries of a type as the editor shows them: [{ent, index}], where `index` is the position in the file.
@@ -222,26 +221,27 @@ export class Library {
 
 	/**
 	 * Add many entries at once. `onClash` says what to do with those the book already has by name: "replace", "skip" or "rename".
-	 * Gives how many were {added, replaced, skipped}.
+	 * Gives how many were {added, replaced, skipped}, and the `index` of the last one that came in, or null.
 	 */
 	async pImport (book, entries, onClash) {
-		let counts;
+		let result;
 		await this.pUpdate(book, data => {
-			counts = {added: 0, replaced: 0, skipped: 0};
+			result = {added: 0, replaced: 0, skipped: 0, index: null};
 			const draft = new Book(book.path, {data});
 			for (const {type, ent} of entries) {
 				const at = draft.findClash(type, ent);
-				if (at >= 0 && onClash === "skip") counts.skipped++;
+				if (at >= 0 && onClash === "skip") result.skipped++;
 				else if (at >= 0 && onClash === "replace") {
 					putEntry(data, book.id, type, at, ent);
-					counts.replaced++;
+					Object.assign(result, {replaced: result.replaced + 1, index: at});
 				} else {
-					putEntry(data, book.id, type, data[type.prop]?.length ?? 0, at < 0 ? ent : draft.withUniqueName(type.prop, ent), true);
-					counts.added++;
+					const index = data[type.prop]?.length ?? 0;
+					putEntry(data, book.id, type, index, at < 0 ? ent : draft.withUniqueName(type.prop, ent), true);
+					Object.assign(result, {added: result.added + 1, index});
 				}
 			}
 		});
-		return counts;
+		return result;
 	}
 
 	// ----- Entries -----

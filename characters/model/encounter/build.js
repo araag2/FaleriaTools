@@ -54,12 +54,14 @@ export function buildEncounter (encounter, {getCreature, party = null}) {
 	const fighters = all.filter(it => !it.isReserve).sort(byTurn);
 	const turns = [...fighters, ...fighters.map(lairTurn).filter(Boolean)].sort(byTurn);
 	const reserve = all.filter(it => it.isReserve);
+	const everyone = [...fighters, ...reserve];
 	const {combat} = encounter;
 	return {
-		title: describe([...fighters, ...reserve], combat),
+		title: describe(everyone, combat),
 		fighters,
 		turns,
 		reserve,
+		everyone,
 		current: combat ? turns.find(it => it.id === combat.turn) ?? null : null,
 	};
 }

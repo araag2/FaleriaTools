@@ -1,4 +1,4 @@
-import {ABILITIES, ABILITY_NAMES, modifier, proficiencyBonus} from "./rules.js";
+import {ABILITIES, ABILITY_NAMES, DEFENSES, modifier, proficiencyBonus} from "./rules.js";
 import {INDEX, readRolls, toWords} from "./creature-text.js";
 import {readMonsterSpells} from "./monster-spells.js";
 
@@ -16,11 +16,13 @@ import {readMonsterSpells} from "./monster-spells.js";
 
 /** "1/4" as a number */
 export const numberOf = rating => rating?.includes("/") ? 1 / Number(rating.split("/")[1]) : Number(rating);
-export const ratingOf = ({cr}) => numberOf(cr?.cr ?? cr);
+/** "1/4" from the two ways in which the books write it. `ratingOf` is that as a number. */
+export const crOf = ({cr}) => cr?.cr ?? cr;
+export const ratingOf = ent => numberOf(crOf(ent));
 export const typeOf = ({type}) => typeof type?.type === "string" ? type.type : typeof type === "string" ? type : null;
 
 const XP = {"0": 10, "1/8": 25, "1/4": 50, "1/2": 100, "1": 200, "2": 450, "3": 700, "4": 1100, "5": 1800, "6": 2300, "7": 2900, "8": 3900, "9": 5000, "10": 5900, "11": 7200, "12": 8400, "13": 10000, "14": 11500, "15": 13000, "16": 15000, "17": 18000, "18": 20000, "19": 22000, "20": 25000, "21": 33000, "22": 41000, "23": 50000, "24": 62000, "25": 75000, "26": 90000, "27": 105000, "28": 120000, "29": 135000, "30": 155000};
-const readExperience = ({cr}) => ({xp: cr?.xp ?? XP[cr?.cr ?? cr] ?? null, xpInLair: cr?.xpLair ?? XP[cr?.lair] ?? null});
+const readExperience = ({cr}) => ({xp: cr?.xp ?? XP[crOf({cr})] ?? null, xpInLair: cr?.xpLair ?? XP[cr?.lair] ?? null});
 
 /* ----- Their numbers ----- */
 
@@ -126,7 +128,6 @@ const bulkOf = ({size, trait}) => {
 	return BULKS[larger?.[0].toUpperCase() ?? size?.[0]] ?? 1;
 };
 
-const DEFENSES = ["resist", "immune", "vulnerable", "conditionImmune"];
 /** ["fire", {resist: ["cold"], note: "from nonmagical attacks"}, {special: "damage from spells"}] as [{types, note}] */
 const readDefense = (list, prop) => (list ?? []).flatMap(it => {
 	if (typeof it === "string") return {types: [it], note: ""};

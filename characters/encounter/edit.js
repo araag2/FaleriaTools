@@ -3,7 +3,7 @@ import {COSTS, DEFENSES, LIMITS, WAYS, addDefense, addPart, defensesOf, namePart
 import {changeMonsters, find, ofItsKind, rename} from "../model/encounter/encounter.js";
 import {checkOf, isLegendary, saveOf} from "../model/creatures.js";
 import {entriesToText, textToEntries} from "../../tools/shared/text.js";
-import {fill, segments, signed} from "../view.js";
+import {fill, readWhole, segments, signed} from "../view.js";
 import {h, icon, iconButton, labelled} from "../../tools/shared/dom.js";
 import {phaseAfter, setPhases} from "../model/encounter/phases.js";
 import {toTags, toWords} from "../model/creature-text.js";
@@ -32,7 +32,6 @@ export function stopEditing (session) {
 
 /* ----- Fields ----- */
 
-const readWhole = txt => /^\s*[+\-−]?\d{1,4}\s*$/.test(txt) ? Number(txt.replace("−", "-")) : null;
 const readAtLeast = least => txt => { const value = readWhole(txt); return value === null || value < least ? null : value; };
 /** Without one, a speed is gone. */
 const readSpeed = txt => txt.trim() ? readAtLeast(0)(txt) : 0;

@@ -9,7 +9,7 @@ import {drawSpellRow} from "./spells.js";
 import {drawUses} from "../uses.js";
 import {shortSpell, toText} from "../texts.js";
 import {showItem} from "./items.js";
-import {signed} from "../view.js";
+import {partList, signed} from "../view.js";
 import {useMark} from "../marks.js";
 
 /** Attacks, and what can be done with an action, a bonus action or a reaction. */
@@ -17,7 +17,7 @@ import {useMark} from "../marks.js";
 /* ----- Attacks ----- */
 
 export function showAttack (session, {id, name}) {
-	const part = (title, total) => h("section", {class: "attack-part"}, h("h3", {}, title), h("ul", {class: "number-parts"}, [...total.parts.map(([from, val]) => [from, signed(val)]), ...total.dice, ...total.modes].map(([from, val]) => h("li", {}, h("span", {}, from), h("b", {}, val)))));
+	const part = (title, total) => h("section", {class: "attack-part"}, h("h3", {}, title), partList([...total.parts.map(([from, val]) => [from, signed(val)]), ...total.dice, ...total.modes]));
 	const get = () => session.sheet.attacks.find(it => it.id === id);
 	showDetails({title: name,
 		draw: () => {

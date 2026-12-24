@@ -1,6 +1,5 @@
-import {carryOver, isHurt, rested} from "../model/encounter/party.js";
+import {carryOver, isHurt, restHeroes, rested} from "../model/encounter/party.js";
 import {endCombat, resetFight} from "../model/encounter/turns.js";
-import {find} from "../model/encounter/encounter.js";
 import {saveParty} from "./party.js";
 import {toast} from "../../tools/shared/dom.js";
 
@@ -12,7 +11,7 @@ const clearUi = ({ui}) => Object.assign(ui, {roll: null, mode: null});
 export function restParty (session) {
 	saveParty(session, rested(session.party));
 	if (session.encounter.combat) return session.show();
-	session.change(it => { for (const {id, hero} of session.table.fighters) if (hero) Object.assign(find(it, id), {damage: 0, temp: 0}); });
+	session.change(restHeroes);
 	session.offerUndo("The party has all its hit points again.");
 }
 

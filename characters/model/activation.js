@@ -1,3 +1,5 @@
+import {withoutTags} from "./dice.js";
+
 /** How a feature is used in play. The books only say it in the text, so it is read from there; players can correct it. */
 
 export const ACTIVATIONS = [["action", "Action"], ["bonus", "Bonus action"], ["reaction", "Reaction"], ["other", "Free action"], ["passive", "Passive"]];
@@ -11,7 +13,7 @@ const SIGNS = [
 /** Something that is used now and then, without taking an action: "Once you use this, you must finish a long rest" */
 const LIMITED = /\b(?:must finish|until you finish|before you can use) (?:a|it|this)\b|\byou can (?:expend|spend) (?:a|an|one|\d+|up to)\b/i;
 
-const textOf = entries => JSON.stringify(entries ?? []).replace(/\{@\w+ ([^|}]*)[^}]*\}/g, "$1").replace(/\\"/g, "'");
+const textOf = entries => withoutTags(JSON.stringify(entries ?? [])).replace(/\\"/g, "'");
 
 /** Its id in ACTIVATIONS: what the text mentions first counts. Something with uses or a switch is never passive. */
 export function activationOf ({entries, uses, isSwitch}) {

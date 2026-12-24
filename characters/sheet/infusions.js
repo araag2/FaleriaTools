@@ -1,6 +1,6 @@
 import {canInfuse, endInfusion, infuse, madeBy} from "../model/infusions.js";
-import {h, icon, menuButton, pAskText, toast} from "../../tools/shared/dom.js";
-import {addItems, drawIcon} from "./items.js";
+import {h, icon, menuButton, pAskText} from "../../tools/shared/dom.js";
+import {addItems, drawIcon, tellLoading} from "./items.js";
 import {bringNamed} from "./summons.js";
 import {copyItem} from "../model/equipment.js";
 import {sentence} from "../model/rules.js";
@@ -19,11 +19,11 @@ function start (session, feature, target) {
 	session.change(it => { ended = infuse(it, session.sheet, feature, target); });
 	const now = placeOf(session, feature);
 	const item = session.sheet.allItems.find(it => it.id === now?.item);
-	toast([
+	session.offerUndo([
 		isMade(feature) ? `${feature.name} is ready.` : `${feature.name} now works in: ${now.name}.`,
 		ended.length && `That was one too many: the infusion of ${ended.join(", ")} has ended.`,
 		item?.reqAttune && (item.isAttuned ? "You are attuned to it." : "It needs attunement, and you have no room for more."),
-	].filter(Boolean).join(" "), ["Undo", () => session.undo()]);
+	].filter(Boolean).join(" "));
 }
 
 /** With something to pick, such as a type of damage, there is one more menu. */
@@ -42,13 +42,13 @@ function useButton (session, feature) {
 	const at = placeOf(session, feature);
 	const props = {"class": "wear", "data-key": `infuse/${ref}`};
 	const button = (label, onclick) => h("button", {type: "button", onclick, ...props}, label);
-	if (at) return button("End", () => { session.change(it => endInfusion(it, at.id)); toast(isMade(feature) ? `${at.name} is gone.` : `${name} no longer works in: ${at.name}.`, ["Undo", () => session.undo()]); });
+	if (at) return button("End", () => { session.change(it => endInfusion(it, at.id)); session.offerUndo(isMade(feature) ? `${at.name} is gone.` : `${name} no longer works in: ${at.name}.`); });
 	if (infusion.creature) return button("Make it", () => { start(session, feature, {name: infusion.creature}); bringNamed(session, infusion.creature); });
 	if (infusion.isCopy) {
 		return button("Make it", () => {
 			const ent = session.books.get("item", madeBy(ref));
 			if (ent) start(session, feature, {item: copyItem(ent), isNew: true});
-			else toast("The items are still loading. Try again in a moment.");
+			else tellLoading();
 		});
 	}
 	return menuButton(["Infuse", icon("down")], () => {

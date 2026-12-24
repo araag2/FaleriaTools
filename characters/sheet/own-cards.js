@@ -7,7 +7,7 @@ import {drawFeature, shownFeatures} from "./features.js";
 import {drawItem} from "./items.js";
 import {allSpells, drawSpellRow} from "./spells.js";
 import {goBack, showDetails} from "../details.js";
-import {h, icon, iconButton, toast} from "../../tools/shared/dom.js";
+import {h, icon, iconButton} from "../../tools/shared/dom.js";
 import {refOf} from "../model/character.js";
 import {searchInput} from "../view.js";
 
@@ -36,7 +36,7 @@ function showCounter (session, card, id) {
 }
 function removeCounter (session, card, {id, name}) {
 	setCounter(session, card, id, (it, all) => { all.splice(all.indexOf(it), 1); });
-	toast(`${name || "The counter"} was deleted.`, ["Undo", () => session.undo()]);
+	session.offerUndo(`${name || "The counter"} was deleted.`);
 }
 function addCounter (session, card) {
 	const id = crypto.randomUUID();

@@ -1,12 +1,10 @@
 import {goBack, showDetails} from "../details.js";
-import {glyph, signed} from "../view.js";
+import {glyph, readWhole, signed} from "../view.js";
 import {h, toast} from "../../tools/shared/dom.js";
 import {rollInitiative, setInitiative, startCombat} from "../model/encounter/turns.js";
 import {drawToken} from "../creature.js";
 
 /** Who goes first: monsters are rolled already, and the DM types what the players say. */
-
-const readNumber = txt => /^\s*[+\-−]?\d{1,3}\s*$/.test(txt) ? Number(txt.replace("−", "-")) : null;
 
 export function showInitiative (session) {
 	const {encounter, table} = session;
@@ -41,7 +39,7 @@ export function showInitiative (session) {
 	};
 	const drawLine = (all, {again}) => {
 		const [it] = all;
-		const input = h("input", {type: "text", inputMode: "numeric", value: `${numbers[it.id] ?? ""}`, placeholder: "–", ariaLabel: `Initiative of ${it.base}`, onkeydown: goOn, oninput: () => { for (const {id} of all) numbers[id] = readNumber(input.value); }});
+		const input = h("input", {type: "text", inputMode: "numeric", value: `${numbers[it.id] ?? ""}`, placeholder: "–", ariaLabel: `Initiative of ${it.base}`, onkeydown: goOn, oninput: () => { for (const {id} of all) numbers[id] = readWhole(input.value); }});
 		return h("label", {class: "initiative-line"},
 			drawToken(it, glyph("user")),
 			h("span", {class: "line-name"}, all.length > 1 ? `${it.base} × ${all.length}` : it.name, !!it.hero && it.left < it.hp && h("small", {title: "Hit points from the last fight"}, `${it.left} / ${it.hp}`)),

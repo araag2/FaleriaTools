@@ -1,8 +1,8 @@
 import {CUSTOM, choice, combo, field, group, integer, isObject, list, part, reference, setKey, text} from "../fields.js";
-import {CONDITIONS, CREATURE_TYPES, DAMAGE_TYPES, SIZES} from "./options.js";
+import {CREATURE_TYPES, SIZES} from "./options.js";
 import {abilityBonuses, armors, languages, skills, speeds, tools, weapons} from "./grants.js";
 import {effectsSection} from "./effects.js";
-import {introField, loreSection, makeType, nameField, namedBlocks, section} from "./base.js";
+import {conditionList, damageList, introField, loreSection, makeType, nameField, namedBlocks, section} from "./base.js";
 
 const FILES = ["data/races.json"];
 
@@ -47,15 +47,12 @@ const distance = (id, label) => field(id, label, combo(DISTANCES, {
 	fromText: txt => integer.write(txt.replace(/\s*(ft\.?|feet)$/i, ""), label),
 }), {placeholder: "None"});
 
-const damageList = (id, label) => field(id, label, list(DAMAGE_TYPES), {symbols: "damage", isWide: true});
-
 /** What a race and a subrace both have. */
 const traits = [
 	introField("Description", {isWide: true}),
 	namedBlocks("Traits", "trait", {isWide: true}),
 ];
 const gives = [
-	abilityBonuses(),
 	skills(),
 	languages(),
 	tools(),
@@ -68,7 +65,7 @@ const defenses = [
 	damageList("resist", "Resistances"),
 	damageList("immune", "Immunities"),
 	damageList("vulnerable", "Vulnerabilities"),
-	field("conditionImmune", "Condition immunities", list(CONDITIONS), {symbols: "condition", isWide: true}),
+	conditionList("conditionImmune", "Condition immunities"),
 ];
 const TEXT_HINT = "The site doesn't add these to the text by itself: it only shows the ability scores, creature type, size and speed. The rest is for its search filters, so describe it as traits too.";
 const body = section("Body", [age, heightAndWeight], {isFolded: true});
@@ -88,7 +85,7 @@ export const race = makeType({
 			abilityBonuses(),
 		]),
 		section("Description and traits", traits),
-		section("Proficiencies and languages", gives.slice(1), {isFolded: true, hint: TEXT_HINT}),
+		section("Proficiencies and languages", gives, {isFolded: true, hint: TEXT_HINT}),
 		section("Senses and defenses", defenses, {isFolded: true, hint: TEXT_HINT}),
 		body,
 		effectsSection(),
@@ -131,7 +128,7 @@ export const subrace = makeType({
 			abilityBonuses(),
 		]),
 		section("Description and traits", traits),
-		section("Proficiencies and languages", gives.slice(1), {isFolded: true, hint: TEXT_HINT}),
+		section("Proficiencies and languages", gives, {isFolded: true, hint: TEXT_HINT}),
 		section("Senses and defenses", defenses, {isFolded: true, hint: TEXT_HINT}),
 		body,
 		effectsSection(),

@@ -1,6 +1,6 @@
 import {act} from "../model/round.js";
 import {applyFeature, canUse, enterCombat, gainTemporary, heal, isRenewing} from "../model/play.js";
-import {h, toast} from "../../tools/shared/dom.js";
+import {h} from "../../tools/shared/dom.js";
 import {rollAmount, rollTotal} from "../rolls.js";
 
 /** Doing something in play: it changes the character, and in combat it uses the action and goes to the log. */
@@ -12,7 +12,7 @@ export const isInCombat = ({character}) => !!character.state.combat || character
 export function use (session, {unit, name, note}, fn = null) {
 	if (!fn && !isInCombat(session)) return;
 	session.change(it => {
-		if (isInCombat(session) && !it.state.combat) enterCombat(it, session.sheet);
+		if (isInCombat(session)) enterCombat(it, session.sheet);
 		act(it, {unit, name, note});
 		fn?.(it);
 	});
@@ -53,15 +53,19 @@ const HEALING = {
 	healing: ["Heal yourself", (character, session, total) => heal(character, session.sheet, total)],
 	temporary: ["Take them", (character, session, total) => gainTemporary(character, total)],
 };
+/** What can follow a roll of hit points. */
+export const healYourself = session => [HEALING.healing[0], total => session.change(it => HEALING.healing[1](it, session, total))];
 /** Hit points that need no dice: they count at once. */
 export const isFixed = ({dice}) => !!dice && dice.is in HEALING && !/d/.test(dice.dice);
+const takeFixed = (character, session, {dice}) => HEALING[dice.is][1](character, session, Number(dice.dice));
+const tellFixed = (session, feature) => session.offerUndo(`${feature.name}: ${describeDice(feature)}.`);
 /** Only the dice of a feature, without using anything up. */
 export function rollFeature (session, feature) {
 	const {name, dice} = feature;
 	const [label, take] = HEALING[dice.is] ?? [];
 	if (isFixed(feature)) {
-		session.change(it => take(it, session, Number(dice.dice)));
-		toast(`${name}: ${describeDice(feature)}.`, ["Undo", () => session.undo()]);
+		session.change(it => takeFixed(it, session, feature));
+		tellFixed(session, feature);
 	} else rollAmount(session, name, dice.dice, {type: dice.type, actions: take ? [[label, total => session.change(it => take(it, session, total))]] : []});
 }
 /** Whether its dice are for later, while it is on: when it is turned on, only temporary hit points come at once. */
@@ -77,9 +81,9 @@ export function useFeature (session, feature, fn = null) {
 	use(session, {unit: activation, name, note: isOn ? "ends" : cost ? describeCost(cost) : ""}, it => {
 		applyFeature(it, session.sheet, feature);
 		fn?.(it);
-		if (isAtOnce) HEALING[feature.dice.is][1](it, session, Number(feature.dice.dice));
+		if (isAtOnce) takeFixed(it, session, feature);
 	});
-	if (isAtOnce) toast(`${name}: ${describeDice(feature)}.`, ["Undo", () => session.undo()]);
+	if (isAtOnce) tellFixed(session, feature);
 	else if (isNow && !session.isRollOff) rollFeature(session, feature);
 }
 

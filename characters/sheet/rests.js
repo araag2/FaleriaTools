@@ -2,7 +2,7 @@ import {h, toast} from "../../tools/shared/dom.js";
 import {hitDiceLeft, hitPointsOf, spendHitDie, takeRest} from "../model/play.js";
 import {averageOf} from "../model/rules.js";
 import {drawPips} from "../uses.js";
-import {glyph, signed} from "../view.js";
+import {added, glyph} from "../view.js";
 import {goBack, showDetails} from "../details.js";
 import {rollDice} from "../model/dice.js";
 
@@ -14,7 +14,7 @@ function rest (session, kind) {
 	let back = [];
 	session.change(it => { back = takeRest(it, session.sheet, kind); });
 	const what = back.length > 5 ? `${back.slice(0, 4).join(", ")} and ${back.length - 4} more` : back.join(", ");
-	toast(`${NAMES[kind]}: ${what ? `${what} came back.` : "nothing had to come back."}`, ["Undo", () => session.undo()]);
+	session.offerUndo(`${NAMES[kind]}: ${what ? `${what} came back.` : "nothing had to come back."}`);
 }
 
 /** Hit dice can be spent before a short rest ends. */
@@ -22,7 +22,7 @@ function showShortRest (session) {
 	const spend = (faces, value) => {
 		const mod = session.sheet.abilities.con.mod;
 		session.change(it => spendHitDie(it, session.sheet, faces, value + mod));
-		toast(`You regain ${Math.max(0, value + mod)} hit points: ${value} ${signed(mod).replace(/^./, "$& ")}.`);
+		toast(`You regain ${Math.max(0, value + mod)} hit points: ${value} ${added(mod)}.`);
 	};
 	showDetails({
 		title: "Short rest",

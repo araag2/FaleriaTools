@@ -212,9 +212,10 @@ export function startBuff (character, buff, opts) {
 
 /* ----- Rounds ----- */
 
-/** Combat begins. Rolling initiative gives some uses back to those who have nothing left (`atInitiative`). */
-export function enterCombat (character, sheet, initiative = null) {
-	startCombat(character, initiative);
+/** Combat begins, if it hasn't yet. Rolling initiative gives some uses back to those who have nothing left (`atInitiative`). */
+export function enterCombat (character, sheet) {
+	if (character.state.combat) return;
+	startCombat(character);
 	for (const {id, name, atInitiative} of sheet.features) {
 		const missing = atInitiative - leftOf(character, sheet, id);
 		if (!(missing > 0)) continue;

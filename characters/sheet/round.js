@@ -1,15 +1,15 @@
 import {BUFFS} from "../model/buffs.js";
 import {endConcentration} from "../model/lasting.js";
 import {TURN, dash, endCombat, movementOf, removeEntry, riddenBy, setMoved, setRound, setSpent, setWayToMove, speedsNow, wayToMove} from "../model/round.js";
-import {attack, drawBar, use} from "./use.js";
-import {canUse, changeItem, enterCombat, heal, leaveForm, leftOf, nextRound, removeItem, startBuff, toggleCondition} from "../model/play.js";
+import {attack, drawBar, healYourself, use} from "./use.js";
+import {canUse, changeItem, enterCombat, leaveForm, leftOf, nextRound, removeItem, spend, startBuff, toggleCondition} from "../model/play.js";
 import {POINTS_ID, costOf} from "../model/spellcasting.js";
 import {sentence, spellLevelName} from "../model/rules.js";
 import {attacksFor, chargedItems, describeAttack, extraBonusActions, showAttack, spellsFor, standardActions} from "./actions.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
 import {drawIcon, showItem} from "./items.js";
 import {glyph, signed} from "../view.js";
-import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js";
+import {h, icon, iconButton, menuButton} from "../../tools/shared/dom.js";
 import {rollAmount, rollCheck} from "../rolls.js";
 import {schoolOf, shortSpell, toPlain, toText} from "../texts.js";
 import {showDetails, showEntry} from "../details.js";
@@ -96,13 +96,13 @@ function useUp (session, item) {
 		if (item.count > 1) changeItem(it, session.sheet, item.id, own => { own.count--; });
 		else removeItem(it, session.sheet, item.id);
 	});
-	if (dice && !session.isRollOff) rollAmount(session, item.name, dice, {actions: isHealing ? [["Heal yourself", total => session.change(it => heal(it, session.sheet, total))]] : []});
+	if (dice && !session.isRollOff) rollAmount(session, item.name, dice, {actions: isHealing ? [healYourself(session)] : []});
 }
 const itemWays = session => [
 	...session.sheet.items.filter(it => ["P", "SC"].includes(typeOf(it))).map(item => ({item, note: item.count > 1 ? `${item.count} left` : "The last one", label: "Use", fn: () => useUp(session, item)})),
 	...chargedItems(session).map(({item, uses}) => {
-		const left = uses.max - (session.character.state.uses[item.id] ?? 0);
-		return {item, note: `${left} of ${uses.max} charges`, label: "Use", fn: left > 0 ? () => use(session, {unit: "action", name: item.name}, it => { it.state.uses[item.id] = (it.state.uses[item.id] ?? 0) + 1; }) : null};
+		const left = leftOf(session.character, session.sheet, item.id);
+		return {item, note: `${left} of ${uses.max} charges`, label: "Use", fn: left > 0 ? () => use(session, {unit: "action", name: item.name}, it => spend(it, session.sheet, item.id, 1)) : null};
 	}),
 ].map(({item, note, label, fn}) => ({sign: drawIcon(item), name: item.name, note, open: () => showItem(session, item.id), button: [label, fn]}));
 
@@ -181,7 +181,6 @@ function groupsFor (session, unit) {
 /* ----- The cards ----- */
 
 const combatOf = session => session.character.state.combat;
-const begin = (session, initiative = null) => session.change(it => enterCombat(it, session.sheet, initiative));
 
 /** The part of the turn, as a large button: tap it when it is used in another way, or to get it back. */
 function drawToken (session, unit) {
@@ -192,7 +191,7 @@ function drawToken (session, unit) {
 		"ariaPressed": `${isSpent}`,
 		"title": isSpent ? "Give it back" : "Mark it as used",
 		"data-key": `token/${unit}`,
-		"onclick": () => session.change(it => { if (!it.state.combat) enterCombat(it, session.sheet); setSpent(it, unit, !isSpent); }),
+		"onclick": () => session.change(it => { enterCombat(it, session.sheet); setSpent(it, unit, !isSpent); }),
 	}, symbol("use", unit), h("strong", {}, TURN[unit]), h("span", {}, isSpent ? "Used" : "Ready")), "use", unit);
 }
 
@@ -226,7 +225,7 @@ function drawMovement (session) {
 	const {character, sheet} = session;
 	const max = movementOf(character, sheet);
 	const moved = Math.min(max, combatOf(session)?.moved ?? 0);
-	const move = feet => session.change(it => { if (!it.state.combat) enterCombat(it, sheet); setMoved(it, sheet, moved + feet); });
+	const move = feet => session.change(it => { enterCombat(it, sheet); setMoved(it, sheet, moved + feet); });
 	return h("div", {class: "movement"},
 		h("div", {class: "movement-head"}, wayMenu(session), h("span", {}, h("b", {}, `${max - moved}`), ` of ${max} ft. left`)),
 		drawBar(max ? (max - moved) / max : 0),
@@ -247,7 +246,7 @@ export const roundBar = {
 		const next = () => {
 			let over = [];
 			session.change(it => { over = nextRound(it, session.sheet); });
-			toast([`Round ${session.character.state.combat.round}: everything is ready again.`, over.length && `${over.join(", ")} ended.`].filter(Boolean).join(" "), ["Undo", () => session.undo()]);
+			session.offerUndo([`Round ${session.character.state.combat.round}: everything is ready again.`, over.length && `${over.join(", ")} ended.`].filter(Boolean).join(" "));
 		};
 		return !combat ? [
 			h("div", {class: "round-number"}, h("strong", {}, "Not in combat"), h("span", {class: "hint"}, "It also starts by itself with the first thing you do here")),
@@ -255,12 +254,9 @@ export const roundBar = {
 				h("button", {type: "button",
 					class: "button main",
 					onclick: () => {
-						const {initiative} = session.sheet;
-						if (session.isRollOff) begin(session);
-						else {
-							begin(session);
-							rollCheck("Initiative", initiative.value, {session, plusDice: initiative.plusDice, mode: initiative.mode, onTotal: total => session.amend(it => { if (it.state.combat) it.state.combat.initiative = total; })});
-						}
+						const {value, plusDice, mode} = session.sheet.initiative;
+						session.change(it => enterCombat(it, session.sheet));
+						if (!session.isRollOff) rollCheck("Initiative", value, {session, plusDice, mode, onTotal: total => session.amend(it => { if (it.state.combat) it.state.combat.initiative = total; })});
 					}}, glyph("dice-d20"), session.isRollOff ? "Start combat" : "Roll initiative"),
 			),
 		] : [
@@ -274,7 +270,7 @@ export const roundBar = {
 					"data-key": "round/reset",
 					"onclick": () => {
 						session.change(endCombat);
-						toast("The combat is over.", ["Undo", () => session.undo()]);
+						session.offerUndo("The combat is over.");
 					}}, icon("undo"), h("span", {}, "Reset")),
 			),
 		];

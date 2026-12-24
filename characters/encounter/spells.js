@@ -1,12 +1,13 @@
 import {allCosts, canPay, keyOfSpell, spend} from "../model/encounter/uses.js";
 import {canRoll, drawAct, drawCost} from "./act.js";
-import {entriesOf, factsOf, shortSpell, toText} from "../texts.js";
-import {factList, glyph, signed} from "../view.js";
+import {glyph, signed} from "../view.js";
 import {h, icon, menuButton} from "../../tools/shared/dom.js";
 import {sentence, spellLevelName} from "../model/rules.js";
+import {shortSpell, toText} from "../texts.js";
 import {drawNumbers} from "../creature.js";
 import {addEffect} from "../model/encounter/effects.js";
 import {effectOfSpell} from "./effects.js";
+import {entryText} from "../details.js";
 import {logEvent} from "../model/encounter/log.js";
 import {modeOf} from "./dice.js";
 import {rollPart} from "./result.js";
@@ -67,7 +68,7 @@ function drawSpell (session, fighter, part, group, spell) {
 		points: cost && group.isEach && drawCost(session, fighter, cost, name),
 		isSpent: !canPay(fighter, costs),
 		tools: !!higher.length && drawHigher(session, fighter, {id, name, unit, groups: higher, partAt, costFor, held}),
-		drawText: ent ? () => [factList(factsOf("spell", ent)), toText(entriesOf(ent)), !!ent.entriesHigherLevel && toText(ent.entriesHigherLevel)] : null,
+		drawText: ent ? () => entryText("spell", ent) : null,
 	});
 }
 

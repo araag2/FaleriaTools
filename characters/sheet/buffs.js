@@ -1,11 +1,10 @@
 import {BUFFS, describeBuff} from "../model/buffs.js";
 import {describeRounds, end, roundsOf, spellNameOf} from "../model/lasting.js";
 import {areaField, bonusFields, textField} from "./forms.js";
-import {entriesOf, factsOf, toText} from "../texts.js";
-import {factList, glyph, searchInput} from "../view.js";
+import {glyph, readWhole, searchInput} from "../view.js";
 import {gainTemporary, startBuff} from "../model/play.js";
-import {goBack, showDetails} from "../details.js";
-import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js";
+import {entryText, goBack, showDetails} from "../details.js";
+import {h, icon, iconButton, menuButton} from "../../tools/shared/dom.js";
 import {drawStepper} from "../uses.js";
 import {symbol} from "../../tools/shared/symbols.js";
 
@@ -36,7 +35,8 @@ function drawHitPoints (session) {
 		return h("form", {class: "field",
 			onsubmit: evt => {
 				evt.preventDefault();
-				if (/^\s*[+-]?\d{1,4}\s*$/.test(input.value)) session.change(it => set(it, Number(input.value)));
+				const amount = readWhole(input.value);
+				if (amount !== null) session.change(it => set(it, amount));
 			}}, h("span", {class: "label"}, label), h("span", {class: "buttons"}, input, h("button", {class: "button"}, button)));
 	};
 	return h("div", {class: "fields"},
@@ -68,7 +68,7 @@ export function showBuff (session, id) {
 				),
 				h("div", {class: "fields"}, bonusFields(session, "buff/bonuses", buff.bonuses, find)),
 				h("div", {class: "buttons item-buttons"}, h("button", {type: "button", class: "button danger", onclick: () => session.change(it => end(it, id))}, "End it")),
-				spell && h("div", {class: "about"}, h("h3", {}, "The spell"), factList(factsOf("spell", spell)), toText(entriesOf(spell))),
+				spell && h("div", {class: "about"}, h("h3", {}, "The spell"), entryText("spell", spell)),
 			];
 		},
 	});
@@ -103,7 +103,7 @@ function showForm (session, id) {
 						class: "button",
 						onclick: () => {
 							session.change(it => { it.buffs = it.buffs.filter(own => own.id !== id); });
-							toast("The buff was deleted.", ["Undo", () => session.undo()]);
+							session.offerUndo("The buff was deleted.");
 						}}, icon("remove"), "Delete"),
 				),
 			);
@@ -166,5 +166,5 @@ export function showBuffs (session, {search = "", isMine = false} = {}) {
 /** What a buff in the list does, before it is on. */
 const showText = (buff, spell) => showDetails({
 	title: buff.name,
-	content: [h("p", {}, describeBuff(buff)), buff.note && h("p", {class: "own-note"}, buff.note), spell && [factList(factsOf("spell", spell)), toText(entriesOf(spell))]],
+	content: [h("p", {}, describeBuff(buff)), buff.note && h("p", {class: "own-note"}, buff.note), spell && entryText("spell", spell)],
 });

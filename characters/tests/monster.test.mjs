@@ -6,8 +6,7 @@ import {endCombat, nextTurn, setInitiative, startCombat} from "../model/encounte
 import {readRolls, setDamage, setHit, setSave, toTags, toWords} from "../model/creature-text.js";
 import assert from "node:assert/strict";
 import {books} from "./site.mjs";
-import {readCreature} from "../model/creatures.js";
-import {saveOf} from "../model/creatures.js";
+import {readCreature, saveOf} from "../model/creatures.js";
 import {spellAsPart} from "../model/monster-spells.js";
 import {test} from "node:test";
 

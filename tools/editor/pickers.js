@@ -125,12 +125,15 @@ export async function pPickSource (ctx, section) {
 	return {row, full: rename ? rename.apply(full, row.ent) : full};
 }
 
+/** One of the custom books: its value is the ID. */
+export const bookSelect = ({books}, current) => h("select", {}, books.map(it => h("option", {value: it.id, selected: it === current}, it.name)));
+
 /**
  * Ask where a copy goes, whether it stays connected to the original (`canBase`), and whether the site hides the original (`canHide`).
  * Gives {book, isBased, isHiding} or null.
  */
 export async function pAskCopy ({library, book, name, canBase, canHide}) {
-	const books = h("select", {}, library.books.map(it => h("option", {value: it.id, selected: it === book}, it.name)));
+	const books = bookSelect(library, book);
 	const kinds = h("select", {}, h("option", {value: ""}, "A full copy of its own"), h("option", {value: "based"}, "Based on the original: only your changes are saved"));
 	const hide = h("input", {type: "checkbox", checked: localStorage.getItem(HIDE_KEY) !== "no"});
 	const answer = await pAsk({
@@ -148,7 +151,7 @@ export async function pAskCopy ({library, book, name, canBase, canHide}) {
 }
 
 export async function pAskBook ({library, book, title}) {
-	const books = h("select", {}, library.books.map(it => h("option", {value: it.id, selected: it === book}, it.name)));
+	const books = bookSelect(library, book);
 	return await pAsk({title, content: labelled("Book", books), buttons: [["", "Cancel"], ["yes", "OK", "main"]]}) ? library.books.find(it => it.id === books.value) : null;
 }
 

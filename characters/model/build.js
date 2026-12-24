@@ -6,9 +6,9 @@ import {MAX_ATTUNED, RECHARGES, bonusesOf, isActive, isArmor, isShield, isWeapon
 import {addMarks, readMarks} from "./marks.js";
 import {attacksOf, extrasFor, getAttacks} from "./attacks.js";
 import {formOf, readForm, speedsOf} from "./shape.js";
-import {ABILITIES, ABILITY_NAMES, POINTS, SKILLS, averageOf, isBonusComplete, isStandardArray, modifier, pointsSpent, proficiencyBonus, requirementsOf, sentence} from "./rules.js";
+import {ABILITIES, ABILITY_NAMES, POINTS, SKILLS, averageOf, describeRequirements, isBonusComplete, isStandardArray, modifier, pointsSpent, proficiencyBonus, requirementsOf, sentence} from "./rules.js";
 import {effectsOn} from "./buffs.js";
-import {writeDice} from "./dice.js";
+import {withoutTags, writeDice} from "./dice.js";
 import {placeItems} from "./slots.js";
 import {readGear} from "./gear.js";
 import {readSpellcasting} from "./spellcasting.js";
@@ -304,7 +304,6 @@ function evaluate (formula, lookup) {
 	}
 }
 
-const withoutTags = txt => `${txt}`.replace(/\{@\w+ ([^|}]*)[^}]*\}/g, "$1");
 /** A column of the class table at the character's level in that class: a number, or the faces of a die. */
 export function getColumn (cls, label) {
 	if (!cls) return undefined;
@@ -338,9 +337,8 @@ function getWarnings (character, reader, sheet) {
 	if (!isBonusComplete(bonus, reader.statBonuses)) out.push({step: "stats", text: "The bonus is +2 and +1, or +1 three times.", isOpen: true});
 	if (reader.classes.length > 1) {
 		for (const {ent} of reader.classes) {
-			const groups = requirementsOf(ent);
-			if (groups.every(group => group.some(([id, score]) => sheet.abilities[id].score >= score))) continue;
-			out.push({step: "class", text: `Multiclassing with ${ent.name} needs ${groups.map(group => group.map(([id, score]) => `${ABILITY_NAMES[id]} ${score}`).join(" or ")).join(" and ")}.`});
+			if (requirementsOf(ent).every(group => group.some(([id, score]) => sheet.abilities[id].score >= score))) continue;
+			out.push({step: "class", text: `Multiclassing with ${ent.name} needs ${describeRequirements(ent)}.`});
 		}
 	}
 	return out;

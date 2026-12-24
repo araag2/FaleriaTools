@@ -2,16 +2,16 @@ import {areaField, bonusFields, entriesField, selectField, textField} from "./fo
 import {bookName, pageOf, toText} from "../texts.js";
 import {lookFields, ownGlyph, paint} from "../looks.js";
 import {describeUses, drawUses} from "../uses.js";
-import {foldable, segments} from "../view.js";
+import {foldable, openPage, segments} from "../view.js";
 import {goBack, showDetails} from "../details.js";
-import {h, icon, menuButton, pAsk, toast} from "../../tools/shared/dom.js";
+import {h, icon, menuButton, pAsk} from "../../tools/shared/dom.js";
 import {ACTIVATIONS} from "../model/activation.js";
 import {RESTS} from "../model/bonuses.js";
 import {getOwnRules} from "../model/choices.js";
 import {showBrowser} from "../browse.js";
 import {canUse, heal, leaveForm, leftOf, slotsFor, spend} from "../model/play.js";
 import {pAskAmount} from "../hit-points.js";
-import {describeCost, describeDice, isFixed, isRolledLater, rollFeature, use, useFeature} from "./use.js";
+import {describeCost, describeDice, healYourself, isFixed, isRolledLater, rollFeature, use, useFeature} from "./use.js";
 import {writeDice} from "../model/dice.js";
 import {diceButton, rollAmount} from "../rolls.js";
 import {markPicker} from "./weapons.js";
@@ -50,7 +50,7 @@ async function pHeal (session, feature) {
 		spend(it, session.sheet, feature.id, spent);
 		if (who === "self") heal(it, session.sheet, spent);
 	});
-	toast(`${feature.name}: ${spent} hit points${who === "self" ? " back" : ""}.`, ["Undo", () => session.undo()]);
+	session.offerUndo(`${feature.name}: ${spent} hit points${who === "self" ? " back" : ""}.`);
 }
 const TARGETS = [["self", "Heal yourself", "heal"], ["other", "Heal someone else"]];
 /** Roll some of a pool of dice, such as Healing Light. */
@@ -63,7 +63,7 @@ async function pRollSome (session, feature) {
 	const count = Math.max(1, Math.min(left, Math.abs(amount)));
 	const dice = `${count}${die.replace(/^1/, "")}`;
 	use(session, {unit: activation, name, note: dice}, it => spend(it, session.sheet, id, count));
-	rollAmount(session, name, dice, {actions: who === "self" ? [["Heal yourself", total => session.change(it => heal(it, session.sheet, total))]] : []});
+	rollAmount(session, name, dice, {actions: who === "self" ? [healYourself(session)] : []});
 }
 /** Something that costs as much as the player wants, such as a Twinned Spell. */
 async function pSpendSome (session, feature) {
@@ -162,27 +162,25 @@ export function drawFeature (feature, session, {isTagged = false, note = ""} = {
 			["Edit", () => showFeatureForm(session, id)],
 			["Duplicate", () => {
 				showFeatureForm(session, duplicate(session, feature));
-				toast(`${name} was duplicated.`, ["Undo", () => session.undo()]);
+				session.offerUndo(`${name} was duplicated.`);
 			}],
 			["How it is used", ACTIVATIONS.map(([to, label]) => [label, () => change(it => { it.activation = to; }), {isCurrent: feature.activation === to}])],
 			feature.isHidden ? ["Show again", () => change(it => { delete it.isHidden; })] : ["Hide", () => {
 				change(it => { it.isHidden = true; });
-				toast(`${name} is hidden. You find it at the end of the Features tab.`, ["Undo", () => session.undo()]);
+				session.offerUndo(`${name} is hidden. You find it at the end of the Features tab.`);
 			}],
-			!!href && ["Open in FaleriaTools", () => open_(href)],
-			...feature.kind === "own" ? [null] : [],
-			feature.kind === "own" && ["Delete", () => removeOwn(session, feature), {isDanger: true}],
+			!!href && ["Open in FaleriaTools", () => openPage(href)],
+			...feature.kind === "own" ? [null, ["Delete", () => removeOwn(session, feature), {isDanger: true}]] : [],
 		], {class: "icon-button", title: "More", ariaLabel: `More for ${name}`}),
 	));
 	el.append(markPicker(session, feature) ?? "");
 	if (open.has(id)) el.append(text());
 	return el;
 }
-const open_ = href => window.open(href, "_blank", "noopener");
 
 function removeOwn (session, {id, name}) {
 	session.change(it => { it.own = it.own.filter(own => own.id !== id); });
-	toast(`${name} was deleted.`, ["Undo", () => session.undo()]);
+	session.offerUndo(`${name} was deleted.`);
 }
 
 /* ----- Changing and adding ----- */

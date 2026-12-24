@@ -125,5 +125,5 @@ export function answer (encounter, table, checkId, isSaved) {
 	if (!isSaved) return [];
 	logEvent(encounter, table, `is free of ${labelOf(effect)}`, {by: of});
 	takeEffect(encounter, table, id, of);
-	return [`${table.fighters.find(it => it.id === of)?.name} is free of ${labelOf(effect)}.`];
+	return [`${table.everyone.find(it => it.id === of)?.name} is free of ${labelOf(effect)}.`];
 }

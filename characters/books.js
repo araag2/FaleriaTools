@@ -38,6 +38,7 @@ const MANUALS = {classic: "MM", modern: "XMM"};
 export const manualFor = source => MANUALS[SourceUtil.isClassicSource(source) ? "classic" : "modern"];
 
 const lower = txt => `${txt ?? ""}`.toLowerCase();
+const byName = (a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source);
 const subclassKey = (cls, ref) => lower(`${cls}/${ref}`);
 
 export class Books {
@@ -65,7 +66,7 @@ export class Books {
 		if (!this.#lists[kind]) return []; // not loaded yet
 		const cache = isWithHidden ? this.#sorted : this.#visible;
 		return cache[kind] ??= isWithHidden
-			? [...this.#lists[kind]].sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source))
+			? [...this.#lists[kind]].sort(byName)
 			: this.list(kind, {isWithHidden: true}).filter(it => !this.#isHidden(kind, it));
 	}
 
@@ -99,7 +100,7 @@ export class Books {
 		const index = await DataUtil.monster.pLoadIndex();
 		return [
 			...this.#usualBooks(Object.keys(index)).map(it => `data/bestiary/${index[it]}`),
-			...["bestiary/legendarygroups", "bestiary/template", "conditionsdiseases", "skills", "senses"].map(it => `data/${it}.json`),
+			...["bestiary/legendarygroups", "bestiary/template", "conditionsdiseases", "skills", "senses", "generated/bookref-quick"].map(it => `data/${it}.json`),
 			"fonts/fontawesome/fa-solid-900.woff2",
 			"fonts/Convergence-Regular.woff2",
 			"lib/peerjs.js",
@@ -131,7 +132,7 @@ export class Books {
 	#allCreatures = null;
 	/** Those that are loaded, by name. Without `isWithHidden`, those of books that are switched off on the site are left out. */
 	creatures ({isWithHidden = false} = {}) {
-		const all = this.#allCreatures ??= Object.values(this.#creatures).flat().sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source));
+		const all = this.#allCreatures ??= Object.values(this.#creatures).flat().sort(byName);
 		return isWithHidden ? all : all.filter(it => !this.#isBookHidden(it.source));
 	}
 

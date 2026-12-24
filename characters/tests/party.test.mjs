@@ -1,6 +1,6 @@
 import {applyRoll, newTarget, rollFor} from "../model/encounter/outcome.js";
-import {addParty, carryOver, isHurt, memberOf, newMember, newParty, rested, setMember} from "../model/encounter/party.js";
-import {endCombat, isTouched, nextTurn, resetFight, startCombat} from "../model/encounter/turns.js";
+import {addParty, carryOver, isHurt, memberOf, newMember, newParty, restHeroes, rested, setMember} from "../model/encounter/party.js";
+import {endCombat, isTouched, keepInReserve, nextTurn, resetFight, startCombat} from "../model/encounter/turns.js";
 import {getCreature, see, start, party as usual} from "./fight.mjs";
 import {make, sheetOf, worn} from "./help.mjs";
 import {newEncounter, setMinion} from "../model/encounter/encounter.js";
@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import {buildEncounter} from "../model/encounter/build.js";
 import {difficultyOf} from "../model/encounter/difficulty.js";
 import {readCreature} from "../model/creatures.js";
+import {setDeath} from "../model/encounter/death.js";
 import {setInLair} from "../model/encounter/lair.js";
 import {site} from "./site.mjs";
 import {test} from "node:test";
@@ -54,6 +55,20 @@ test("one that was hurt before the first turn keeps that", () => {
 	startCombat(encounter, see());
 	nextTurn(encounter, see());
 	assert.equal(see().fighters[0].left, 15);
+});
+
+test("a long rest leaves nothing behind: no wounds, temporary hit points or death saves, also for one in reserve", () => {
+	const {encounter, of, stored} = start(["Goblin|MM"]);
+	const [mira, tomas, goblin] = ["Mira", "Tomas", "Goblin"].map(stored);
+	Object.assign(mira, {damage: 30, temp: 4});
+	setDeath(encounter, see(encounter), mira.id, "failed", 2);
+	keepInReserve(encounter, see(encounter), tomas.id);
+	tomas.damage = 7;
+	goblin.damage = 3;
+	restHeroes(encounter);
+	assert.deepEqual([mira, tomas, goblin].map(({damage, temp}) => [damage, temp]), [[0, 0], [0, 0], [3, 0]]);
+	mira.damage = 30;
+	assert.equal(of("Mira").death.failed, 0, "down again, the saves start over");
 });
 
 /* ----- From the file of a character ----- */

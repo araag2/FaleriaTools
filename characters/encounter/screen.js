@@ -1,7 +1,7 @@
 import {closeRoll, drawResult, endPicking, isPicking, rollText, togglePicking} from "./result.js";
 import {endFight, reset} from "./end.js";
 import {isTouched, nextTurn, previousTurn, upNext} from "../model/encounter/turns.js";
-import {fill, glyph, keepPlace} from "../view.js";
+import {fill, glyph, keepPlace, nameInput} from "../view.js";
 import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js";
 import {isLogOpen, layout, makeHandle, openLog, phone, setLayout, usual, wide} from "./layout.js";
 import {pAddParty, showParty} from "./party.js";
@@ -81,7 +81,7 @@ function columnLine (session, screen, column, side) {
 
 /** Gives the function that draws it again after a change. */
 export function showEncounter (root, session, {go: goTo}) {
-	const name = h("input", {type: "text", class: "name-input", placeholder: "Name this encounter", ariaLabel: "Name", maxLength: 80, oninput: () => session.change(it => { it.name = name.value; }, {key: "name"})});
+	const name = nameInput(session, "Name this encounter");
 	const undo = iconButton("undo", "Undo (Ctrl+Z)", () => session.undo());
 	const toggleLog = (is = !isLogOpen()) => {
 		openLog(is);
@@ -118,12 +118,8 @@ export function showEncounter (root, session, {go: goTo}) {
 		parts,
 	);
 	const lines = [columnLine(session, screen, "order", 1), columnLine(session, screen, "log", -1)];
-	const toList = () => {
-		session.ui.isOpen = false;
-		session.show();
-	};
 	// On a phone they cover the list
-	const coverFighter = makeCover(toList);
+	const coverFighter = makeCover(() => session.close());
 	const coverLog = makeCover(() => toggleLog(false));
 
 	let turnWas = null;
@@ -183,7 +179,7 @@ export function showEncounter (root, session, {go: goTo}) {
 		"Escape": () => {
 			if (isPicking(session)) endPicking(session);
 			else if (session.ui.roll) closeRoll(session);
-			else if (session.ui.isOpen) toList();
+			else if (session.ui.isOpen) session.close();
 		},
 	});
 	screen.addEventListener("textroll", evt => {

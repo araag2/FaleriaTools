@@ -58,6 +58,16 @@ export function ownItems (character, sheet) {
 	character.coins = {...sheet.coins};
 }
 
+/** One of several of the same, as an item of its own. */
+export function splitOff ({items}, id) {
+	const item = items.find(it => it.id === id);
+	if (!(item.count > 1)) return item;
+	item.count--;
+	const one = {...structuredClone(item), id: crypto.randomUUID(), count: 1};
+	items.splice(items.indexOf(item) + 1, 0, one);
+	return one;
+}
+
 /* ----- What a new character starts with ----- */
 
 const isFocus = scfType => it => it.scfType === scfType;

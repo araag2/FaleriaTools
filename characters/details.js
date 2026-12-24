@@ -1,6 +1,6 @@
 import {bookName, entriesOf, factsOf, pFollow, pGetPicture, pageOf, subtitleOf, toText} from "./texts.js";
 import {describeAmount} from "./model/bonuses.js";
-import {factList, linkButton, redraw, signed} from "./view.js";
+import {factList, linkButton, partList, readWhole, redraw, signed} from "./view.js";
 import {h, iconButton, labelled, logError, toast} from "../tools/shared/dom.js";
 import {makeCover} from "./back.js";
 
@@ -71,7 +71,9 @@ export function refreshDetails ({isTyping}) {
 	if (dialog && !isTyping && trail.at(-1).draw) draw({isAgain: true});
 }
 
-/** The text of an entry, with its facts and picture. */
+/** The text of an entry, with its facts. `content` can take the place of the text itself. */
+export const entryText = (kind, ent, {content = null} = {}) => [factList(factsOf(kind, ent)), content ?? toText(entriesOf(ent)), !!ent.entriesHigherLevel && toText(ent.entriesHigherLevel)];
+/** The same with its picture. */
 export function entryDetails (kind, ent, {content = null} = {}) {
 	const picture = h("div", {class: "panel-picture", hidden: true});
 	if (kind) {
@@ -80,7 +82,7 @@ export function entryDetails (kind, ent, {content = null} = {}) {
 			picture.append(h("img", {src: url, alt: "", onload: () => { picture.hidden = false; }}));
 		}).catch(logError);
 	}
-	return [factList(factsOf(kind, ent)), content ?? toText(entriesOf(ent)), ent.entriesHigherLevel && toText(ent.entriesHigherLevel), picture];
+	return [entryText(kind, ent, {content}), picture];
 }
 export const entrySubtitle = (kind, ent) => [subtitleOf(kind, ent), ent.source && bookName(ent.source)].filter(Boolean).join(" · ");
 
@@ -108,14 +110,14 @@ export function showNumber (session, title, get, {isPlain = false, key = null, m
 			const total = get(session.sheet);
 			if (!total) return null;
 			const isSet = !!session.character.changes[`number/${key}`];
-			const input = h("input", {type: "text", inputMode: "numeric", placeholder: `${total.value}`, onchange: () => { if (/^[+-]?\d{1,4}$/.test(input.value.trim())) setTo(Number(input.value)); }});
+			const input = h("input", {type: "text", inputMode: "numeric", placeholder: `${total.value}`, onchange: () => { if (readWhole(input.value) !== null) setTo(readWhole(input.value)); }});
 			return [
 				h("div", {class: "number-total"}, format(total.value)),
-				h("ul", {class: "number-parts"}, [
+				partList([
 					...total.parts.map(([from, val], i) => [from, isPlain && !i ? `${val}` : signed(val)]),
 					...total.dice.map(([from, dice]) => [from, describeAmount({dice})]),
 					...total.modes,
-				].map(([from, val]) => h("li", {}, h("span", {}, from), h("b", {}, val)))),
+				]),
 				more(session.sheet),
 				!!key && h("div", {class: "set-by-hand"},
 					labelled("Set it by hand", input),
