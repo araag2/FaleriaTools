@@ -8,7 +8,7 @@ import {readMonsterSpells} from "./monster-spells.js";
  * A legendary action that is one of its attacks has the numbers of that, with its name as `like`.
  * `uses` are {max, per, from}, with `per` as "day", "rest" or "recharge": that is on a d6, `from` this number on. `cost` is for legendary actions,
  * of which there are `legendary` each round. `spells` are as in monster-spells.js, and `at` is where the part is in the book entry.
- * `defenses` are {resist, immune, vulnerable}, each a list of {types, note}. With a note, such as "from nonmagical attacks", it only counts sometimes.
+ * `defenses` are {resist, immune, vulnerable, conditionImmune}, each a list of {types, note}. With a note, such as "from nonmagical attacks", it only counts sometimes.
  * `dice` are its hit dice, and `initiative` is {bonus, mode}.
  */
 
@@ -90,10 +90,14 @@ function readParts (ent, caster) {
 }
 /** "The dragon makes a tail attack.", "makes two Bite attacks" or "makes one attack with its claws" */
 const LIKE = /\bmakes (?:an?|one|two|three) (?:(?:melee |weapon )?attacks? with (?:its|her|his|their) (?<tool>[\w' -]+)|(?:\{@\w+ )?(?<name>[\w' -]+?)[^\w' -]*? attacks?\b)/i;
+/** "The lich uses its Paralyzing Touch.", or without "its" in newer books */
+const USES = /\buses (?:(?:its|her|his|their) )?([A-Z][\w' -]+?)(?: \([^)]*\))?(?: if available)?\./;
 const plainName = txt => txt.split(" (")[0].toLowerCase().replace(/s$/, "");
 function likeAttack ({entries}, parts) {
-	const {tool, name = tool} = LIKE.exec(JSON.stringify(entries))?.groups ?? {};
-	const {hit, damage, save, name: like} = (name && parts.find(it => it.hit != null && it.unit === "action" && plainName(it.name) === plainName(name))) || {};
+	const txt = JSON.stringify(entries);
+	const {tool, name = tool} = LIKE.exec(txt)?.groups ?? {};
+	const find = (named, test) => named && parts.find(it => it.unit === "action" && plainName(it.name) === plainName(named) && test(it));
+	const {hit, damage, save, name: like} = find(name, it => it.hit != null) || find(USES.exec(txt)?.[1], it => it.hit != null || it.damage || it.save) || {};
 	return like && {hit, like, ...damage && {damage}, ...save && {save}};
 }
 
@@ -104,9 +108,14 @@ const bulkOf = ({size, trait}) => {
 	return BULKS[larger?.[0].toUpperCase() ?? size?.[0]] ?? 1;
 };
 
-/** ["fire", {resist: ["cold"], note: "from nonmagical attacks"}] as [{types, note}] */
-const readDefense = (list, prop) => (list ?? []).flatMap(it => typeof it === "string" ? {types: [it], note: ""} : it[prop] ? {types: it[prop].filter(type => typeof type === "string"), note: [it.preNote, it.note].filter(Boolean).join(" ")} : []);
-const readDefenses = ent => Object.fromEntries(["resist", "immune", "vulnerable"].map(prop => [prop, readDefense(ent[prop], prop)]));
+const DEFENSES = ["resist", "immune", "vulnerable", "conditionImmune"];
+/** ["fire", {resist: ["cold"], note: "from nonmagical attacks"}, {special: "damage from spells"}] as [{types, note}] */
+const readDefense = (list, prop) => (list ?? []).flatMap(it => {
+	if (typeof it === "string") return {types: [it], note: ""};
+	if (it.special) return {types: [], note: toWords(it.special)};
+	return it[prop] ? {types: it[prop].filter(type => typeof type === "string"), note: [it.preNote, it.note].filter(Boolean).join(" ")} : [];
+});
+const readDefenses = ent => Object.fromEntries(DEFENSES.map(prop => [prop, readDefense(ent[prop], prop)]));
 
 const MODES = {adv: "Advantage", dis: "Disadvantage"};
 /** From its Dexterity. Newer books add its proficiency bonus, once or twice, or give the number. */
@@ -152,7 +161,7 @@ export function newCreature ({name = "New creature", entries = []} = {}) {
 		skills: {},
 		prof: 2,
 		initiative: {bonus: 0, mode: null},
-		defenses: {resist: [], immune: [], vulnerable: []},
+		defenses: readDefenses({}),
 		parts: entries.length ? [{id: crypto.randomUUID(), name: "What it can do", unit: "passive", entries}] : [],
 		isOwn: !entries.length,
 	};
@@ -161,4 +170,4 @@ export function newCreature ({name = "New creature", entries = []} = {}) {
 /** What it adds to a check or a saving throw. */
 export const checkOf = ({abilities}, ability) => modifier(abilities[ability]);
 export const saveOf = (creature, ability) => creature.saves[ability] ?? checkOf(creature, ability);
-export const abilityRows = creature => ABILITIES.map(([id]) => ({id, name: ABILITY_NAMES[id], check: checkOf(creature, id), save: saveOf(creature, id)}));
+export const abilityRows = creature => ABILITIES.map(([id]) => ({id, name: ABILITY_NAMES[id], score: creature.abilities[id], check: checkOf(creature, id), save: saveOf(creature, id)}));

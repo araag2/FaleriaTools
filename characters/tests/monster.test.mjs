@@ -1,8 +1,8 @@
 import {addDefense, addPart, defensesOf, namePart, newEntry, removeDefense, removePart, setAbility, setArmor, setCasting, setHitPoints, setInitiativeBonus, setPartDamage, setPartEntries, setPartHit, setPartSave, setSavingThrow, setSkill, setSpeed, speedOf, splitName} from "../model/encounter/monster.js";
-import {LEGENDARY, costOf, keyOfSpell, setUsed, spend} from "../model/encounter/uses.js";
+import {LEGENDARY, REACTION, allCosts, canPay, costOf, keyOfSpell, setUsed, spend, toggleReaction} from "../model/encounter/uses.js";
 import {addCreatures, changeMonsters, duplicate, newEncounter, ofItsKind, readEncounter, rename} from "../model/encounter/encounter.js";
 import {creatureOf, dice, getEntry, partOf, see, start} from "./fight.mjs";
-import {nextTurn, setInitiative, startCombat} from "../model/encounter/turns.js";
+import {endCombat, nextTurn, setInitiative, startCombat} from "../model/encounter/turns.js";
 import {readRolls, setDamage, setHit, setSave, toTags, toWords} from "../model/creature-text.js";
 import assert from "node:assert/strict";
 import {books} from "./site.mjs";
@@ -154,8 +154,8 @@ test("legendary actions, by what they cost, come back on its turn", () => {
 	const wing = costOf(dragon(), partOf(dragon(), "Wing Attack"));
 	assert.deepEqual(wing, {key: LEGENDARY, max: 3, by: 2});
 	assert.equal(costOf(dragon(), partOf(dragon(), "Bite")), null);
-	spend(encounter, dragon().id, wing);
-	spend(encounter, dragon().id, wing);
+	spend(encounter, dragon().id, [wing]);
+	spend(encounter, dragon().id, [wing]);
 	assert.equal(dragon().used[LEGENDARY], 3, "never more than there are");
 	setInitiative(encounter, see(encounter), {[of("Mira").id]: 20, [dragon().id]: 10});
 	assert.deepEqual(startCombat(encounter, see(encounter)), []);
@@ -163,13 +163,34 @@ test("legendary actions, by what they cost, come back on its turn", () => {
 	assert.deepEqual(dragon().used, {});
 });
 
+test("everyone has a reaction until their next turn", () => {
+	const {encounter, of} = start(["Knight|MM"]);
+	const has = name => !of(name).used[REACTION];
+	setInitiative(encounter, see(encounter), {[of("Knight").id]: 20, [of("Mira").id]: 10, [of("Tomas").id]: 5});
+	startCombat(encounter, see(encounter));
+	const parry = partOf(of("Knight"), "Parry");
+	const costs = allCosts(costOf(of("Knight"), parry), parry.unit);
+	assert.ok(canPay(of("Knight"), costs));
+	spend(encounter, of("Knight").id, costs);
+	assert.ok(!canPay(of("Knight"), costs));
+	toggleReaction(encounter, see(encounter), of("Mira"));
+	assert.deepEqual([has("Knight"), has("Mira"), has("Tomas"), encounter.log.at(-1).text], [false, false, true, "uses a reaction"]);
+	nextTurn(encounter, see(encounter));
+	assert.deepEqual([has("Knight"), has("Mira")], [false, true], "Mira's turn begins");
+	toggleReaction(encounter, see(encounter), of("Knight"));
+	assert.deepEqual([has("Knight"), encounter.log.at(-1).text], [true, "has a reaction again"]);
+	toggleReaction(encounter, see(encounter), of("Knight"));
+	endCombat(encounter, see(encounter));
+	assert.ok(has("Knight"));
+});
+
 test("what recharges is rolled for on its turn, and goes in the log", () => {
 	const {encounter, of} = start(["Adult Red Dragon|MM"]);
 	const dragon = () => of("Adult Red Dragon");
 	const breath = partOf(dragon(), "Fire Breath");
 	const resistance = partOf(dragon(), "Legendary Resistance");
-	spend(encounter, dragon().id, costOf(dragon(), breath));
-	spend(encounter, dragon().id, costOf(dragon(), resistance));
+	spend(encounter, dragon().id, [costOf(dragon(), breath)]);
+	spend(encounter, dragon().id, [costOf(dragon(), resistance)]);
 	setInitiative(encounter, see(encounter), {[dragon().id]: 10});
 	assert.deepEqual(startCombat(encounter, see(encounter), {random: dice(6, [4])}), ["Adult Red Dragon: Fire Breath isn't back yet (4)."]);
 	assert.equal(dragon().used[breath.id], 1);
@@ -177,10 +198,12 @@ test("what recharges is rolled for on its turn, and goes in the log", () => {
 	const {current} = see(encounter);
 	do nextTurn(encounter, see(encounter), {random: dice(6, [5])}); while (see(encounter).current.id !== current.id);
 	assert.deepEqual(dragon().used, {[resistance.id]: 1}, "3/Day stays spent");
-	assert.deepEqual(encounter.log.map(it => it.text), ["Fire Breath isn't back yet (4)", "Fire Breath is back (5)"]);
+	assert.deepEqual(encounter.log.flatMap(it => it.text ?? []), ["Fire Breath isn't back yet (4)", "Fire Breath is back (5)"]);
 });
 
 test("a legendary action that is an attack rolls like it", () => {
+	const lich = creatureOf("Lich|MM").parts.filter(it => it.name.startsWith("Paralyzing Touch"));
+	assert.deepEqual(lich.map(it => [it.unit, it.hit, it.save?.dc, it.damage?.[0].dice]), [["action", 12, 18, "3d6"], ["other", 12, 18, "3d6"]], "it uses its Paralyzing Touch");
 	const {parts} = creatureOf("Adult Red Dragon|MM");
 	const [tail, own] = [parts.find(it => it.name === "Tail Attack"), parts.find(it => it.name === "Tail")];
 	assert.deepEqual([tail.like, tail.hit, tail.damage], ["Tail", own.hit, own.damage]);

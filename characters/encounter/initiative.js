@@ -21,7 +21,7 @@ export function showInitiative (session) {
 	const list = h("div", {class: "initiative"});
 	const start = () => {
 		goBack();
-		Object.assign(session.ui, {shown: null, isOpen: false, roll: null});
+		Object.assign(session.ui, {isOpen: false, roll: null});
 		session.change(it => {
 			it.settings = settings;
 			setInitiative(it, session.table, numbers);

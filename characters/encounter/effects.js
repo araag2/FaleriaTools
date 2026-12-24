@@ -122,7 +122,8 @@ export function askEffect (session, ids, anchor) {
 		/** Those that they have already are taken away with a click. */
 		const own = (kind, name, more, content) => {
 			const isOn = has(kind, name);
-			return h("button", {type: "button", class: `effect is-${kind}`, ariaPressed: `${isOn}`, onclick: () => isOn ? takeAll(kind, name) : put({kind, name, ...more})}, content);
+			const immune = kind === "condition" ? ids.map(id => session.fighter(id)).filter(it => it.defenses.conditionImmune.some(({types}) => types.includes(name))) : [];
+			return h("button", {type: "button", class: `effect is-${kind} ${immune.length ? "is-immune" : ""}`, title: immune.length ? `${[...new Set(immune.map(it => it.base))].join(", ")} can't be ${name}` : null, ariaPressed: `${isOn}`, onclick: () => isOn ? takeAll(kind, name) : put({kind, name, ...more})}, content);
 		};
 		const other = (label, onclick, mark = null) => h("button", {type: "button", class: "effect is-effect", onclick}, mark, label);
 

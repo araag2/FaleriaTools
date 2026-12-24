@@ -24,7 +24,7 @@ function creatureOf (ent, changes) {
 /**
  * It needs the `books`, with the creatures of the encounter loaded, its `party` or null, and `parties`, where those are saved.
  * In `ui`, the page remembers:
- *   shown      the id of the fighter that the DM looks at, or null for the one whose turn it is. `isOpen` is whether a phone shows it
+ *   shown      the id of the fighter that the DM looks at, or null for the first monster. It stays when turns go by. `isOpen` is whether a phone shows it
  *   picked     the ids of those that get the same damage or healing
  *   mode       "Advantage" or "Disadvantage" for the next roll
  *   roll       the last roll: see result.js
@@ -32,9 +32,10 @@ function creatureOf (ent, changes) {
  *   marked     the id of a part to point at, once
  *   kept       the id of the last one that was shown without being pinned
  *   editing    {id, isAll} of the monster that the DM changes: see edit.js
+ *   rounds     Map with the rounds of the log that the DM folded or unfolded: see log.js
  */
 export class EncounterSession extends Session {
-	ui = {shown: null, isOpen: false, picked: new Set(), mode: null, roll: null, openParts: new Set(), editing: null};
+	ui = {shown: null, isOpen: false, picked: new Set(), mode: null, roll: null, openParts: new Set(), editing: null, rounds: new Map()};
 
 	work (encounter) {
 		return buildEncounter(encounter, {
@@ -57,7 +58,10 @@ export class EncounterSession extends Session {
 	/** One of them, also if it is in reserve. */
 	fighter (id) { return [...this.table.fighters, ...this.table.reserve].find(it => it.id === id) ?? null; }
 	/** The one that the DM looks at. */
-	get shown () { return this.fighter(this.ui.shown) ?? this.table.current ?? this.table.fighters[0] ?? this.table.reserve[0] ?? null; }
+	get shown () {
+		const {fighters, reserve} = this.table;
+		return this.fighter(this.ui.shown) ?? [...fighters, ...reserve].find(it => !it.hero) ?? fighters[0] ?? null;
+	}
 
 	/** Say what was done, with a way back as long as nothing else changes: turns go by fast. */
 	offerUndo (txt, ...actions) {
@@ -71,7 +75,7 @@ export class EncounterSession extends Session {
 		hideToast();
 	}
 
-	/** Show one of them, or with null whose turn it is. */
+	/** Show one of them. */
 	open (id) {
 		if (this.ui.editing?.id !== id) this.ui.editing = null;
 		Object.assign(this.ui, {shown: id, isOpen: true});

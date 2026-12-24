@@ -43,3 +43,19 @@ export function rollDice (txt, {isCritical = false, random = Math.random} = {}) 
 export const rollD20 = (random = Math.random) => ({faces: 20, value: 1 + Math.floor(random() * 20)});
 /** The d20 that counts: the higher one with advantage, the lower one with disadvantage. */
 export const keptOf = (dice, mode) => dice.reduce((best, it) => (mode === "Disadvantage" ? it.value < best.value : it.value > best.value) ? it : best);
+
+const sumOf = dice => dice.reduce((sum, it) => sum + it.value, 0);
+/**
+ * Any dice with advantage or disadvantage, as rollDice gives them: rolled twice, and those that don't count are `isDropped`.
+ * With a d20 among them, that is only about the d20: "1d20 + 1d4". Otherwise, it is about all of them together.
+ */
+export function rollTwice (txt, mode, {random = Math.random} = {}) {
+	const {rolls, plus} = rollDice(txt, {random});
+	const {rolls: others} = rollDice(txt, {random});
+	const drop = (dice, isDropped) => isDropped ? dice.map(it => ({...it, isDropped})) : dice;
+	const isWorse = (a, b) => keptOf([{value: a}, {value: b}], mode).value !== a;
+	const all = rolls.some(it => it.faces === 20)
+		? rolls.flatMap((it, i) => it.faces === 20 ? [...drop([it], isWorse(it.value, others[i].value)), ...drop([others[i]], !isWorse(it.value, others[i].value))] : [it])
+		: [...drop(rolls, isWorse(sumOf(rolls), sumOf(others))), ...drop(others, !isWorse(sumOf(rolls), sumOf(others)))];
+	return {total: sumOf(all.filter(it => !it.isDropped)) + plus, rolls: all, plus};
+}

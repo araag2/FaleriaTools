@@ -3,6 +3,7 @@ import {bringThem, menuOf, pAskInitiative} from "./change.js";
 import {isPicking, openRoll, pickTarget, targetOf, verdictOf} from "./result.js";
 import {glyph, makeRows} from "../view.js";
 import {h, icon, menuButton} from "../../tools/shared/dom.js";
+import {hasReacted, reactionButton} from "./reaction.js";
 import {askAmount} from "./amount.js";
 import {drawHitPointBar} from "../hit-points.js";
 import {makeDraggable} from "../drag.js";
@@ -31,11 +32,11 @@ function drop (session, id, to) {
 /** All that a row shows. */
 function lookAt (session, it, {isOn, shown}) {
 	const {id, name, picture, type, side, initiative, ac, hp, left, temp, isDown, isReserve} = it;
-	return {id, name, picture, type, side, initiative, ac, hp, left, temp, isDown, isReserve, isOn, chips: chipsOf(session, id), checks: checksOf(session, id), verdict: verdictOf(session, it), isCurrent: session.table.current?.id === id, isShown: shown?.id === id, isPicked: session.ui.picked.has(id), isTarget: !!targetOf(session, id)};
+	return {id, name, picture, type, side, initiative, ac, hp, left, temp, isDown, isReserve, isOn, chips: chipsOf(session, id), checks: checksOf(session, id), verdict: verdictOf(session, it), isCurrent: session.table.current?.id === id, isShown: shown?.id === id, isPicked: session.ui.picked.has(id), isTarget: !!targetOf(session, id), isUsed: hasReacted(it)};
 }
 
 function drawRow (session, look) {
-	const {id, name, side, initiative, ac, hp, left, temp, isDown, isReserve, isOn, chips, checks, verdict, isCurrent, isShown, isPicked, isTarget} = look;
+	const {id, name, side, initiative, ac, hp, left, temp, isDown, isReserve, isOn, chips, checks, verdict, isCurrent, isShown, isPicked, isTarget, isUsed} = look;
 	const find = () => session.fighter(id);
 	const classes = [`is-${side}`, isCurrent && "is-current", isShown && "is-shown", isDown && "is-down", isPicked && "is-picked", isTarget && "is-target", isReserve && "is-reserve"];
 	const el = h("li", {"class": `fighter ${classes.filter(Boolean).join(" ")}`, "ariaCurrent": isCurrent ? "true" : null},
@@ -45,6 +46,7 @@ function drawRow (session, look) {
 		h("button", {"type": "button", "class": "fighter-main", "title": isOn ? "Click if the roll is for it" : "", "data-key": `${id}/main`, "onclick": evt => click(session, id, evt)}, tokenOf(look, "list"), h("span", {class: "fighter-name"}, name)),
 		effectButton(session, id, glyph("tag"), {class: "icon-button fighter-add"}),
 		!!verdict && (isOn ? h("span", {class: `verdict ${verdict[1]}`}, verdict[0]) : h("button", {"type": "button", "class": `verdict ${verdict[1]}`, "title": "Change it", "data-key": `${id}/verdict`, "onclick": () => openRoll(session)}, verdict[0])),
+		!isReserve && reactionButton(session, {isUsed, find, key: id}),
 		h("span", {class: "fighter-ac", title: "Armor class"}, glyph("shield-halved"), ac),
 		h("button", {"type": "button", "class": "fighter-hp", "title": "Damage and healing", "data-key": `${id}/hp`, "onclick": evt => askAmount(session, isPicked ? [...session.ui.picked] : [id], evt.currentTarget)},
 			h("span", {}, h("b", {}, left), ` / ${hp}`, !!temp && h("em", {title: "Temporary hit points"}, `+${temp}`)),

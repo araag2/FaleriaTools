@@ -1,12 +1,13 @@
 import {addCreatures, addParty, newEncounter, readEncounter} from "../model/encounter/encounter.js";
 import {applyRoll, damageOf, defenseFor, newTarget, outcomeOf, readDiceTyped, readHit, readTyped, rollAgain, rollFor} from "../model/encounter/outcome.js";
-import {endCombat, moveBefore, nextTurn, previousTurn, removeFighter, rollInitiative, setInitiative, startCombat} from "../model/encounter/turns.js";
+import {endCombat, moveBefore, nextTurn, previousTurn, removeFighter, rollInitiative, setInitiative, startCombat, upNext} from "../model/encounter/turns.js";
 import {creatureOf, dice, getCreature, partOf, party, see, start} from "./fight.mjs";
 import assert from "node:assert/strict";
 import {books} from "./site.mjs";
 import {buildEncounter} from "../model/encounter/build.js";
 import {keepHarmless, logEvent, logRoll} from "../model/encounter/log.js";
 import {readCreature} from "../model/creatures.js";
+import {rollTwice} from "../model/dice.js";
 import {test} from "node:test";
 
 /* ----- Who is in it ----- */
@@ -111,7 +112,7 @@ test("whose turn it is can leave", () => {
 	next();
 	removeFighter(encounter, see(encounter), of("Goblin 1").id);
 	assert.equal(at(), "1 Goblin 2");
-	endCombat(encounter);
+	endCombat(encounter, see(encounter));
 	assert.equal(encounter.combat, null);
 	assert.ok(encounter.fighters.every(it => it.initiative === null));
 });
@@ -184,11 +185,27 @@ test("numbers and dice that the DM types", () => {
 });
 
 test("dice for anything, with advantage if the DM says so", () => {
-	assert.deepEqual(readDiceTyped("2d6+3 cold"), [{name: "2d6 + 3", damage: [{dice: "2d6 + 3", type: "cold"}]}, {}]);
+	assert.deepEqual(readDiceTyped("2d6+3 cold"), [{name: "2d6 + 3", damage: [{dice: "2d6 + 3", type: "cold"}], isFree: true}, {mode: null}]);
 	assert.deepEqual(readDiceTyped("d20 + 5 adv"), [{name: "d20 + 5", hit: 5, kind: "check"}, {mode: "Advantage"}]);
-	assert.deepEqual(readDiceTyped("d20-1"), [{name: "d20 - 1", hit: -1, kind: "check"}, {mode: undefined}]);
+	assert.deepEqual(readDiceTyped("d20-1"), [{name: "d20 - 1", hit: -1, kind: "check"}, {mode: null}]);
+	assert.deepEqual(readDiceTyped("1d20 + 1d4 dis")[1], {mode: "Disadvantage"});
 	assert.deepEqual(readDiceTyped("d100")[0].damage, [{dice: "1d100", type: null}]);
 	for (const txt of ["14", "The bridge breaks", "3 dead goblins", ""]) assert.equal(readDiceTyped(txt), null, txt);
+});
+
+/** What counts, and in brackets what doesn't: "17 (4) 3" */
+const say = ({rolls}) => rolls.map(it => it.isDropped ? `(${it.value})` : it.value).join(" ");
+
+test("any dice can be rolled twice: only the d20 if there is one, or else all together", () => {
+	assert.equal(say(rollTwice("2d6 + 3", "Advantage", {random: dice(6, [1, 2, 5, 6])})), "(1) (2) 5 6");
+	assert.equal(rollTwice("2d6 + 3", "Advantage", {random: dice(6, [1, 2, 5, 6])}).total, 14);
+	assert.equal(say(rollTwice("2d6", "Disadvantage", {random: dice(6, [1, 2, 5, 6])})), "1 2 (5) (6)");
+	assert.equal(say(rollTwice("1d6", "Advantage", {random: dice(6, [4, 4])})), "4 (4)", "one of them counts, also when they are the same");
+	assert.equal(say(rollTwice("1d20 + 1d20", "Advantage", {random: dice(20, [3, 18, 12, 5])})), "(3) 12 18 (5)");
+	const roll = rollFor(...readDiceTyped("1d6 + 2 adv").map((it, i) => i ? {...it, random: dice(6, [2, 5])} : it));
+	assert.deepEqual([damageOf(roll)[0].amount, roll.mode, rollAgain(roll).mode, rollAgain(roll, {mode: "Disadvantage"}).mode], [7, "Advantage", "Advantage", "Disadvantage"]);
+	const breath = partOf(start(["Adult Red Dragon|MM"]).of("Adult Red Dragon"), "Fire Breath");
+	assert.ok(rollFor(breath, {mode: "Advantage"}).damage[0].rolls.every(it => !it.isDropped), "not the damage of a monster");
 });
 
 /* ----- The log ----- */
@@ -201,16 +218,47 @@ test("the log says whose turn it was, who did it, and what came of it", () => {
 	startCombat(encounter, see(encounter));
 	const roll = rollFor(partOf(goblin, "Scimitar"), {by: goblin.id, random: dice(20, [15, 15])});
 	logRoll(encounter, see(encounter), roll);
-	assert.equal(encounter.log.length, 1);
+	assert.equal(encounter.log.length, 2, "the turn, and the roll");
 	const table = see(encounter);
 	logRoll(encounter, table, roll, applyRoll(encounter, table, roll, [newTarget(of("Mira").id)]));
-	const [entry, ...others] = encounter.log;
+	const [turn, entry, ...others] = encounter.log;
+	assert.deepEqual([turn.isTurn, turn.round, turn.turn.name], [true, 1, "Goblin 1"]);
 	assert.equal(others.length, 0, "a roll has one entry, also once it has a target");
 	assert.deepEqual([entry.round, entry.turn.name, entry.by.name, entry.roll.name], [1, "Goblin 1", "Goblin 1", "Scimitar"]);
 	assert.deepEqual([entry.results[0].name, entry.results[0].verdict, entry.results[0].amount], ["Mira", "hit", 30 - of("Mira").left]);
 	const again = rollAgain(roll);
 	assert.deepEqual([again.name, again.hit.bonus, again.damage[0].dice, again.by], [roll.name, roll.hit.bonus, roll.damage[0].dice, goblin.id]);
 	assert.notEqual(again.id, roll.id);
+});
+
+test("each turn is in the log, also if nothing happens in it, and going back takes that away again", () => {
+	const {encounter, next, previous} = fight();
+	const log = () => encounter.log.map(it => it.isTurn ? `${it.round} ${it.turn.name}` : it.text).join(", ");
+	next();
+	next();
+	assert.equal(log(), "1 Mira, 1 Goblin 1, 1 Goblin 2");
+	previous();
+	assert.equal(log(), "1 Mira, 1 Goblin 1");
+	logEvent(encounter, see(encounter), "hides");
+	next();
+	logEvent(encounter, see(encounter), "waits");
+	previous();
+	assert.equal(log(), "1 Mira, 1 Goblin 1, hides, 1 Goblin 2, waits, 1 Goblin 1");
+	next();
+	previous();
+	assert.equal(log(), "1 Mira, 1 Goblin 1, hides, 1 Goblin 2, waits, 1 Goblin 1");
+});
+
+test("who is next, without those that are down", () => {
+	const {encounter, stored} = fight();
+	const next = () => upNext(see(encounter))?.name ?? null;
+	assert.equal(next(), "Goblin 1");
+	stored("Goblin 1").damage = 99;
+	assert.equal(next(), "Goblin 2");
+	encounter.fighters = [stored("Mira")];
+	assert.equal(next(), null, "nobody else");
+	encounter.combat = null;
+	assert.equal(next(), null);
 });
 
 test("whoever drops to 0 hit points is said to be down, once", () => {
@@ -236,9 +284,9 @@ test("undo keeps what changed nothing: dice, and the DM's notes", () => {
 
 test("a long log drops what is oldest", () => {
 	const {encounter} = start();
-	for (let i = 0; i < 450; i++) logEvent(encounter, see(encounter), `${i}`);
-	assert.equal(encounter.log.at(-1).text, "449");
-	assert.ok(encounter.log.length <= 400);
+	for (let i = 0; i < 800; i++) logEvent(encounter, see(encounter), `${i}`);
+	assert.equal(encounter.log.at(-1).text, "799");
+	assert.ok(encounter.log.length <= 600);
 });
 
 test("names say how something comes back", () => {

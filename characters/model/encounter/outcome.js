@@ -1,4 +1,4 @@
-import {keptOf, rollD20, rollDice, shortDice} from "../dice.js";
+import {keptOf, rollD20, rollDice, rollTwice, shortDice} from "../dice.js";
 import {DAMAGE_TYPES} from "../equipment.js";
 import {find} from "./encounter.js";
 import {saveOf} from "../creatures.js";
@@ -9,33 +9,38 @@ import {shakeConcentration} from "./effects.js";
  *
  * A roll is {id, name, by, part, hit, damage, save, kind}. `by` is the id of who does it and `part` of what it does, or null.
  *   `hit`     {bonus, dice, mode}, or null if it isn't an attack. Two dice are always rolled, so that advantage can still be chosen afterwards.
- *   `damage`  [{type, dice, rolls, extra, plus}], where `extra` are the dice that a critical hit adds
+ *   `damage`  [{type, dice, rolls, extra, plus}], where `extra` are the dice that a critical hit adds. Rolls that are `isDropped` don't count
  *   `save`    {ability, dc, isHalf}, or null
  *   `kind`    "damage", "heal", "temp", or "check" for a d20 that isn't for anyone, such as a saving throw
  *   `isCritical` is only there if the DM decided that
+ *   `mode` is only there for dice that the DM rolled with advantage or disadvantage, without anything to hit
  * A target is {id, die, verdict, share}. `die` is its d20 for a save. The last two are only there if the DM decided them:
  *   `verdict` is "hit", "critical", "miss", "saved" or "failed", and `share` how much of the damage it takes: 0, 0.5, 1 or 2.
  */
 
-const rollPart = ({dice, type}, random) => {
-	const {rolls, plus} = rollDice(dice, {random});
+const rollPart = ({dice, type}, mode, random) => {
+	const {rolls, plus} = mode ? rollTwice(dice, mode, {random}) : rollDice(dice, {random});
 	return {type, dice, rolls, extra: rollDice(dice, {random}).rolls, plus};
 };
 
-/** Roll something that a creature can do (one of its `parts`), or dice that the DM typed. `mode` is "Advantage", "Disadvantage" or null. */
-export const rollFor = ({id: part = null, name, hit = null, damage = [], save = null, kind = "damage"}, {by = null, mode = null, random = Math.random} = {}) => ({
+/**
+ * Roll something that a creature can do (one of its `parts`), or dice that the DM typed. `mode` is "Advantage", "Disadvantage" or null.
+ * That is about the d20 to hit, and about damage only for dice that are `isFree`: they are for anything.
+ */
+export const rollFor = ({id: part = null, name, hit = null, damage = [], save = null, kind = "damage", isFree = false}, {by = null, mode = null, random = Math.random} = {}) => ({
 	id: crypto.randomUUID(),
 	name,
 	by,
 	part,
 	hit: hit == null ? null : {bonus: hit, dice: [rollD20(random), rollD20(random)], mode},
-	damage: damage.map(it => rollPart(it, random)),
+	damage: damage.map(it => rollPart(it, isFree ? mode : null, random)),
 	save,
 	kind,
+	...isFree && {isFree, mode},
 });
 
-/** The same dice once more. */
-export const rollAgain = ({part, name, hit, damage, save, kind, by}, {random = Math.random} = {}) => rollFor({id: part, name, hit: hit?.bonus, damage, save, kind}, {by, mode: hit?.mode, random});
+/** The same dice once more, with advantage or disadvantage as before unless there is another `mode`. */
+export const rollAgain = ({part, name, hit, damage, save, kind, isFree, by, mode: own}, {mode = null, random = Math.random} = {}) => rollFor({id: part, name, hit: hit?.bonus, damage, save, kind, isFree}, {by, mode: mode ?? hit?.mode ?? own, random});
 
 /** What the DM types: "14", "3d6 + 2", or with a type, "14 fire" or only "14 fi". Gives {dice, type}, or null if it can't be read. */
 export function readTyped (txt) {
@@ -45,14 +50,15 @@ export function readTyped (txt) {
 	return dice !== "0" && types.length === 1 ? {dice, type: types[0]} : null;
 }
 
-/** Dice that the DM rolls for anything: "2d6 + 3 fire", or "d20 + 5 adv". Gives [part, opts] for rollFor, or null if there are no dice in it. */
+const HOW = {adv: "Advantage", dis: "Disadvantage"};
+/** Dice that the DM rolls for anything: "2d6 + 3 fire", or "d20 + 5 adv". Gives [part, {mode}] for rollFor, or null if there are no dice in it. */
 export function readDiceTyped (txt) {
 	const [, typed, how] = /^(.*?)(?:\s*\b(adv|dis)[a-z]*)?\s*$/i.exec(txt) ?? [];
 	const part = readTyped(typed ?? "");
 	if (!part || !/d\d/.test(part.dice)) return null;
-	const [, plus] = /^1d20(?: ([+-] \d+))?$/.exec(part.dice) ?? [];
-	if (!/^1d20\b/.test(part.dice) || part.type || (plus === undefined && part.dice !== "1d20")) return how ? null : [{name: part.dice, damage: [part]}, {}];
-	return [{name: part.dice.slice(1), hit: Number((plus ?? "0").replace(" ", "")), kind: "check"}, {mode: how && (how.toLowerCase() === "adv" ? "Advantage" : "Disadvantage")}];
+	const mode = HOW[how?.toLowerCase()] ?? null;
+	const [isPlain, plus = "0"] = part.type ? [] : /^1d20(?: ([+-] \d+))?$/.exec(part.dice) ?? [];
+	return [isPlain ? {name: part.dice.slice(1), hit: Number(plus.replace(" ", "")), kind: "check"} : {name: part.dice, damage: [part], isFree: true}, {mode}];
 }
 
 export const newTarget = (id, random = Math.random) => ({id, die: rollD20(random).value});
@@ -64,7 +70,7 @@ export function readHit ({hit: {bonus, dice, mode}, isCritical = null}) {
 	return {dice: used, kept, total: kept.value + bonus, isCritical: isCritical ?? kept.value === 20, isFumble: kept.value === 1};
 }
 
-const sum = list => list.reduce((all, it) => all + it.value, 0);
+const sum = list => list.reduce((all, it) => all + (it.isDropped ? 0 : it.value), 0);
 /** The damage by type: [{type, amount, rolls}] */
 export const damageOf = ({damage}, isCritical = false) => damage.map(({type, rolls, extra, plus}) => {
 	const all = isCritical ? [...rolls, ...extra] : rolls;

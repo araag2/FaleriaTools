@@ -49,7 +49,7 @@ test("concentration: on one thing at a time, and gone once helpless or down", ()
 	add({name: "Fly", from, isConcentration: true}, "Mage");
 	assert.deepEqual([has("Mira"), has("Mage")], ["", "Fly"]);
 	add({kind: "condition", name: "stunned"}, "Mage");
-	assert.deepEqual([has("Mage"), encounter.log.map(it => it.text)], ["stunned", ["Hold Person ends", "Fly ends"]]);
+	assert.deepEqual([has("Mage"), encounter.log.flatMap(it => it.text ?? [])], ["stunned", ["Hold Person ends", "Fly ends"]]);
 	const wall = add({name: "Wall of Fire", from: id("Mira"), isConcentration: true});
 	assert.equal(has("Mira"), "Wall of Fire", "also without anyone who has it");
 	changeEffect(encounter, see(encounter), wall.id, {from: null});

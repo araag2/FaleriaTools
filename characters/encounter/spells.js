@@ -1,14 +1,16 @@
-import {canRoll, drawAct, drawCost, modeOf} from "./act.js";
+import {allCosts, canPay, keyOfSpell, spend} from "../model/encounter/uses.js";
+import {canRoll, drawAct, drawCost} from "./act.js";
 import {entriesOf, factsOf, shortSpell, toText} from "../texts.js";
 import {factList, glyph, signed} from "../view.js";
 import {h, icon, menuButton} from "../../tools/shared/dom.js";
-import {keyOfSpell, spend} from "../model/encounter/uses.js";
 import {sentence, spellLevelName} from "../model/rules.js";
 import {drawNumbers} from "../creature.js";
 import {addEffect} from "../model/encounter/effects.js";
 import {effectOfSpell} from "./effects.js";
 import {logEvent} from "../model/encounter/log.js";
+import {modeOf} from "./dice.js";
 import {rollPart} from "./result.js";
+import {signOfSpell} from "./signs.js";
 import {spellAsPart} from "../model/monster-spells.js";
 import {useMark} from "../marks.js";
 
@@ -17,12 +19,12 @@ import {useMark} from "../marks.js";
  * starts to concentrate on it if it has to, and is in the log.
  */
 
-/** `held` is what it concentrates on then, or null. */
-function cast (session, fighter, {part, cost, name, mode, held}) {
-	const follow = (cost || held) && (it => {
-		spend(it, fighter.id, cost);
+/** `costs` are as in uses.js, and `held` is what it concentrates on then, or null. */
+function cast (session, fighter, {part, costs, name, mode, held}) {
+	const follow = !costs.length && !held ? null : it => {
+		spend(it, fighter.id, costs);
 		if (held) addEffect(it, session.table, held);
-	});
+	};
 	if (canRoll(part)) return rollPart(session, fighter, part, mode, follow);
 	session.change(it => {
 		follow?.(it);
@@ -31,10 +33,10 @@ function cast (session, fighter, {part, cost, name, mode, held}) {
 }
 
 /** With slots, a spell can be cast at a higher level. */
-function drawHigher (session, fighter, {id, name, groups, partAt, costFor, held}) {
+function drawHigher (session, fighter, {id, name, unit, groups, partAt, costFor, held}) {
 	const items = () => groups.map(group => {
 		const cost = costFor(group);
-		return [`With a ${spellLevelName(group.level)} slot (${group.max - (fighter.used[cost.key] ?? 0)} left)`, () => cast(session, fighter, {part: partAt(group.level), cost, name: `${name} at ${spellLevelName(group.level)}`, mode: session.ui.mode, held})];
+		return [`With a ${spellLevelName(group.level)} slot (${group.max - (fighter.used[cost.key] ?? 0)} left)`, () => cast(session, fighter, {part: partAt(group.level), costs: allCosts(cost, unit), name: `${name} at ${spellLevelName(group.level)}`, mode: session.ui.mode, held})];
 	});
 	return menuButton(glyph("angles-up"), items, {"class": "icon-button", "title": "Cast it with a higher slot", "ariaLabel": `Cast ${name} with a higher slot`, "data-key": `higher/${id}`});
 }
@@ -46,11 +48,12 @@ function drawSpell (session, fighter, part, group, spell) {
 	const isWaiting = !!spell.ref && !session.books.isLoaded("spell");
 	const id = `${part.id}/${spell.ref ?? spell.name}`;
 	const name = ent?.name ?? sentence(spell.name);
+	const {isConcentration, time, unit} = ent ? shortSpell(ent) : {};
 	const costFor = it => it.max ? {key: keyOfSpell(part, it, spell), max: it.max, by: 1} : null;
 	const partAt = level => ent ? spellAsPart(ent, {casting, id, level: level || undefined}) : {id, name};
 	const cost = costFor(group);
+	const costs = allCosts(cost, unit);
 	const usual = partAt(spell.level ?? group.level);
-	const {isConcentration, time, unit} = ent ? shortSpell(ent) : {};
 	const held = isConcentration ? effectOfSpell(session, ent, fighter.id) : null;
 	const higher = ent?.entriesHigherLevel && group.level ? groups.filter(it => it.level > group.level && it.max) : [];
 	return drawAct(session, {
@@ -58,11 +61,12 @@ function drawSpell (session, fighter, part, group, spell) {
 		id,
 		name,
 		note: [usual.times > 1 && `${usual.times} attacks`, spell.level > ent?.level ? spellLevelName(spell.level) : !spell.level && spell.note, (unit === "bonus" || unit === "reaction") && time].filter(Boolean).join(" · "),
+		sign: ent && signOfSpell(ent),
 		marks: [isConcentration && useMark("concentration", {isShort: true}), drawNumbers(fighter, usual)],
-		act: isWaiting ? null : evt => cast(session, fighter, {part: usual, cost, name, mode: modeOf(session, evt), held}),
+		act: isWaiting ? null : evt => cast(session, fighter, {part: usual, costs, name, mode: modeOf(session, evt), held}),
 		points: cost && group.isEach && drawCost(session, fighter, cost, name),
-		isSpent: !!cost && (fighter.used[cost.key] ?? 0) >= cost.max,
-		tools: !!higher.length && drawHigher(session, fighter, {id, name, groups: higher, partAt, costFor, held}),
+		isSpent: !canPay(fighter, costs),
+		tools: !!higher.length && drawHigher(session, fighter, {id, name, unit, groups: higher, partAt, costFor, held}),
 		drawText: ent ? () => [factList(factsOf("spell", ent)), toText(entriesOf(ent)), !!ent.entriesHigherLevel && toText(ent.entriesHigherLevel)] : null,
 	});
 }

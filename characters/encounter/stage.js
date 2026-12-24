@@ -61,6 +61,7 @@ export function makeStage (session) {
 			pane.dataset.fighter = fighter.id;
 			pane.style.flexGrow = list.length > 1 ? shares[key] ?? 1 : 1;
 			pane.classList.toggle("is-shown", list.length > 1 && fighter.id === session.shown?.id);
+			pane.classList.toggle("is-current", fighter.id === session.table.current?.id);
 			if (!isTyping || fighter.id !== session.ui.editing?.id) fill(pane, drawFighter(session, fighter, key));
 		}
 		const keys = list.map(([key]) => key);

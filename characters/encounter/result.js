@@ -1,5 +1,6 @@
 import {applyRoll, damageOf, newTarget, outcomeOf, readHit, rollFor} from "../model/encounter/outcome.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
+import {drawDice, hitDice} from "./dice.js";
 import {glyph, segments, signed} from "../view.js";
 import {h, iconButton} from "../../tools/shared/dom.js";
 import {ABILITY_NAMES} from "../model/rules.js";
@@ -138,27 +139,28 @@ export function verdictOf (session, fighter) {
 	return VERDICTS[verdict] ?? ["Save?", "is-open"];
 }
 
-const drawDie = (die, isDropped) => h("span", {class: `die ${isDropped ? "is-dropped" : ""}`, title: `d${die.faces}`}, Math.abs(die.value));
-
 function drawHit (session, roll) {
-	const {dice, kept, total, isCritical, isFumble} = readHit(roll);
-	const {mode, bonus} = roll.hit;
+	const {kept, total, isCritical, isFumble} = readHit(roll);
+	const {mode} = roll.hit;
 	return h("div", {class: `result-part ${isCritical ? "is-best" : isFumble ? "is-worst" : ""}`},
 		h("b", {class: "result-total"}, total),
 		h("div", {},
-			h("span", {class: "result-line"}, h("strong", {}, roll.kind === "check" ? `on ${kept.value}` : isCritical ? "Critical hit" : "to hit"), dice.map(it => drawDie(it, it !== kept)), h("span", {class: "hint"}, signed(bonus))),
+			h("span", {class: "result-line"}, h("strong", {}, roll.kind === "check" ? `on ${kept.value}` : isCritical ? "Critical hit" : "to hit"), drawDice(hitDice(roll))),
 			segments([["Disadvantage", "Disadv."], [null, "Normal"], ["Advantage", "Adv."]], mode, to => changeRoll(session, {hit: {...roll.hit, mode: to}}), {key: "result/mode"}),
 		),
 	);
 }
+
+/** With more dice than that, the strip only has their formula. */
+const FEW_DICE = 8;
 
 function drawDamage (session, roll) {
 	const isCritical = !!roll.hit && readHit(roll).isCritical;
 	const parts = damageOf(roll, isCritical);
 	const total = parts.reduce((all, it) => all + it.amount, 0);
 	const drawType = ({type, amount, rolls, plus}, i) => {
-		const el = h("span", {class: "result-type", title: [rolls.map(it => it.value).join(" + "), plus && signed(plus)].filter(Boolean).join(" ")}, symbol("damage", type), parts.length > 1 && h("b", {}, amount), type ?? "", rolls.length > 0 && h("small", {}, roll.damage[i].dice));
-		return type ? colored(el, "damage", type) : el;
+		const el = h("span", {class: "result-type", title: [rolls.map(it => it.value).join(" + "), plus && signed(plus)].filter(Boolean).join(" ")}, symbol("damage", type), parts.length > 1 && h("b", {}, amount), type ?? "", rolls.length > FEW_DICE && h("small", {}, roll.damage[i].dice));
+		return [type ? colored(el, "damage", type) : el, rolls.length <= FEW_DICE && h("span", {class: "result-dice"}, drawDice({rolls, plus}))];
 	};
 	return h("div", {class: "result-part"},
 		h("b", {class: "result-total"}, total),

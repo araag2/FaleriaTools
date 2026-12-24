@@ -1,8 +1,8 @@
 import {keptOf, rollD20} from "../dice.js";
 import {leaveEffects, reachTurn} from "./effects.js";
 import {find} from "./encounter.js";
-import {logEvent} from "./log.js";
-import {renew} from "./uses.js";
+import {endRound, renew} from "./uses.js";
+import {logEvent, logTurn, logTurnBack} from "./log.js";
 import {tieOf} from "./build.js";
 
 /** Initiative and turns. Each function changes an encounter; `table` is what build.js made of it before. */
@@ -58,6 +58,7 @@ export const hasTurn = it => it.side === "party" || !it.isDown;
 function begin (encounter, table, fighter, round, random) {
 	encounter.combat = {round, turn: fighter.id};
 	const now = {...table, current: fighter};
+	logTurn(encounter, now);
 	return [...reachTurn(encounter, now, fighter.id, "start"), ...renew(encounter, now, fighter, random)];
 }
 
@@ -71,7 +72,10 @@ export function endCombat (encounter, table) {
 	encounter.combat = null;
 	encounter.effects = encounter.effects.filter(it => !it.until && !it.isConcentration);
 	encounter.checks = [];
-	for (const it of encounter.fighters) it.initiative = null;
+	for (const it of encounter.fighters) {
+		it.initiative = null;
+		endRound(encounter, it);
+	}
 }
 /** As it was before the fight: everyone is unhurt, and who came later is in reserve again. What the DM changed about monsters stays, and so do the tags. */
 export function resetFight (encounter) {
@@ -95,6 +99,12 @@ function findNext ({fighters, current}, step) {
 	return null;
 }
 
+/** Who is next, or null if that is nobody else. */
+export function upNext (table) {
+	const {fighter} = (table.current && findNext(table, 1)) ?? {};
+	return fighter && fighter !== table.current ? fighter : null;
+}
+
 /** Gives what to tell the DM about the new turn. */
 export function nextTurn (encounter, table, {random} = {}) {
 	const next = findNext(table, 1);
@@ -106,9 +116,12 @@ export function nextTurn (encounter, table, {random} = {}) {
 	return [...news, ...begin(encounter, table, next.fighter, encounter.combat.round + next.rounds, random)];
 }
 /** Back to who was before, at most to the very first turn. What came with the turn stays: undo takes that back. */
-export function previousTurn ({combat}, table) {
+export function previousTurn (encounter, table) {
+	const {combat} = encounter;
 	const before = findNext(table, -1);
-	if (before && combat.round + before.rounds >= 1) Object.assign(combat, {turn: before.fighter.id, round: combat.round + before.rounds});
+	if (!before || combat.round + before.rounds < 1) return [];
+	Object.assign(combat, {turn: before.fighter.id, round: combat.round + before.rounds});
+	logTurnBack(encounter, {...table, current: before.fighter});
 	return [];
 }
 

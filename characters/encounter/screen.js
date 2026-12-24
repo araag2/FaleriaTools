@@ -1,5 +1,5 @@
 import {closeRoll, drawResult, endPicking, isPicking, rollText, togglePicking} from "./result.js";
-import {endCombat, isTouched, nextTurn, previousTurn, resetFight} from "../model/encounter/turns.js";
+import {endCombat, isTouched, nextTurn, previousTurn, resetFight, upNext} from "../model/encounter/turns.js";
 import {fill, glyph, keepPlace} from "../view.js";
 import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js";
 import {isLogOpen, layout, makeHandle, openLog, phone, setLayout, usual, wide} from "./layout.js";
@@ -8,13 +8,15 @@ import {listenToKeys} from "./keys.js";
 import {makeLog} from "./log.js";
 import {makeOrder} from "./order.js";
 import {makeStage} from "./stage.js";
+import {react} from "./reaction.js";
 import {showAdd} from "./add.js";
 import {showInitiative} from "./initiative.js";
 import {themeButton} from "../../tools/shared/theme.js";
+import {tokenOf} from "./token.js";
 
 /** One screen to prepare a fight and to run it: the order of turns on the left, stat blocks in the middle, the log on the right, and the last roll at the bottom. */
 
-/** On to the next turn, or back to the one before. */
+/** On to the next turn, or back to the one before. The stat blocks stay: the DM reads those of others in between. */
 function go (session, turn) {
 	if (!session.encounter.combat) return;
 	clearUi(session);
@@ -25,11 +27,20 @@ function go (session, turn) {
 
 const button = (key, content, onclick, props = {}) => h("button", {"type": "button", "class": "button", "data-key": key, onclick, ...props}, content);
 
+const showCurrent = session => { if (session.table.current) session.open(session.table.current.id); };
+
 function drawTurns (session) {
-	const {encounter: {combat}, table: {fighters, current}} = session;
+	const {encounter: {combat}, table, table: {fighters, current}} = session;
 	if (combat) {
+		const next = upNext(table);
 		return [
-			h("div", {class: "turns-now"}, h("strong", {}, `Round ${combat.round}`), h("span", {class: "hint"}, current?.name)),
+			h("button", {"type": "button", "class": `turns-now is-${current?.side}`, "title": "Show whose turn it is (S)", "data-key": "turns/show", "onclick": () => showCurrent(session)},
+				!!current && tokenOf(current, "turn"),
+				h("span", {class: "turns-who"},
+					h("small", {}, `Round ${combat.round}`, !!next && ` · next: ${next.name}`),
+					h("strong", {}, current?.name),
+				),
+			),
 			iconButton("back", "Previous turn (P)", () => go(session, previousTurn), {"data-key": "turns/previous"}),
 			button("turns/next", ["Next turn", h("kbd", {}, "N")], () => go(session, nextTurn), {class: "button main", title: "Next turn (N)"}),
 		];
@@ -49,7 +60,7 @@ const drawEmpty = session => h("div", {class: "encounter-empty"},
 	),
 );
 
-const clearUi = ({ui}) => Object.assign(ui, {shown: null, isOpen: false, roll: null, mode: null, editing: null});
+const clearUi = ({ui}) => Object.assign(ui, {roll: null, mode: null});
 function endFight (session) {
 	clearUi(session);
 	session.change(it => endCombat(it, session.table));
@@ -156,6 +167,8 @@ export function showEncounter (root, session, {go: goTo}) {
 		"n": () => go(session, nextTurn),
 		"p": () => go(session, previousTurn),
 		"t": () => togglePicking(session),
+		"s": () => showCurrent(session),
+		"r": () => { if (session.shown) react(session, session.shown); },
 		"e": () => screen.querySelector(`[data-fighter="${session.shown?.id}"] .add-effect`)?.click(),
 		"l": () => toggleLog(),
 		"d": () => { toggleLog(true); log.focus(); },
