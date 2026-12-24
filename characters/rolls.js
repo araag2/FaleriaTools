@@ -2,7 +2,8 @@ import {colored, symbol} from "../tools/shared/symbols.js";
 import {glyph, signed} from "./view.js";
 import {h, iconButton} from "../tools/shared/dom.js";
 import {keptOf, rollD20, rollDice} from "./model/dice.js";
-import {showNumber} from "./details.js";
+import {keepRoll} from "./model/roll-log.js";
+import {showDetails, showNumber} from "./details.js";
 
 /** Rolling dice: the result stays at the bottom of the page for a while, with what can follow, such as advantage or the damage. */
 
@@ -20,15 +21,46 @@ function hideLater () {
 	timer = setTimeout(close, SHOWN_FOR);
 }
 
-/** `rolls` are {faces, value, isDropped, isHero}, and `actions` are [label, function]. */
-function show ({label, total, rolls, plus, type = null, isBest = false, isWorst = false, actions = []}) {
+/* ----- The last rolls ----- */
+
+const KEY = "faleria-characters-rolls";
+/** Of one character, until the tab of the browser is closed: {of, rolls}. */
+let kept = {of: null, rolls: []};
+try { kept = JSON.parse(sessionStorage.getItem(KEY)) ?? kept; } catch { /* it starts empty */ }
+
+function keep (change) {
+	kept = {...kept, ...change};
+	try { sessionStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* only until the page is loaded again */ }
+}
+/** From now on, keep those of this character, by its id. Those of another one go. */
+export function keepRollsOf (id) { if (id !== kept.of) keep({of: id, rolls: []}); }
+
+export const showRolls = () => showDetails({
+	title: "Your last rolls",
+	content: kept.rolls.length
+		? h("ol", {class: "rolls"}, kept.rolls.map(it => h("li", {class: classOf(it)}, drawResult(it), h("time", {}, new Date(it.at).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})))))
+		: h("p", {class: "hint"}, "Nothing yet. What you roll shows up here, until you open another character or close the page."),
+});
+
+/* ----- The box ----- */
+
+const classOf = ({isBest, isWorst}) => isBest ? "is-best" : isWorst ? "is-worst" : "";
+/** The total, what it was for, and what each die said. */
+const drawResult = ({label, total, rolls, plus, type}) => [
+	h("b", {class: "rolled-total"}, total),
+	h("div", {class: "rolled-main"},
+		h("strong", {}, label, type && [" ", colored(symbol("damage", type), "damage", type)]),
+		h("span", {class: "rolled-dice"}, rolls.map(it => h("span", {class: `die ${it.isDropped ? "is-dropped" : ""} ${it.isHero ? "is-hero" : ""}`, title: `d${it.faces}`}, Math.abs(it.value))), !!plus && h("span", {}, signed(plus))),
+	),
+];
+
+/** `rolls` are {faces, value, isDropped, isHero}, and `actions` are [label, function]. With `isAgain`, it is the last roll in another way. */
+function show ({label, total, rolls, plus, type = null, isBest = false, isWorst = false, actions = [], isAgain = false}) {
+	const roll = {label, total, rolls, plus, type, isBest, isWorst, at: Date.now()};
+	keep({rolls: keepRoll(kept.rolls, roll, {isAgain})});
 	close();
-	box = h("div", {class: `rolled ${isBest ? "is-best" : ""} ${isWorst ? "is-worst" : ""}`, popover: "manual", role: "status", onpointerenter: () => clearTimeout(timer), onpointerleave: hideLater},
-		h("b", {class: "rolled-total"}, total),
-		h("div", {class: "rolled-main"},
-			h("strong", {}, label, type && [" ", symbol("damage", type)]),
-			h("span", {class: "rolled-dice"}, rolls.map(it => h("span", {class: `die ${it.isDropped ? "is-dropped" : ""} ${it.isHero ? "is-hero" : ""}`, title: `d${it.faces}`}, Math.abs(it.value))), !!plus && h("span", {}, signed(plus))),
-		),
+	box = h("div", {class: `rolled ${classOf(roll)}`, popover: "manual", role: "status", onpointerenter: () => clearTimeout(timer), onpointerleave: hideLater},
+		drawResult(roll),
 		h("div", {class: "rolled-actions"}, actions.filter(Boolean).map(([txt, onclick]) => h("button", {type: "button", class: "text-button", onclick}, txt))),
 		iconButton("close", "Close", close),
 	);
@@ -46,7 +78,7 @@ function show ({label, total, rolls, plus, type = null, isBest = false, isWorst 
 export function rollCheck (label, bonus, {next = null, plusDice = "", mode: usualMode = null, session = null, least = 0, bestFrom = 20, onTotal = () => {}} = {}) {
 	const more = rollDice(plusDice);
 	let hero = null;
-	const draw = (dice, mode) => {
+	const draw = (dice, mode, isAgain = true) => {
 		const kept = keptOf(dice, mode);
 		const isBest = kept.value >= bestFrom;
 		const total = Math.max(kept.value, least) + bonus + more.total + (hero?.total ?? 0);
@@ -55,6 +87,7 @@ export function rollCheck (label, bonus, {next = null, plusDice = "", mode: usua
 			total,
 			rolls: [...dice.map(it => ({...it, isDropped: it !== kept})), ...more.rolls, ...(hero?.rolls ?? []).map(it => ({...it, isHero: true}))],
 			plus: bonus,
+			isAgain,
 			isBest,
 			isWorst: kept.value === 1,
 			actions: [
@@ -68,7 +101,7 @@ export function rollCheck (label, bonus, {next = null, plusDice = "", mode: usua
 		});
 		onTotal(total, kept.value);
 	};
-	draw(usualMode ? [rollD20(), rollD20()] : [rollD20()], usualMode);
+	draw(usualMode ? [rollD20(), rollD20()] : [rollD20()], usualMode, false);
 }
 
 /** Roll a number of the sheet (a Total), with the dice and the advantage that come with it. */

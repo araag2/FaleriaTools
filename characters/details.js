@@ -21,8 +21,8 @@ function draw ({isAgain = false} = {}) {
 	if (!body) return goBack(); // what it was about is gone
 	if (!dialog) {
 		const el = dialog = h("dialog", {class: "panel"}, h("div", {class: "panel-in"}));
-		el.onclose = () => { if (dialog === el) close(); }; // Esc; another one may be open by the time this comes
-		el.onclick = evt => { if (evt.target === el) close(); }; // next to it
+		el.onclose = () => { if (dialog === el) closeDetails(); }; // Esc; another one may be open by the time this comes
+		el.onclick = evt => { if (evt.target === el) closeDetails(); }; // next to it
 		document.body.append(dialog);
 		dialog.showModal();
 	}
@@ -33,14 +33,15 @@ function draw ({isAgain = false} = {}) {
 			trail.length > 1 && iconButton("back", "Back", goBack),
 			h("div", {class: "panel-title"}, h("h2", {}, valueOf(title)), subtitle && h("p", {class: "hint"}, valueOf(subtitle))),
 			linkButton(href),
-			iconButton("close", "Close", close),
+			iconButton("close", "Close", closeDetails),
 		),
 		h("div", {class: "panel-body"}, body),
 	);
 	dialog.scrollTop = isAgain ? scrollTop : 0;
 }
 
-function close () {
+/** Close the panel, with everything that was opened in it. */
+export function closeDetails () {
 	const was = {dialog, trail};
 	dialog = null;
 	trail = [];
@@ -52,7 +53,7 @@ function close () {
 export function goBack () {
 	trail.pop()?.cover(false);
 	if (trail.length) draw();
-	else close();
+	else closeDetails();
 }
 
 /**

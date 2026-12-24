@@ -62,7 +62,7 @@ function drawHitPoints (session) {
 	const {temp} = character.state;
 	const max = Math.max(0, sheet.hp.value);
 	const now = hitPointsOf(character, sheet);
-	return h("div", {class: "hp"},
+	return h("div", {"class": "hp", "data-tour": "hp"},
 		iconButton("less", "1 damage", () => damage(session, 1), {"disabled": !now && !temp, "data-key": "hp-less"}),
 		h("button", {type: "button", class: "hp-main", title: "Damage, healing and temporary hit points", onclick: () => pChangeHitPoints(session)},
 			h("span", {class: "hp-label"}, glyph("heart"), "Hit points"),
@@ -140,8 +140,8 @@ function drawState (session) {
 	const change = fn => () => session.change(it => fn(it.state, it));
 	const spell = state.concentration && books.list("spell").find(it => it.name === state.concentration);
 	return h("div", {class: "state"},
-		h("div", {class: "buttons rests"}, restButtons(session)),
-		h("div", {class: "state-chips"},
+		h("div", {"class": "buttons rests", "data-tour": "rests"}, restButtons(session)),
+		h("div", {"class": "state-chips", "data-tour": "state"},
 			h("button", {"type": "button", "class": "state-toggle", "ariaPressed": `${state.inspiration}`, "data-key": "inspiration", "onclick": change(it => { it.inspiration = !it.inspiration; })}, glyph("sparkles"), "Inspiration"),
 			drawHeroDice(session),
 			state.concentration && h("span", {class: "state-chip is-concentration"},

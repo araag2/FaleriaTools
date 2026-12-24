@@ -12,7 +12,8 @@ import {pShowList} from "./list.js";
 import {sharing} from "./encounter/sharing.js";
 import {showTable} from "./encounter/table.js";
 import {paint} from "./looks.js";
-import {rollTextDice} from "./rolls.js";
+import {keepRollsOf, rollTextDice} from "./rolls.js";
+import {endTour, refreshTour} from "./tour.js";
 import {showCreator} from "./creator/creator.js";
 import {showEncounter} from "./encounter/screen.js";
 import {showLevelUp} from "./creator/level-up.js";
@@ -57,10 +58,11 @@ async function pShowCharacter (id, view, step) {
 		return character || view === "create" ? new CharacterSession(character ?? {...newCharacter(), id, levels: [{class: null}]}, {books, store: stores.character}) : null;
 	});
 	if (!isOpen) return;
+	keepRollsOf(id);
 	const show = {create: showCreator, level: showLevelUp}[view] ?? showSheet;
 	const draw = show(root, session, {step, go, id});
 	const paintAll = () => paint(root, session.character.layout?.color);
-	session.onChange = how => { paintAll(); draw(how); refreshDetails(how); };
+	session.onChange = how => { paintAll(); draw(how); refreshDetails(how); refreshTour(); };
 	paintAll();
 	document.title = `${session.character.name || "New character"} · Faleria Characters`;
 }
@@ -78,6 +80,7 @@ async function pShow () {
 	const [first, ...rest] = location.hash.slice(1).split("/");
 	// Installed from the encounters, the app starts with those
 	document.querySelector("link[rel=manifest]").href = `characters/${/^encounters?$/.test(first) ? "encounters" : "manifest"}.webmanifest`;
+	endTour();
 	leaveTable();
 	leaveTable = () => {};
 	if (first === "table") {

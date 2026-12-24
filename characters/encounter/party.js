@@ -64,7 +64,7 @@ export async function showParty (session) {
 		party.change(it => { for (const member of members) setMember(it, member); });
 		party.offerUndo(`${members.map(it => it.name).join(", ")}: the numbers are in.`);
 	};
-	const files = fileInput(file => session.characters.pReadFile(file), pAddCharacters, {isMany: true});
+	const files = fileInput(file => session.characters.pReadFiles(file), pAddCharacters, {isMany: true});
 	const records = await session.characters.pList();
 	const listCharacters = () => [
 		["From a file of a player...", () => files.click()],

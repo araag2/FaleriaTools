@@ -266,6 +266,7 @@ const KINDS = [["class", "optionalfeature"], ["race"], ["background"], ["feat"],
 /** A group that folds, and stays that way. */
 export const drawGroup = (session, id, title, count, draw, {isOpen = true} = {}) => foldable(title, {
 	"class": "foldable group",
+	"key": `group/${id}`,
 	"note": `${count}`,
 	"isOpen": session.character.view.folded?.[id] === undefined ? isOpen : !session.character.view.folded[id],
 	draw,

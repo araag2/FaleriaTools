@@ -1,6 +1,6 @@
-import {foldable} from "./view.js";
+import {foldable, glyph} from "./view.js";
 import {h} from "../tools/shared/dom.js";
-import {showDetails} from "./details.js";
+import {closeDetails, showDetails} from "./details.js";
 
 /** A short guide for players, inside the app so that it is there without internet too. */
 
@@ -10,12 +10,12 @@ const PARTS = [
 		"Start at level 0 with an Aspiration, or at any level. If something doesn't follow the rules you get a warning, but nothing is blocked: your table decides.",
 	]],
 	["Play", [
-		"Tap a number to roll it, and a name to read about it. To use your own dice, turn rolling off in the ···\u00a0menu.",
+		"Tap a number to roll it, and a name to read about it. The die at the top has your last rolls. To use your own dice, turn rolling off in the ···\u00a0menu.",
 		"Use − and + next to your hit points for damage and healing. The rests give back everything that they should.",
 		"The arrow at the top takes back your last change, as often as you like.",
 	]],
 	["Combat", [
-		"The Round tab shows what you can do with your action, bonus action and reaction, and marks what you used. \"Next round\" makes everything ready again and counts down your buffs.",
+		"The Combat tab shows what you can do with your action, bonus action and reaction, and marks what you used. \"Next round\" makes everything ready again and counts down your buffs.",
 		"Buffs, conditions and creatures that you summon are added below your hit points.",
 	]],
 	["Items", [
@@ -32,7 +32,7 @@ const PARTS = [
 	]],
 	["Keep it safe", [
 		"Characters are saved in this browser, on this device only. If you clear the data of the browser, they are gone.",
-		"\"Export as a file\" makes a copy. With \"Import\", you open it on another device. Do it now and then, for example after a session.",
+		"\"Export all\" makes a copy of all your characters in one file, and \"Export as a file\" of only one. With \"Import\", you open it on another device. The app reminds you once the last copy is a week old.",
 	]],
 	["Install it, and use it without internet", [
 		"On a computer or an Android phone, tap \"Install as an app\" below your characters. On an iPhone or iPad, open it in Safari, tap Share, then \"Add to Home Screen\".",
@@ -40,9 +40,10 @@ const PARTS = [
 	]],
 ];
 
-/** [title, texts]: instead of a text, it can be a function that draws something. */
-export const showParts = parts => showDetails({
+/** [title, texts]: instead of a text, it can be a function that draws something. `before` is what comes above them. */
+export const showParts = (parts, before = null) => showDetails({
 	title: "How it works",
-	content: h("div", {class: "guide"}, parts.map(([title, texts], i) => foldable(title, {class: "foldable group", isOpen: !i, draw: () => texts.map(it => typeof it === "function" ? it() : h("p", {}, it))}))),
+	content: h("div", {class: "guide"}, before, parts.map(([title, texts], i) => foldable(title, {class: "foldable group", isOpen: !i, draw: () => texts.map(it => typeof it === "function" ? it() : h("p", {}, it))}))),
 });
-export const showGuide = () => showParts(PARTS);
+/** `tours` are those that can start from here: [label, function]. */
+export const showGuide = (tours = []) => showParts(PARTS, !!tours.length && h("div", {class: "buttons guide-tours"}, tours.map(([label, start]) => h("button", {type: "button", class: "button", onclick: () => { closeDetails(); start(); }}, glyph("signs-post"), label))));

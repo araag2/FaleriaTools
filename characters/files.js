@@ -25,32 +25,47 @@ export const drawHome = ({kind, title, about, buttons, content, go, ...props}) =
 );
 export const drawNone = (txt, button) => h("div", {class: "home-empty"}, h("p", {}, txt), button);
 
-/** Put a file of the user in the store. Gives its record, or null if the user thought better of it. */
-async function pImport (store, file, {kind, one}) {
-	const read = await store.pReadFile(file);
-	const known = await store.pGet(read.id);
-	const answer = known ? await pAsk({title: `You already have this ${one}`, text: `Replace "${known[kind].name || `Unnamed ${one}`}" with the one from the file, or keep both?`, buttons: [["", "Cancel"], ["both", "Keep both"], ["replace", "Replace", "main"]]}) : "new";
-	if (!answer) return null;
-	if (answer === "both") read.id = crypto.randomUUID();
-	const record = {[kind]: read, title: known?.title ?? "", changed: Date.now(), exported: Date.now()};
-	await store.pPut(record);
-	return record;
+/** What to do with those of a file that are already there: "replace", "both", "skip", or null for nothing at all. */
+function pAskAboutKnown (known, count, {kind, one}) {
+	const nameOf = it => it[kind].name || `Unnamed ${one}`;
+	if (count === 1) return pAsk({title: `You already have this ${one}`, text: `Replace "${nameOf(known[0])}" with the one from the file, or keep both?`, buttons: [["", "Cancel"], ["both", "Keep both"], ["replace", "Replace", "main"]]});
+	return pAsk({
+		title: `You already have ${known.length < count ? `${known.length} of ` : ""}these ${count} ${one}s`,
+		text: `${known.map(nameOf).join(", ")}. What was changed here since that copy was made is lost if you replace them.`,
+		class: "is-list",
+		buttons: [["skip", known.length < count ? "Only add the others" : "Leave mine as they are", "main"], ["both", "Keep both"], ["replace", "Replace mine with those from the file"], ["", "Cancel"]],
+	});
 }
-/** A hidden input to pick files with. `pRead(file)` reads one, and `onDone` gets all that it gave. The user hears of those that it can't read. */
+/** Put what is in a file of the user in the store. Gives the records that came in. */
+async function pImport (store, file, {kind, one}) {
+	const files = await store.pReadFiles(file);
+	const before = await Promise.all(files.map(it => store.pGet(it.id)));
+	const known = before.filter(Boolean);
+	const answer = known.length ? await pAskAboutKnown(known, files.length, {kind, one}) : "new";
+	if (!answer) return [];
+	const records = [];
+	for (const [i, it] of files.entries()) {
+		if (before[i] && answer === "skip") continue;
+		if (before[i] && answer === "both") it.id = crypto.randomUUID();
+		records.push({[kind]: it, title: before[i]?.title ?? "", changed: Date.now(), exported: Date.now()});
+	}
+	await store.pAdd(records);
+	return records;
+}
+/** A hidden input to pick files with. `pRead(file)` gives a list of what is in one, and `onDone` gets all of it. The user hears of those that it can't read. */
 export function fileInput (pRead, onDone, {isMany = false} = {}) {
 	const input = h("input", {type: "file", accept: ".json,application/json", multiple: isMany, hidden: true});
 	input.onchange = async () => {
 		const read = [];
 		for (const file of input.files) {
 			try {
-				read.push(await pRead(file));
+				read.push(...await pRead(file));
 			} catch (e) {
 				await pTell(isMany ? `“${file.name}” can't be opened` : "This file can't be opened", e.message);
 			}
 		}
 		input.value = "";
-		const found = read.filter(Boolean);
-		if (found.length) onDone(found);
+		if (read.length) onDone(read);
 	};
 	return input;
 }
@@ -60,4 +75,4 @@ export function importButton (store, {isMany, ...kind}, onDone) {
 	return [h("button", {type: "button", class: "button", onclick: () => input.click()}, "Import"), input];
 }
 
-export const copyOf = (record, {kind, one}) => ({...record, [kind]: {...structuredClone(record[kind]), id: crypto.randomUUID(), name: `${record[kind].name || `Unnamed ${one}`} (copy)`}, changed: Date.now(), exported: null});
+export const copyOf = (record, {kind, one}) => ({...record, [kind]: {...structuredClone(record[kind]), id: crypto.randomUUID(), name: `${record[kind].name || `Unnamed ${one}`} (copy)`}, created: Date.now(), changed: Date.now(), exported: null});

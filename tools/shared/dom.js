@@ -58,14 +58,16 @@ export const iconButton = (name, label, onclick, props = {}) => h("button", {typ
 /** Fingers instead of a mouse: a phone or tablet, where typing opens a keyboard on the screen. The same as in base.css. */
 export const isTouch = () => matchMedia("(pointer: coarse)").matches;
 
-/** Show a popover, such as a menu, next to an element, on the side with room for it. Gives a function that moves it along. */
-function placeMenu (menu, anchor) {
+/** Show a popover, such as a menu, next to an element, on the side with room for it. Gives a function that moves it along. `anchor` can also be a function that finds the element, for one that is drawn again. */
+export function placeMenu (menu, anchor) {
+	const find = typeof anchor === "function" ? anchor : () => anchor;
 	// Inside an open dialog, the menu has to be part of it to be usable
-	(anchor.closest("dialog") ?? document.body).append(menu);
+	(find().closest("dialog") ?? document.body).append(menu);
 	menu.showPopover();
 	const place = () => {
-		if (!anchor.isConnected) return; // the page was drawn again: it stays where it is
-		const at = anchor.getBoundingClientRect();
+		const el = find();
+		if (!el?.isConnected) return; // the page was drawn again: it stays where it is
+		const at = el.getBoundingClientRect();
 		// What the keyboard of a phone leaves of the window
 		const {offsetTop: top, height} = visualViewport;
 		const bottom = top + height;

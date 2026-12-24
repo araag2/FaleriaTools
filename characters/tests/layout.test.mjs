@@ -80,9 +80,9 @@ test("tabs move, get names, and the player can add some", () => {
 	moveTab(character, "notes", "round");
 	assert.deepEqual(ids(character).slice(0, 3), ["main", "round", "notes"]);
 	changeTab(character, "round", {label: "Fight", isHidden: true});
-	assert.deepEqual([tabOf(character, "round").label, tabOf(character, "round").isHidden, tabOf(character, "round").sign], ["Fight", true, "hourglass-half"]);
+	assert.deepEqual([tabOf(character, "round").label, tabOf(character, "round").isHidden, tabOf(character, "round").sign], ["Fight", true, "swords"]);
 	changeTab(character, "round", {label: "", isHidden: false});
-	assert.deepEqual([tabOf(character, "round").label, tabOf(character, "round").isHidden], ["Round", undefined]);
+	assert.deepEqual([tabOf(character, "round").label, tabOf(character, "round").isHidden], ["Combat", undefined]);
 	const id = addTab(character, {label: "Ship", sign: "ship"});
 	assert.equal(ids(character).at(-1), id);
 	const card = addCard(character, "text");

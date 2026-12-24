@@ -1,19 +1,32 @@
 import {readEncounter} from "./model/encounter/encounter.js";
 import {readParty} from "./model/encounter/party.js";
 import {readCharacter} from "./model/character.js";
+import {filesIn, makeBackup} from "./model/backup.js";
 
 /**
  * Where files are kept: in the browser, on this device. Nothing else saves or loads them, so saving online would only change this file.
- * Each kind of file has a store. A record is {[kind], title, changed, exported}, such as {character, title, ...}: the title is for the list, which shows before the books are loaded.
+ * Each kind of file has a store. A record is {[kind], title, created, changed, exported}, such as {character, title, ...}: the title is for the list, which shows before the books are loaded.
+ * Those from before the app kept it have no `created`.
  */
 
 /** `read` brings a file up to date, or throws an error for the user if it is something else. */
 const KINDS = {
-	character: {database: "faleria-characters", read: readCharacter, extension: "faleria.json", unnamed: "Character"},
-	encounter: {database: "faleria-encounters", read: readEncounter, extension: "encounter.json", unnamed: "Encounter"},
-	party: {database: "faleria-parties", read: readParty, extension: "party.json", unnamed: "Party"},
+	character: {database: "faleria-characters", read: readCharacter, extension: "faleria.json", unnamed: "Character", all: "Characters"},
+	encounter: {database: "faleria-encounters", read: readEncounter, extension: "encounter.json", unnamed: "Encounter", all: "Encounters"},
+	party: {database: "faleria-parties", read: readParty, extension: "party.json", unnamed: "Party", all: "Parties"},
 };
 const SAVE_DELAY = 300;
+
+/** Ask the browser not to clear what is saved when it needs room. */
+const askToKeep = () => navigator.storage?.persist?.();
+/** Give the user a file. */
+function download (name, content) {
+	const link = document.createElement("a");
+	link.href = URL.createObjectURL(new Blob([JSON.stringify(content, null, "\t")], {type: "application/json"}));
+	link.download = name;
+	link.click();
+	setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
 
 export class Store {
 	#kind;
@@ -52,7 +65,7 @@ export class Store {
 		const unsaved = JSON.parse(localStorage.getItem(this.#unsavedKey));
 		if (!unsaved) return;
 		const known = await this.#db.getItem(this.#idOf(unsaved));
-		if (!(known?.changed >= unsaved.changed)) await this.pPut({exported: null, ...known, ...unsaved});
+		if (!(known?.changed >= unsaved.changed)) await this.pPut({...known ?? {exported: null, created: unsaved.changed}, ...unsaved});
 		localStorage.removeItem(this.#unsavedKey);
 	}
 
@@ -90,8 +103,8 @@ export class Store {
 		const id = this.#idOf(saving);
 		this.#waiting = null;
 		const known = this.#last && this.#idOf(this.#last) === id ? this.#last : await this.pGet(id);
-		if (!known) navigator.storage?.persist?.(); // so that the browser doesn't clear it when it needs room
-		await this.pPut({...known, ...saving, changed: Date.now()});
+		if (!known) askToKeep();
+		await this.pPut({...known ?? {created: Date.now()}, ...saving, changed: Date.now()});
 		if (this.#unsaved !== saving) return;
 		this.#unsaved = null;
 		localStorage.removeItem(this.#unsavedKey);
@@ -100,6 +113,12 @@ export class Store {
 	pPut (record) {
 		this.#last = record;
 		return this.#db.setItem(this.#idOf(record), record);
+	}
+
+	/** Put in what comes from elsewhere, such as a file. */
+	async pAdd (records) {
+		if (records.length) askToKeep();
+		for (const it of records) await this.pPut(it);
 	}
 
 	pDelete (id) {
@@ -112,19 +131,23 @@ export class Store {
 		await this.pSaveNow();
 		const record = await this.pGet(id);
 		const file = record[this.#kind];
-		const link = document.createElement("a");
-		link.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, "\t")], {type: "application/json"}));
-		link.download = `${file.name.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || this.#opts.unnamed}.${this.#opts.extension}`;
-		link.click();
-		setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+		download(`${file.name.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || this.#opts.unnamed}.${this.#opts.extension}`, file);
 		await this.pPut({...record, exported: Date.now()});
 	}
 
-	/** What is in a file of the user. Throws an error for the user if it is something else. */
-	async pReadFile (file) {
+	/** Give all of them as one file. */
+	async pExportAll () {
+		const records = await this.pList();
+		const today = new Date();
+		download(`${this.#opts.all} ${[today.getFullYear(), today.getMonth() + 1, today.getDate()].map(it => `${it}`.padStart(2, "0")).join("-")}.${this.#opts.extension}`, makeBackup(this.#kind, records.map(it => it[this.#kind])));
+		for (const it of records) await this.pPut({...it, exported: Date.now()});
+	}
+
+	/** What is in a file of the user: one, or all of a copy with several. Throws an error for the user if it is something else. */
+	async pReadFiles (file) {
 		const text = await file.text();
 		let json = null; // which is none of them either
 		try { json = JSON.parse(text); } catch { /* `read` says what is wrong */ }
-		return this.#opts.read(json);
+		return filesIn(json, this.#kind).map(this.#opts.read);
 	}
 }

@@ -5,7 +5,7 @@ import {rollAmount, rollTotal} from "../rolls.js";
 
 /** Doing something in play: it changes the character, and in combat it uses the action and goes to the log. */
 
-/** On the Round tab, doing something starts the combat. */
+/** On the Combat tab, doing something starts the combat. */
 export const isInCombat = ({character}) => !!character.state.combat || character.view.tab === "round";
 
 /** `unit` is what it takes, such as "bonus", and `fn(character)` what else changes. */

@@ -17,8 +17,8 @@
  */
 export const TABS = [
 	{id: "main", label: "Main", sign: "address-card", columns: [["abilities", "items", "passives", "proficiencies"], ["attacks", "actives", "spells", "defenses"], ["skills"]], phone: ["abilities", "attacks", "skills", "actives", "spells", "defenses", "items", "passives", "proficiencies"]},
-	{id: "round", label: "Round", sign: "hourglass-half", top: ["roundBar"], columns: [["turnAction"], ["turnBonus"], ["turnReaction", "turnFree"], ["turnLog"]], widths: ["", "", "", "narrow"]},
-	{id: "actions", label: "Actions", sign: "swords", columns: [["action"], ["bonusAction"], ["reaction", "others"]]},
+	{id: "round", label: "Combat", sign: "swords", top: ["roundBar"], columns: [["turnAction"], ["turnBonus"], ["turnReaction", "turnFree"], ["turnLog"]], widths: ["", "", "", "narrow"]},
+	{id: "actions", label: "Actions", sign: "list", columns: [["action"], ["bonusAction"], ["reaction", "others"]]},
 	{id: "spells", label: "Spells", sign: "wand-sparkles", columns: [["spellList"], ["casting"]], widths: ["wide", "narrow"], phone: ["casting", "spellList"]},
 	{id: "summons", label: "Summons", sign: "paw", isWhole: true}, // has as many cards as there are creatures
 	{id: "items", label: "Items", sign: "backpack", columns: [["equipment", "companions"], ["infusions", "purse", "inventory"]], widths: ["narrow", ""]},

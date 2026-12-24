@@ -4,38 +4,55 @@ import {TURN, dash, endCombat, movementOf, removeEntry, riddenBy, setMoved, setR
 import {attack, drawBar, healYourself, use} from "./use.js";
 import {canUse, changeItem, enterCombat, leaveForm, leftOf, nextRound, removeItem, spend, startBuff, toggleCondition} from "../model/play.js";
 import {POINTS_ID, costOf} from "../model/spellcasting.js";
-import {sentence, spellLevelName} from "../model/rules.js";
+import {ABILITIES, sentence, spellLevelName} from "../model/rules.js";
 import {attacksFor, chargedItems, describeAttack, extraBonusActions, showAttack, spellsFor, standardActions} from "./actions.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
 import {drawIcon, showItem} from "./items.js";
 import {glyph, signed} from "../view.js";
-import {h, icon, iconButton, menuButton} from "../../tools/shared/dom.js";
-import {rollAmount, rollCheck} from "../rolls.js";
+import {bubble, h, icon, iconButton, menuButton} from "../../tools/shared/dom.js";
+import {checkButton, rollAmount, rollCheck} from "../rolls.js";
 import {schoolOf, shortSpell, toPlain, toText} from "../texts.js";
-import {showDetails, showEntry} from "../details.js";
+import {showDetails, showEntry, showNumber} from "../details.js";
 import {spellMarks, useMark} from "../marks.js";
 import {mountsOf, rideOn, summonActs} from "./summons.js";
 import {castButton, diceOf} from "./spells.js";
-import {drawDice, featuresFor, startFeature, usingNotes} from "./features.js";
+import {drawDice, drawGroup, featuresFor, startFeature, usingNotes} from "./features.js";
 import {typeOf} from "../model/equipment.js";
 import {describeUses} from "../uses.js";
 
-/** The Round tab: what the character can do this turn, what is used up, and what happened in each round. */
+/** The Combat tab: what the character can do this turn, what is used up, and what happened in each round. */
 
 /* ----- What can be done ----- */
 
 /**
  * One way to use an action and the like. `sign` is an icon, `marks` and `note` are below the name, `open` shows the details,
- * and `button` does it: a [label, function], or an element. Without a function, it can't be done now.
+ * and `button` does it: a [label, function], or an element. Without a function, it can't be done now. `tour` is its name for a tour.
  */
-function drawWay ({sign = null, name, marks = null, note = "", open, more = null, button}) {
+function drawWay ({sign = null, name, marks = null, note = "", open, more = null, button, tour = null}) {
 	const [label, onclick] = Array.isArray(button) ? button : [];
 	return h("div", {class: "way"},
 		h("button", {type: "button", class: "way-main", title: "Read about it", onclick: open}, sign, h("span", {class: "line-name"}, name, h("small", {class: "use-marks"}, marks, note))),
 		more,
-		label ? h("button", {"type": "button", "class": "way-use", "disabled": !onclick, "data-key": `way/${name}/${label}`, onclick}, label) : button,
+		label ? h("button", {"type": "button", "class": "way-use", "disabled": !onclick, "data-key": `way/${name}/${label}`, "data-tour": tour, onclick}, label) : button,
 	);
 }
+
+/** What everyone can do takes little room: an icon with a `short` name. A tap says what it is, and `use` does it. */
+const drawAct = unit => ({sign, name, short = name, note, open = null, use: fn}) => h("button", {
+	"type": "button",
+	"class": "act",
+	"title": note,
+	"ariaHasPopup": "dialog",
+	"data-key": `act/${unit}/${name}`,
+	"onclick": evt => bubble(evt.currentTarget, close => [
+		h("strong", {}, name),
+		h("p", {class: "hint"}, note),
+		h("div", {class: "buttons"},
+			h("button", {type: "button", class: "button main", onclick: () => { close(); fn(); }}, "Use"),
+			!!open && h("button", {type: "button", class: "text-button", onclick: () => { close(); open(); }}, "Read about it"),
+		),
+	], {class: "act-box"}),
+}, drawSign(sign), h("span", {}, short));
 
 /** Several notes in a row, which can be elements. */
 const joined = (...notes) => h("span", {}, notes.filter(Boolean).flatMap((it, i) => i ? [" · ", it] : [it]));
@@ -43,7 +60,8 @@ const drawHit = ({value, plusDice, mode}) => h("span", {}, h("b", {}, signed(val
 const drawDamage = (dice, type) => colored(h("b", {class: "damage"}, dice, symbol("damage", type)), "damage", type);
 
 const attackWays = (session, unit) => (unit === "reaction" ? session.sheet.attacks.filter(it => it.kind === "melee" && it.unit === "action") : attacksFor(session, unit))
-	.map(it => ({
+	.map((it, i) => ({
+		tour: !i && unit === "action" && "attack",
 		sign: it.item ? drawIcon(it.item) : h("span", {class: "item-icon"}, glyph("hand-fist")),
 		name: it.name,
 		note: joined(drawHit(it.hit), drawDamage(it.dice, it.damageType), unit === "bonus" && it.asBonus ? it.asBonus : describeAttack(session, {...it, twoHanded: null, times: unit === "action" ? it.times : 1})),
@@ -114,27 +132,30 @@ const EFFECTS = {
 const drawSign = name => h("span", {class: "item-icon"}, glyph(name));
 /** An attack with the other hand is already there as an attack, once there is a weapon in it. */
 const isShown = ({sheet}, {name}) => name !== "Two-Weapon Fighting" || !sheet.attacks.some(it => it.unit === "bonus");
-const standardWays = (session, unit, all = standardActions(session, unit)) => all.filter(it => isShown(session, it)).map(ent => {
-	const [sign, note] = SHORT_TEXTS[ent.name] ?? ["circle-small", ""];
-	return {sign: drawSign(sign), name: ent.name, note, open: () => showEntry("action", ent), button: ["Use", () => use(session, {unit, name: ent.name}, EFFECTS[ent.name])]};
+const standardActs = (session, unit, all = standardActions(session, unit)) => all.filter(it => isShown(session, it)).map(ent => {
+	const [sign, note, short] = SHORT_TEXTS[ent.name] ?? ["circle-small", ""];
+	return {sign, name: ent.name, short, note, open: () => showEntry("action", ent), use: () => use(session, {unit, name: ent.name}, EFFECTS[ent.name])};
 });
+/** An icon, what it does, and a shorter name if it needs one. */
 const SHORT_TEXTS = {
 	"Dash": ["person-running", "Move as far again"],
 	"Disengage": ["person-walking", "No opportunity attacks against you"],
 	"Dodge": ["shield-halved", "Attacks against you have disadvantage"],
-	"Escape a Grapple": ["link-slash", "Athletics or Acrobatics"],
+	"Escape a Grapple": ["link-slash", "Athletics or Acrobatics", "Escape"],
 	"Grapple": ["hand-back-fist", "Athletics against theirs"],
 	"Help": ["hand-holding", "Give an ally advantage"],
 	"Hide": ["hood-cloak", "Stealth"],
 	"Ready": ["hourglass-half", "Act later, as a reaction"],
 	"Search": ["magnifying-glass", "Perception or Investigation"],
 	"Shove": ["hand", "Knock prone or push 5 ft."],
-	"Stabilize a Creature": ["staff-snake", "Medicine, DC 10"],
-	"Use an Object": ["flask", "A second one this turn"],
-	"Two-Weapon Fighting": ["swords", "After an attack with a light weapon in each hand"],
+	"Stabilize a Creature": ["staff-snake", "Medicine, DC 10", "Stabilize"],
+	"Use an Object": ["flask", "A second one this turn", "Object"],
+	"Two-Weapon Fighting": ["swords", "After an attack with a light weapon in each hand", "Off hand"],
 };
 
-const FREE = [["Handle an object", "hand", "Draw a weapon, open a door: one each turn"], ["Drop something", "arrow-down", "What you hold"], ["Say something", "comment", "A few words"]];
+const FREE = [["Handle an object", "hand", "Draw a weapon, open a door: one each turn", "Object"], ["Drop something", "arrow-down", "What you hold", "Drop"], ["Say something", "comment", "A few words", "Speak"]];
+const freeActs = session => FREE.map(([name, sign, note, short]) => ({sign, name, short, note, use: () => use(session, {unit: "other", name})}));
+/** What only some can do, depending on the state they are in. */
 const freeWays = session => {
 	const {state} = session.character;
 	return [
@@ -146,7 +167,6 @@ const freeWays = session => {
 				setMoved(it, session.sheet, it.state.combat.moved + Math.floor(speedsNow(it, session.sheet).walk.value / 2));
 			})]},
 		state.concentration && {sign: drawSign("brain-circuit"), name: "Stop concentrating", note: state.concentration, button: ["Do it", () => use(session, {unit: "other", name: "Stop concentrating"}, endConcentration)]},
-		...FREE.map(([name, sign, note]) => ({sign: drawSign(sign), name, note, button: ["Do it", () => use(session, {unit: "other", name})]})),
 	].filter(Boolean);
 };
 
@@ -158,23 +178,34 @@ const summonWays = session => summonActs(session).map(({creature, part, open, fn
 	button: ["Use", () => fn(session)],
 }));
 
-/** Everything that can be done with one part of the turn: [title, ways] */
+/**
+ * Everything that can be done with one part of the turn, in groups that fold: {id, title, note, ways, acts}, with the number of things as the usual note.
+ * Those with `canWait` are folded at first where there is much else.
+ */
 function groupsFor (session, unit) {
-	if (unit === "other") return [["Summoned creatures", summonWays(session)], ["Features", featuresFor(session, unit).map(it => featureWay(session, it))], ["Everyone can", freeWays(session)]];
+	if (unit === "other") {
+		return [
+			{id: "summons", title: "Summoned creatures", ways: summonWays(session)},
+			{id: "features", title: "Features", ways: featuresFor(session, unit).map(it => featureWay(session, it))},
+			{id: "everyone", title: "Everyone can", ways: freeWays(session), acts: freeActs(session)},
+		];
+	}
+	const {character, sheet} = session;
+	const {slots, points} = sheet.spellcasting;
 	const spells = spellsFor(session, unit);
 	const levels = [...new Set(spells.map(it => it.spell.level))].sort((a, b) => a - b);
-	const {slots, points} = session.sheet.spellcasting;
-	const slotsOf = level => {
-		if (points && level) return ` · ${costOf(level).cost} of ${leftOf(session.character, session.sheet, POINTS_ID)} points`;
-		return level && slots[level - 1] ? ` · ${slots[level - 1] - (session.character.state.slots[level] ?? 0)} of ${slots[level - 1]} slots` : "";
+	/** What is left to cast spells of a level with. */
+	const leftFor = level => {
+		if (points && level) return `${costOf(level).cost} of ${leftOf(character, sheet, POINTS_ID)} points`;
+		return level && slots[level - 1] ? `${slots[level - 1] - (character.state.slots[level] ?? 0)} of ${slots[level - 1]} slots` : null;
 	};
 	return [
-		[unit === "reaction" ? "Opportunity attack" : "Attacks", attackWays(session, unit)],
-		["Features", featuresFor(session, unit).map(it => featureWay(session, it))],
-		...levels.map(level => [level ? `${spellLevelName(level)} spells${slotsOf(level)}` : "Cantrips", spells.filter(it => it.spell.level === level).map(it => spellWay(session, it))]),
-		["Items", unit === "action" ? itemWays(session) : []],
-		...(unit === "bonus" ? extraBonusActions(session).map(([{name}, all]) => [name, standardWays(session, unit, all)]) : []),
-		["Everyone can", unit === "reaction" ? [{sign: drawSign("hourglass-half"), name: "Readied action", note: "What you held back with Ready", button: ["Use", () => use(session, {unit, name: "Readied action"})]}] : standardWays(session, unit)],
+		{id: "attacks", title: unit === "reaction" ? "Opportunity attack" : "Attacks", ways: attackWays(session, unit)},
+		{id: "features", title: "Features", ways: featuresFor(session, unit).map(it => featureWay(session, it))},
+		...levels.map(level => ({id: `level-${level}`, title: level ? `${spellLevelName(level)} spells` : "Cantrips", note: leftFor(level), ways: spells.filter(it => it.spell.level === level).map(it => spellWay(session, it)), canWait: level > 0})),
+		{id: "items", title: "Items", ways: unit === "action" ? itemWays(session) : [], canWait: true},
+		...(unit === "bonus" ? extraBonusActions(session).map(([{name}, all]) => ({id: name, title: name, acts: standardActs(session, unit, all)})) : []),
+		{id: "everyone", title: "Everyone can", acts: unit === "reaction" ? [{sign: "hourglass-half", name: "Readied action", short: "Readied", note: "What you held back with Ready", use: () => use(session, {unit, name: "Readied action"})}] : standardActs(session, unit)},
 	];
 }
 
@@ -191,11 +222,20 @@ function drawToken (session, unit) {
 		"ariaPressed": `${isSpent}`,
 		"title": isSpent ? "Give it back" : "Mark it as used",
 		"data-key": `token/${unit}`,
+		"data-tour": unit === "action" && "turn",
 		"onclick": () => session.change(it => { enterCombat(it, session.sheet); setSpent(it, unit, !isSpent); }),
 	}, symbol("use", unit), h("strong", {}, TURN[unit]), h("span", {}, isSpent ? "Used" : "Ready")), "use", unit);
 }
 
-const drawWays = (session, unit) => h("div", {"class": "ways", "data-scroll": `ways/${unit}`}, groupsFor(session, unit).filter(([, ways]) => ways.length).map(([title, ways]) => h("section", {}, h("h3", {}, title), ways.map(drawWay))));
+const MANY = 10; // things to do, from which on some groups are folded at first
+function drawWays (session, unit) {
+	const groups = groupsFor(session, unit).map(it => ({ways: [], acts: [], ...it})).filter(({ways, acts}) => ways.length || acts.length);
+	const isLong = groups.flatMap(it => it.ways).length > MANY;
+	return h("div", {"class": "ways", "data-scroll": `ways/${unit}`}, groups.map(({id, title, note, ways, acts, canWait}) => drawGroup(session, `ways/${unit}/${id}`, title, note ?? ways.length + acts.length, () => [
+		ways.map(drawWay),
+		!!acts.length && h("div", {"class": "acts", "data-tour": "acts"}, acts.map(drawAct(unit))),
+	], {isOpen: !(isLong && canWait)})));
+}
 
 const partCard = unit => ({drawHead: session => drawToken(session, unit), draw: session => drawWays(session, unit)});
 export const turnAction = partCard("action");
@@ -237,46 +277,68 @@ export const turnFree = {
 	draw: session => drawWays(session, "other"),
 };
 
+/** What the DM asks for in a fight: saving throws, and armor class where the top of the sheet has no room for it. */
+const drawSaves = session => h("div", {"class": "saves", "role": "group", "ariaLabel": "Saving throws", "data-tour": "saves"},
+	h("div", {class: "save is-ac"}, h("span", {}, "AC"), h("button", {type: "button", class: "roll-button", title: "Where it comes from", onclick: () => showNumber(session, "Armor class", it => it.ac, {isPlain: true, key: "ac"})}, session.sheet.ac.value)),
+	ABILITIES.map(([id, name]) => colored(h("div", {class: `save ${session.sheet.saves[id].isProficient ? "is-proficient" : ""}`, title: `${name} saving throw`}, h("span", {}, id.toUpperCase()), checkButton(session, `${name} save`, it => it.saves[id].total, {key: `save.${id}`})), "ability", name)),
+);
+
+/** Everything can be used again. */
+function goOn (session) {
+	let over = [];
+	session.change(it => { over = nextRound(it, session.sheet); });
+	session.offerUndo([`Round ${session.character.state.combat.round}: everything is ready again.`, over.length && `${over.join(", ")} ended.`].filter(Boolean).join(" "));
+}
+
+/** Show another part of the turn, from its start: what was scrolled away stays that way. */
+function openPart (session, id) {
+	session.look(view => { view.turn = id; });
+	const [parts, card] = [document.querySelector(".round-parts"), [...document.querySelectorAll(".is-round .column > .card")].find(it => it.checkVisibility())];
+	const hidden = card ? card.getBoundingClientRect().top - parts.getBoundingClientRect().bottom : 0;
+	if (hidden < 0) scrollBy(0, hidden - 10);
+}
+
 const PARTS = [...Object.entries(TURN).map(([id, label]) => [id, label.replace(" action", "")]), ["other", "Free"], ["log", "Log"]];
 
 /** The round, and going on to the next one. */
 export const roundBar = {
 	drawHead: session => {
 		const combat = combatOf(session);
-		const next = () => {
-			let over = [];
-			session.change(it => { over = nextRound(it, session.sheet); });
-			session.offerUndo([`Round ${session.character.state.combat.round}: everything is ready again.`, over.length && `${over.join(", ")} ended.`].filter(Boolean).join(" "));
-		};
 		return !combat ? [
 			h("div", {class: "round-number"}, h("strong", {}, "Not in combat"), h("span", {class: "hint"}, "It also starts by itself with the first thing you do here")),
 			h("div", {class: "buttons"},
-				h("button", {type: "button",
-					class: "button main",
-					onclick: () => {
+				h("button", {"type": "button",
+					"class": "button main",
+					"data-tour": "start",
+					"onclick": () => {
 						const {value, plusDice, mode} = session.sheet.initiative;
 						session.change(it => enterCombat(it, session.sheet));
 						if (!session.isRollOff) rollCheck("Initiative", value, {session, plusDice, mode, onTotal: total => session.amend(it => { if (it.state.combat) it.state.combat.initiative = total; })});
 					}}, glyph("dice-d20"), session.isRollOff ? "Start combat" : "Roll initiative"),
 			),
+			drawSaves(session),
 		] : [
 			h("div", {class: "round-number"}, h("span", {}, "Round"), h("strong", {}, combat.round), combat.initiative !== null && h("span", {class: "hint"}, `Initiative ${combat.initiative}`)),
 			drawMovement(session),
 			h("div", {class: "buttons"},
 				iconButton("back", "Back to the round before", () => session.change(it => setRound(it, combat.round - 1)), {"disabled": combat.round === 1, "data-key": "round/back"}),
-				h("button", {"type": "button", "class": "button main", "data-key": "round/next", "onclick": next}, "Next round", icon("open")),
+				h("button", {"type": "button", "class": "button main", "data-key": "round/next", "data-tour": "next", "onclick": () => goOn(session)}, "Next round", icon("open")),
 				h("button", {"type": "button",
 					"class": "button",
 					"data-key": "round/reset",
 					"onclick": () => {
 						session.change(endCombat);
 						session.offerUndo("The combat is over.");
-					}}, icon("undo"), h("span", {}, "Reset")),
+					}}, "End combat"),
 			),
+			drawSaves(session),
 		];
 	},
-	/** On a phone, one part of the turn is shown at a time. */
-	draw: session => h("div", {class: "round-parts"}, PARTS.map(([id, label]) => colored(h("button", {"type": "button", "class": combatOf(session)?.spent[id] ? "is-spent" : "", "ariaPressed": `${(session.character.view.turn ?? "action") === id}`, "data-key": `part/${id}`, "onclick": () => session.look(view => { view.turn = id; })}, symbol("use", id) ?? glyph("list"), h("span", {}, label)), "use", id))),
+	/** On a phone, one part of the turn is shown at a time. This stays in sight, with the way to the next round. */
+	draw: session => h("div", {"class": "round-parts", "data-tour": "turn"},
+		PARTS.map(([id, label]) => colored(h("button", {"type": "button", "class": combatOf(session)?.spent[id] ? "is-spent" : "", "ariaPressed": `${(session.character.view.turn ?? "action") === id}`, "data-key": `part/${id}`, "onclick": () => openPart(session, id)}, symbol("use", id) ?? glyph("list"), h("span", {}, label)), "use", id)),
+		!!combatOf(session) && h("button", {"type": "button", "class": "round-next", "title": "Next round", "data-key": "round/next-part", "data-tour": "next", "onclick": () => goOn(session)}, glyph("forward-step"), h("span", {}, "Next")),
+	),
 };
 
 /* ----- The log ----- */

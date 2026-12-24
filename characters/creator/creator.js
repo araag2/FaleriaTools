@@ -3,6 +3,8 @@ import {nameInput, redraw} from "../view.js";
 import {themeButton} from "../../tools/shared/theme.js";
 import {openCount, stepsFor} from "./steps.js";
 import {drawSummary} from "./summary.js";
+import {closeDetails, showDetails} from "../details.js";
+import {offerTour} from "../tour.js";
 
 /** The creator: the steps, the one that is open, and what the character is like so far. Gives the function that draws it again after a change. */
 export function showCreator (root, session, {step: stepId, go, id}) {
@@ -11,8 +13,9 @@ export function showCreator (root, session, {step: stepId, go, id}) {
 	const open = step => go(id, "create", step);
 
 	const name = nameInput(session, "Name your character");
-	const nav = h("nav", {class: "steps", ariaLabel: "Steps"});
-	const stepMenu = h("div", {class: "step-menu"});
+	name.dataset.tour = "name";
+	const nav = h("nav", {"class": "steps", "ariaLabel": "Steps", "data-tour": "steps"});
+	const stepMenu = h("div", {"class": "step-menu", "data-tour": "steps"});
 	const content = h("div", {class: "step-content"});
 	const summary = h("aside", {class: "summary"});
 	const foot = h("footer", {class: "step-foot"});
@@ -21,6 +24,12 @@ export function showCreator (root, session, {step: stepId, go, id}) {
 	const describe = (step, i) => {
 		const count = openCount(step, session);
 		return [h("span", {class: "step-number"}, i + 1), h("span", {class: "step-label"}, step.label), count ? h("small", {class: "step-left"}, `${count} left`) : h("span", {class: "step-done", title: "Done"}, icon("check"))];
+	};
+	/** Where there is no room for the summary next to the steps, a button says how much is left and opens it. */
+	const showSummary = () => showDetails({title: "Your character so far", draw: () => h("div", {class: "summary"}, drawSummary(session, {open: step => { closeDetails(); open(step); }, steps: steps()}))});
+	const summaryButton = all => {
+		const count = all.reduce((sum, it) => sum + openCount(it, session), 0);
+		return h("button", {"type": "button", "class": "button so-far", "title": "Your character so far, and what is left to choose", "data-key": "so-far", "data-tour": "left", "onclick": showSummary}, count ? `${count} left` : [icon("check"), "Done"]);
 	};
 	const drawFrame = () => {
 		const all = steps();
@@ -31,15 +40,16 @@ export function showCreator (root, session, {step: stepId, go, id}) {
 		const [before, after] = [all[at - 1], all[at + 1]];
 		redraw(foot,
 			before ? h("button", {type: "button", class: "button", onclick: () => open(before.id)}, icon("back"), before.label) : h("span"),
+			summaryButton(all),
 			after
-				? h("button", {type: "button", class: "button main", onclick: () => open(after.id)}, after.label, icon("open"))
-				: h("button", {type: "button", class: "button main", onclick: () => go(id)}, "Open the character sheet", icon("open")),
+				? h("button", {"type": "button", "class": "button main", "data-tour": "go-on", "onclick": () => open(after.id)}, after.label, icon("open"))
+				: h("button", {"type": "button", "class": "button main", "data-tour": "go-on", "onclick": () => go(id)}, "Character sheet", icon("open")),
 		);
 		redraw(summary, drawSummary(session, {open, steps: all}));
 	};
 	const drawStep = () => {
 		const step = current();
-		redraw(content, h("h1", {}, step.title ?? step.label), step.hint && h("p", {class: "hint step-hint"}, step.hint), step.draw(session));
+		redraw(content, h("h1", {"data-tour": "step"}, step.title ?? step.label), step.hint && h("p", {class: "hint step-hint"}, step.hint), step.draw(session));
 	};
 
 	root.replaceChildren(h("div", {class: "creator"},
@@ -50,6 +60,7 @@ export function showCreator (root, session, {step: stepId, go, id}) {
 			themeButton(),
 			h("button", {type: "button", class: "button to-sheet", onclick: () => go(id)}, "Character sheet"),
 		),
+		h("div", {class: "offer"}, offerTour("creator")),
 		h("div", {class: "creator-panes"}, nav, h("main", {class: "step-main"}, content, foot), summary),
 	));
 	drawFrame();

@@ -361,5 +361,5 @@ function drawCreature (session, creature) {
 
 export const drawSummons = session => session.character.state.summons.map(it => drawCreature(session, it));
 
-/** What they can do in a round, for the Round tab. */
+/** What they can do in a round, for the Combat tab. */
 export const summonActs = ({character, sheet}) => character.state.summons.filter(it => !it.isForm).flatMap(creature => [...sheet.gear[creature.id].attacks, ...creature.parts].filter(it => it.hit != null || it.damage).map(part => ({creature, part, open: () => showDetails({title: labelOf(creature, part), content: toText(part.entries)}), fn: session => act(session, creature, part)})));

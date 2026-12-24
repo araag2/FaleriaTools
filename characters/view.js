@@ -66,9 +66,9 @@ export const factList = facts => facts.length ? h("dl", {class: "facts"}, facts.
 /** What a number is made of: [[from, value]] */
 export const partList = parts => h("ul", {class: "number-parts"}, parts.map(([from, val]) => h("li", {}, h("span", {}, from), h("b", {}, val))));
 
-/** A name that unfolds. `draw` gives what is in it, once it is shown. */
-export function foldable (name, {note = "", draw, isOpen = false, onToggle = () => {}, ...props}) {
-	const box = h("details", {class: "foldable", open: isOpen, ...props}, h("summary", {}, icon("open"), h("span", {class: "foldable-name"}, name), note && h("small", {}, note)));
+/** A name that unfolds. `draw` gives what is in it, once it is shown. With a `key`, it keeps the focus when the page is drawn again. */
+export function foldable (name, {note = "", draw, isOpen = false, onToggle = () => {}, key = null, ...props}) {
+	const box = h("details", {class: "foldable", open: isOpen, ...props}, h("summary", {"data-key": key}, icon("open"), h("span", {class: "foldable-name"}, name), note && h("small", {}, note)));
 	const fill = () => { if (box.open && box.childElementCount === 1) box.append(h("div", {class: "foldable-body"}, draw())); };
 	fill();
 	box.addEventListener("toggle", () => { fill(); if (box.open !== isOpen) { isOpen = box.open; onToggle(isOpen); } });

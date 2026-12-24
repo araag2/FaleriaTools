@@ -12,10 +12,10 @@ export const abilities = {
 	title: "Abilities",
 	draw: session => {
 		const {sheet} = session;
-		return h("div", {class: "abilities"}, ABILITIES.map(([id, name]) => {
+		return h("div", {class: "abilities"}, ABILITIES.map(([id, name], i) => {
 			const {score} = sheet.abilities[id];
 			const {isProficient} = sheet.saves[id];
-			return colored(h("div", {class: "ability"},
+			return colored(h("div", {"class": "ability", "data-tour": !i && "ability"},
 				h("button", {type: "button", class: "ability-name", title: "Where it comes from", onclick: () => showNumber(session, name, it => it.abilities[id].total, {isPlain: true, key: id})}, symbol("ability", name), name),
 				checkButton(session, `${name} check`, it => it.checks[id], {key: `check.${id}`}),
 				h("small", {}, score),
