@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1797599594,
+		"dateLastModified": 1798304688,
 		"edition": "classic"
 	},
 	"race": [
@@ -354,6 +354,85 @@
 			"property": [
 				"R"
 			]
+		},
+		{
+			"name": "Lochaber Axe",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"Describe what the item does."
+			],
+			"type": "M",
+			"weaponCategory": "martial",
+			"dmg1": "1d12",
+			"dmgType": "S",
+			"property": [
+				"CD|FBG",
+				"HV|FBG",
+				"R"
+			],
+			"value": 1000,
+			"weight": 6
+		},
+		{
+			"name": "+1 Lochaber Axe",
+			"source": "FBG",
+			"rarity": "uncommon",
+			"entries": [
+				"You have a +1 bonus to attack and damage rolls made with this magic weapon.",
+				"Describe what the item does."
+			],
+			"type": "M",
+			"weaponCategory": "martial",
+			"dmg1": "1d12",
+			"dmgType": "S",
+			"property": [
+				"CD|FBG",
+				"HV|FBG",
+				"R"
+			],
+			"weight": 6,
+			"bonusWeapon": "+1"
+		},
+		{
+			"name": "+2 Lochaber Axe",
+			"source": "FBG",
+			"rarity": "rare",
+			"entries": [
+				"You have a +2 bonus to attack and damage rolls made with this magic weapon.",
+				"Describe what the item does."
+			],
+			"type": "M",
+			"weaponCategory": "martial",
+			"dmg1": "1d12",
+			"dmgType": "S",
+			"property": [
+				"CD|FBG",
+				"HV|FBG",
+				"R"
+			],
+			"weight": 6,
+			"bonusWeapon": "+2"
+		},
+		{
+			"name": "+3 Lochaber Axe",
+			"source": "FBG",
+			"rarity": "very rare",
+			"entries": [
+				"You have a +3 bonus to attack and damage rolls made with this magic weapon.",
+				"Describe what the item does."
+			],
+			"type": "M",
+			"weaponCategory": "martial",
+			"dmg1": "1d12",
+			"dmgType": "S",
+			"property": [
+				"CD|FBG",
+				"HV|FBG",
+				"R"
+			],
+			"weight": 6,
+			"bonusWeapon": "+3"
 		}
 	],
 	"itemProperty": [
