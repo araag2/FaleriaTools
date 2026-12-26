@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798304688,
+		"dateLastModified": 1798305385,
 		"edition": "classic"
 	},
 	"race": [
@@ -320,6 +320,60 @@
 			]
 		},
 		{
+			"name": "+1 Bear Claw",
+			"source": "FBG",
+			"rarity": "uncommon",
+			"entries": [
+				"You have a +1 bonus to attack and damage rolls made with this magic weapon.",
+				"A bear's hand that has been treated to be usable as a worn weapon. Its razor sharp claws are intact and as deadly as ever."
+			],
+			"type": "M",
+			"weight": 6.5,
+			"dmg1": "1d8",
+			"weaponCategory": "martial",
+			"dmgType": "S",
+			"property": [
+				"DN|FBG"
+			],
+			"bonusWeapon": "+1"
+		},
+		{
+			"name": "+2 Bear Claw",
+			"source": "FBG",
+			"rarity": "rare",
+			"entries": [
+				"You have a +2 bonus to attack and damage rolls made with this magic weapon.",
+				"A bear's hand that has been treated to be usable as a worn weapon. Its razor sharp claws are intact and as deadly as ever."
+			],
+			"type": "M",
+			"weight": 6.5,
+			"dmg1": "1d8",
+			"weaponCategory": "martial",
+			"dmgType": "S",
+			"property": [
+				"DN|FBG"
+			],
+			"bonusWeapon": "+2"
+		},
+		{
+			"name": "+3 Bear Claw",
+			"source": "FBG",
+			"rarity": "very rare",
+			"entries": [
+				"You have a +3 bonus to attack and damage rolls made with this magic weapon.",
+				"A bear's hand that has been treated to be usable as a worn weapon. Its razor sharp claws are intact and as deadly as ever."
+			],
+			"type": "M",
+			"weight": 6.5,
+			"dmg1": "1d8",
+			"weaponCategory": "martial",
+			"dmgType": "S",
+			"property": [
+				"DN|FBG"
+			],
+			"bonusWeapon": "+3"
+		},
+		{
 			"name": "Lance",
 			"source": "FBG",
 			"rarity": "none",
@@ -337,6 +391,66 @@
 				"CD|FBG",
 				"HV|FBG"
 			]
+		},
+		{
+			"name": "+1 Lance",
+			"source": "FBG",
+			"rarity": "uncommon",
+			"entries": [
+				"You have a +1 bonus to attack and damage rolls made with this magic weapon.",
+				"A long lance made for war. Cavalry are known to use this on their initial charge to inflict as much damage as they can, though it seems unreliable when unmounted."
+			],
+			"type": "M",
+			"weight": 6,
+			"dmg1": "1d12",
+			"weaponCategory": "martial",
+			"dmgType": "P",
+			"property": [
+				"R",
+				"CD|FBG",
+				"HV|FBG"
+			],
+			"bonusWeapon": "+1"
+		},
+		{
+			"name": "+2 Lance",
+			"source": "FBG",
+			"rarity": "rare",
+			"entries": [
+				"You have a +2 bonus to attack and damage rolls made with this magic weapon.",
+				"A long lance made for war. Cavalry are known to use this on their initial charge to inflict as much damage as they can, though it seems unreliable when unmounted."
+			],
+			"type": "M",
+			"weight": 6,
+			"dmg1": "1d12",
+			"weaponCategory": "martial",
+			"dmgType": "P",
+			"property": [
+				"R",
+				"CD|FBG",
+				"HV|FBG"
+			],
+			"bonusWeapon": "+2"
+		},
+		{
+			"name": "+3 Lance",
+			"source": "FBG",
+			"rarity": "very rare",
+			"entries": [
+				"You have a +3 bonus to attack and damage rolls made with this magic weapon.",
+				"A long lance made for war. Cavalry are known to use this on their initial charge to inflict as much damage as they can, though it seems unreliable when unmounted."
+			],
+			"type": "M",
+			"weight": 6,
+			"dmg1": "1d12",
+			"weaponCategory": "martial",
+			"dmgType": "P",
+			"property": [
+				"R",
+				"CD|FBG",
+				"HV|FBG"
+			],
+			"bonusWeapon": "+3"
 		},
 		{
 			"name": "Flail",
@@ -360,7 +474,7 @@
 			"source": "FBG",
 			"rarity": "none",
 			"entries": [
-				"Describe what the item does."
+				"The lochaber is a long and heavy axe better suited for mounted use."
 			],
 			"type": "M",
 			"weaponCategory": "martial",
@@ -380,7 +494,7 @@
 			"rarity": "uncommon",
 			"entries": [
 				"You have a +1 bonus to attack and damage rolls made with this magic weapon.",
-				"Describe what the item does."
+				"The lochaber is a long and heavy axe better suited for mounted use."
 			],
 			"type": "M",
 			"weaponCategory": "martial",
@@ -400,7 +514,7 @@
 			"rarity": "rare",
 			"entries": [
 				"You have a +2 bonus to attack and damage rolls made with this magic weapon.",
-				"Describe what the item does."
+				"The lochaber is a long and heavy axe better suited for mounted use."
 			],
 			"type": "M",
 			"weaponCategory": "martial",
@@ -420,7 +534,7 @@
 			"rarity": "very rare",
 			"entries": [
 				"You have a +3 bonus to attack and damage rolls made with this magic weapon.",
-				"Describe what the item does."
+				"The lochaber is a long and heavy axe better suited for mounted use."
 			],
 			"type": "M",
 			"weaponCategory": "martial",
@@ -432,6 +546,85 @@
 				"R"
 			],
 			"weight": 6,
+			"bonusWeapon": "+3"
+		},
+		{
+			"name": "Labrys",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"The labrys is a double-bitted axe famously used by high ranking minotaurs."
+			],
+			"type": "M",
+			"value": 10000,
+			"weight": 5,
+			"weaponCategory": "martial",
+			"dmg1": "2d4",
+			"dmgType": "S",
+			"property": [
+				"DB|FBG",
+				"HV|FBG",
+				"2H"
+			]
+		},
+		{
+			"name": "+1 Labrys",
+			"source": "FBG",
+			"rarity": "uncommon",
+			"entries": [
+				"You have a +1 bonus to attack and damage rolls made with this magic weapon.",
+				"The labrys is a double-bitted axe famously used by high ranking minotaurs."
+			],
+			"type": "M",
+			"weight": 5,
+			"weaponCategory": "martial",
+			"dmg1": "2d4",
+			"dmgType": "S",
+			"property": [
+				"DB|FBG",
+				"HV|FBG",
+				"2H"
+			],
+			"bonusWeapon": "+1"
+		},
+		{
+			"name": "+2 Labrys",
+			"source": "FBG",
+			"rarity": "rare",
+			"entries": [
+				"You have a +2 bonus to attack and damage rolls made with this magic weapon.",
+				"The labrys is a double-bitted axe famously used by high ranking minotaurs."
+			],
+			"type": "M",
+			"weight": 5,
+			"weaponCategory": "martial",
+			"dmg1": "2d4",
+			"dmgType": "S",
+			"property": [
+				"DB|FBG",
+				"HV|FBG",
+				"2H"
+			],
+			"bonusWeapon": "+2"
+		},
+		{
+			"name": "+3 Labrys",
+			"source": "FBG",
+			"rarity": "very rare",
+			"entries": [
+				"You have a +3 bonus to attack and damage rolls made with this magic weapon.",
+				"The labrys is a double-bitted axe famously used by high ranking minotaurs."
+			],
+			"type": "M",
+			"weight": 5,
+			"weaponCategory": "martial",
+			"dmg1": "2d4",
+			"dmgType": "S",
+			"property": [
+				"DB|FBG",
+				"HV|FBG",
+				"2H"
+			],
 			"bonusWeapon": "+3"
 		}
 	],
