@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798379149,
+		"dateLastModified": 1798379776,
 		"edition": "classic"
 	},
 	"race": [
@@ -1037,7 +1037,7 @@
 							"type": "entries",
 							"name": "Untapped Power",
 							"entries": [
-								"Only at level 0, you gain access to two cantrips of your choice from {@spell Blade Ward}"
+								"Only at level 0, you gain access to two cantrips of your choice from: {@spell Blade Ward}, {@spell Chill Touch}, {@spell Fire Bolt}, {@spell Guidance}, {@spell Mending}, {@spell Minor Illusion}, {@spell Produce Flame} or {@spell Vicious Mockery}."
 							]
 						}
 					]
@@ -1096,7 +1096,7 @@
 							{
 								"name": "Untapped Power",
 								"entries": [
-									"Only at level 0, you gain access to two cantrips of your choice from {@spell Blade Ward}"
+									"Only at level 0, you gain access to two cantrips of your choice from: {@spell Blade Ward}, {@spell Chill Touch}, {@spell Fire Bolt}, {@spell Guidance}, {@spell Mending}, {@spell Minor Illusion}, {@spell Produce Flame} or {@spell Vicious Mockery}."
 								]
 							}
 						]
@@ -1514,6 +1514,39 @@
 			"className": "Tinkerer",
 			"classSource": "FBG",
 			"source": "FBG"
+		}
+	],
+	"spell": [
+		{
+			"name": "Arcane Fever",
+			"source": "FBG",
+			"level": 1,
+			"school": "V",
+			"time": [
+				{
+					"number": 1,
+					"unit": "action"
+				}
+			],
+			"range": {
+				"type": "point",
+				"distance": {
+					"type": "feet",
+					"amount": 60
+				}
+			},
+			"components": {
+				"v": true,
+				"s": true
+			},
+			"duration": [
+				{
+					"type": "instant"
+				}
+			],
+			"entries": [
+				"Describe what the spell does."
+			]
 		}
 	]
 }
