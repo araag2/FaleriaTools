@@ -783,10 +783,10 @@ h2 > .use-mark .symbol { font-size: 13px; }
 .ways .group > .foldable-body { padding-bottom: 6px; }
 .acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; padding-top: 2px; }
 .way + .acts { margin-top: 6px; }
-.act { display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 0; min-height: 48px; padding: 4px 2px; background: var(--input); font-size: 12px; font-weight: 600; }
-.act:hover { background: var(--input-hover); }
-.act .item-icon { width: auto; height: auto; background: none; font-size: 15px; }
-.act > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act-tile { display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 0; min-height: 48px; padding: 4px 2px; background: var(--input); font-size: 12px; font-weight: 600; }
+.act-tile:hover { background: var(--input-hover); }
+.act-tile .item-icon { width: auto; height: auto; background: none; font-size: 15px; }
+.act-tile > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .act-box { display: grid; gap: 4px; max-width: 290px; }
 .act-box .buttons { margin-top: 8px; }
 .way { display: flex; align-items: center; gap: 8px; min-height: 42px; }
@@ -968,7 +968,9 @@ h2 > .use-mark .symbol { font-size: 13px; }
 	.sheet .bar { background: var(--page); backdrop-filter: none; } /* a filter would hold the tabs */
 	.short-head { flex: 1; }
 	.bar:not(.is-below):has(~ .sheet-head.is-main) > .icon-button:first-child { margin-right: auto; }
-	.rolled { inset: auto 12px 74px; min-width: 0; max-width: none; }
+	.rolled { inset: auto 12px 74px; width: auto; min-width: 0; max-width: none; gap: 12px; padding-left: 16px; }
+	.rolled > .rolled-main { min-width: min-content; }
+	.rolled-actions .text-button { white-space: normal; text-align: left; }
 	.toast { bottom: 78px; max-width: calc(100vw - 24px); border-radius: 14px; }
 	.who .portrait { width: 60px; }
 	/* One column, with what is used most first */
@@ -1049,6 +1051,7 @@ h2 > .use-mark .symbol { font-size: 13px; }
 	.foldable > summary { min-height: 40px; }
 	.ways .group > summary { min-height: 36px; }
 	.tile-label, .passives button, .summon-numbers button { min-height: 32px; }
+	.points-name, .counter .count { min-width: 36px; min-height: 36px; }
 	.sheet-head .tile { gap: 0; padding-top: 3px; }
 	.roll-button { min-height: 36px; }
 	.ability > .roll-button, .sheet-head .tile .roll-button { min-height: 0; }

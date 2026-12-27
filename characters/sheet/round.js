@@ -40,7 +40,7 @@ function drawWay ({sign = null, name, marks = null, note = "", open, more = null
 /** What everyone can do takes little room: an icon with a `short` name. A tap says what it is, and `use` does it. */
 const drawAct = unit => ({sign, name, short = name, note, open = null, use: fn}) => h("button", {
 	"type": "button",
-	"class": "act",
+	"class": "act-tile",
 	"title": note,
 	"ariaHasPopup": "dialog",
 	"data-key": `act/${unit}/${name}`,

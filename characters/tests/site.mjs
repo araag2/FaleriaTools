@@ -26,7 +26,7 @@ site.FaleriaUtil._isLoaded = true;
 site.FaleriaUtil.pInit = async () => {};
 site.ExcludeUtil._excludes = [];
 site.ExcludeUtil._doBuildCache();
-site.ExcludeUtil.isInitialised = true;
+site.ExcludeUtil.pInitialise = async () => { site.ExcludeUtil.isInitialised = true; };
 
 const {Books} = await import("../books.js");
 /** All content, loaded. */

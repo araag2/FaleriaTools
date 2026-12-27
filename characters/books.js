@@ -52,9 +52,22 @@ export class Books {
 	async pLoad (...kinds) {
 		if (!kinds.length) kinds = BASICS;
 		await BrewUtil2.pInit();
-		await ExcludeUtil.pInitialise();
+		// Classes come before the site knows what is hidden, as it then leaves out the features of a hidden class
 		await Promise.all(kinds.map(kind => this.#loading[kind] ??= this.#pLoadKind(kind)));
+		await ExcludeUtil.pInitialise();
+		this.#dropHiddenFeatures(kinds);
 		return this;
+	}
+
+	/** Hidden features are gone, except those that were hidden along with their class: a character may have that from before. */
+	#dropHiddenFeatures (kinds) {
+		for (const kind of ["class", "subclass"].filter(it => kinds.includes(it))) {
+			for (const ent of this.#lists[kind]) {
+				const isEntHidden = this.#isHidden(kind, ent);
+				const isGone = it => it.name && it.source && !(isEntHidden && it.source === ent.source) && this.#isHidden(`${kind}Feature`, it);
+				ent[`${kind}Features`] = ent[`${kind}Features`]?.map(level => Array.isArray(level) ? level.filter(it => !isGone(it)) : level);
+			}
+		}
 	}
 
 	async #pLoadKind (kind) { this.#lists[kind] = await LOADERS[kind](); }

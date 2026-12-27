@@ -103,7 +103,7 @@ button.pick-name:hover { text-decoration: underline; text-underline-offset: 3px;
 .combo-symbol { position: absolute; left: 9px; top: 50%; translate: 0 -50%; pointer-events: none; }
 .combo-symbol:not(:empty) + input { padding-left: 33px; }
 
-.menu { position: fixed; inset: auto; margin: 0; padding: 5px; min-width: 190px; overflow: auto; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+.menu { position: fixed; inset: auto; height: auto; margin: 0; padding: 5px; min-width: 190px; overflow: auto; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
 .menu:not(.bubble) button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 6px 10px; text-align: left; border-radius: 6px; }
 .menu:not(.bubble) button > .icon { width: 16px; height: 16px; color: var(--muted); }
 .menu-more { flex: 1; }
