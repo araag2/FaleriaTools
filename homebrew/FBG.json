@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798379776,
+		"dateLastModified": 1798389035,
 		"edition": "classic"
 	},
 	"race": [
@@ -1521,7 +1521,7 @@
 			"name": "Arcane Fever",
 			"source": "FBG",
 			"level": 1,
-			"school": "V",
+			"school": "T",
 			"time": [
 				{
 					"number": 1,
@@ -1532,7 +1532,7 @@
 				"type": "point",
 				"distance": {
 					"type": "feet",
-					"amount": 60
+					"amount": 90
 				}
 			},
 			"components": {
@@ -1545,7 +1545,63 @@
 				}
 			],
 			"entries": [
-				"Describe what the spell does."
+				"You weaponize the thread of magic around your opponent.",
+				"A creature of your choice within range must succeed on a Wisdom saving throw or become {@condition dazed|FBG} until the start of your next turn."
+			],
+			"classes": {
+				"fromClassList": [
+					{
+						"name": "Arcanist",
+						"source": "FBG"
+					},
+					{
+						"name": "Ranger",
+						"source": "FBG"
+					},
+					{
+						"name": "Sorcerer",
+						"source": "FBG"
+					},
+					{
+						"name": "Tinkerer",
+						"source": "FBG"
+					},
+					{
+						"name": "Bard",
+						"source": "PHB"
+					},
+					{
+						"name": "Cleric",
+						"source": "PHB"
+					},
+					{
+						"name": "Druid",
+						"source": "PHB"
+					},
+					{
+						"name": "Paladin",
+						"source": "PHB"
+					},
+					{
+						"name": "Warlock",
+						"source": "PHB"
+					}
+				]
+			}
+		}
+	],
+	"condition": [
+		{
+			"name": "Dazed",
+			"source": "FBG",
+			"entries": [
+				{
+					"type": "list",
+					"items": [
+						"A dazed creature has no reactions.",
+						"A dazed creature has disadvantage on dexterity saving throws."
+					]
+				}
 			]
 		}
 	]
