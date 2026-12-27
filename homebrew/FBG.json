@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798389035,
+		"dateLastModified": 1798400951,
 		"edition": "classic"
 	},
 	"race": [
@@ -637,6 +637,18 @@
 			"type": "SCF",
 			"value": 10,
 			"weight": 0.01
+		},
+		{
+			"name": "Padded Armor",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"Padded armor consists of quilted layers of cloth and batting. You can rest with this armor on."
+			],
+			"type": "HA",
+			"value": 500,
+			"weight": 8,
+			"ac": 12
 		}
 	],
 	"itemProperty": [
@@ -1037,7 +1049,22 @@
 							"type": "entries",
 							"name": "Untapped Power",
 							"entries": [
-								"Only at level 0, you gain access to two cantrips of your choice from: {@spell Blade Ward}, {@spell Chill Touch}, {@spell Fire Bolt}, {@spell Guidance}, {@spell Mending}, {@spell Minor Illusion}, {@spell Produce Flame} or {@spell Vicious Mockery}."
+								"Only at level 0, you gain access to two cantrips of your choice from: {@spell Blade Ward}, {@spell Chill Touch}, {@spell Fire Bolt}, {@spell Guidance}, {@spell Mending}, {@spell Minor Illusion}, {@spell Produce Flame} or {@spell Vicious Mockery}.",
+								"Additionally, you can cast the {@spell Arcane Fever|FBG} spell once per long rest.",
+								"You must be holding your Arcane Shard in order to cast any of your spells."
+							]
+						}
+					]
+				},
+				{
+					"type": "entries",
+					"name": "From Level 1 On",
+					"entries": [
+						{
+							"type": "entries",
+							"name": "From Whence You Came",
+							"entries": [
+								"When you level up to 1st level, you gain the {@feat Mage Initiate|FBG} feat."
 							]
 						}
 					]
@@ -1096,10 +1123,21 @@
 							{
 								"name": "Untapped Power",
 								"entries": [
-									"Only at level 0, you gain access to two cantrips of your choice from: {@spell Blade Ward}, {@spell Chill Touch}, {@spell Fire Bolt}, {@spell Guidance}, {@spell Mending}, {@spell Minor Illusion}, {@spell Produce Flame} or {@spell Vicious Mockery}."
+									"Only at level 0, you gain access to two cantrips of your choice from: {@spell Blade Ward}, {@spell Chill Touch}, {@spell Fire Bolt}, {@spell Guidance}, {@spell Mending}, {@spell Minor Illusion}, {@spell Produce Flame} or {@spell Vicious Mockery}.",
+									"Additionally, you can cast the {@spell Arcane Fever|FBG} spell once per long rest.",
+									"You must be holding your Arcane Shard in order to cast any of your spells."
 								]
 							}
-						]
+						],
+						"keeps": [
+							{
+								"name": "From Whence You Came",
+								"entries": [
+									"When you level up to 1st level, you gain the {@feat Mage Initiate|FBG} feat."
+								]
+							}
+						],
+						"proficiencyBonus": 1
 					}
 				}
 			},
@@ -1114,6 +1152,157 @@
 						"title": "Dwarf Mage"
 					}
 				]
+			}
+		},
+		{
+			"name": "Warrior",
+			"source": "FBG",
+			"optionType": [
+				"Aspiration"
+			],
+			"entries": [
+				{
+					"type": "list",
+					"style": "list-hang-notitle",
+					"items": [
+						{
+							"type": "item",
+							"name": "Hit Dice:",
+							"entry": "1d8"
+						},
+						{
+							"type": "item",
+							"name": "Hit Points at Level 0:",
+							"entry": "8 + your Constitution modifier"
+						},
+						{
+							"type": "item",
+							"name": "Proficiency Bonus:",
+							"entry": "+1"
+						},
+						{
+							"type": "item",
+							"name": "Saving Throws:",
+							"entry": "Strength or Dexterity"
+						},
+						{
+							"type": "item",
+							"name": "Skills:",
+							"entry": "{@skill Athletics} or {@skill Acrobatics}"
+						},
+						{
+							"type": "item",
+							"name": "Equipment:",
+							"entry": "{@item common clothes|PHB}, 2 × {@item rations (1 day)|PHB}, {@item waterskin|PHB}, {@item Padded Armor|FBG}, 15 gp, in addition to that of your background"
+						}
+					]
+				},
+				{
+					"type": "entries",
+					"name": "At Level 0",
+					"entries": [
+						"You have this only until you reach level 1.",
+						{
+							"type": "entries",
+							"name": "Sparring Partner",
+							"entries": [
+								"Only at level 0, you gain a +1 bonus to your hit point maximum and to your hit modifier."
+							]
+						}
+					]
+				},
+				{
+					"type": "entries",
+					"name": "From Level 1 On",
+					"entries": [
+						{
+							"type": "entries",
+							"name": "From Whence You Came",
+							"entries": [
+								"When you level up to 1st level, you gain the {@feat Mage Initiate|FBG} feat."
+							]
+						}
+					]
+				}
+			],
+			"foundryFlags": {
+				"faleria": {
+					"aspiration": {
+						"hd": {
+							"number": 1,
+							"faces": 8
+						},
+						"savingThrowProficiencies": [
+							{
+								"choose": {
+									"from": [
+										"str",
+										"dex"
+									]
+								}
+							}
+						],
+						"skillProficiencies": [
+							{
+								"choose": {
+									"from": [
+										"athletics",
+										"acrobatics"
+									],
+									"count": 1
+								}
+							}
+						],
+						"startingEquipment": [
+							{
+								"_": [
+									{
+										"item": "common clothes|PHB"
+									},
+									{
+										"item": "rations (1 day)|PHB",
+										"quantity": 2
+									},
+									{
+										"item": "waterskin|PHB"
+									},
+									{
+										"item": "Padded Armor|FBG"
+									},
+									{
+										"value": 1500
+									}
+								]
+							}
+						],
+						"features": [
+							{
+								"name": "Sparring Partner",
+								"entries": [
+									"Only at level 0, you gain a +1 bonus to your hit point maximum and to your hit modifier."
+								]
+							}
+						],
+						"keeps": [
+							{
+								"name": "From Whence You Came",
+								"entries": [
+									"When you level up to 1st level, you gain the {@feat Mage Initiate|FBG} feat."
+								]
+							}
+						]
+					},
+					"bonuses": [
+						{
+							"to": "hp",
+							"value": 1
+						},
+						{
+							"to": "attack",
+							"value": 1
+						}
+					]
+				}
 			}
 		}
 	],
@@ -1144,6 +1333,33 @@
 					}
 				}
 			}
+		},
+		{
+			"name": "Mage Initiate",
+			"source": "FBG",
+			"entries": [
+				"You learn two cantrips of your choice from the spell list of the class you chose at 1st level.",
+				"In addition, you learn the {@spell Arcane Fever|FBG} spell and can cast it once per long rest without using a spell slot."
+			],
+			"category": "O",
+			"prerequisite": [
+				{
+					"other": "Mage Aspiration"
+				}
+			]
+		},
+		{
+			"name": "Warrior Initiate",
+			"source": "FBG",
+			"entries": [
+				"Describe the feat."
+			],
+			"category": "O",
+			"prerequisite": [
+				{
+					"other": "Warrior Aspiration"
+				}
+			]
 		}
 	],
 	"class": [
