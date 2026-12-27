@@ -1,5 +1,6 @@
 import {make, pickAll, sheetOf, worn} from "./help.mjs";
 import assert from "node:assert/strict";
+import {books} from "./site.mjs";
 import {newCharacter, readCharacter} from "../model/character.js";
 import {test} from "node:test";
 
@@ -201,6 +202,14 @@ test("a removed entry doesn't break a character", () => {
 	const sheet = sheetOf(make({levels: {"Fighter|PHB": 1, "Gunslinger|OLD": 2}, race: "Kender|OLD", background: "Pirate|OLD", aspiration: "Hero|OLD", picks: {"class/Fighter|PHB/Fighting Style": ["Juggling|OLD"]}}));
 	assert.deepEqual(sheet.missing.map(it => it.ref).sort(), ["Gunslinger|OLD", "Hero|OLD", "Juggling|OLD", "Kender|OLD", "Pirate|OLD"]);
 	assert.ok(sheet.hp.value > 0);
+});
+
+test("a character keeps the features of a class that is hidden now", () => {
+	const shown = new Set(books.list("class"));
+	for (const cls of books.list("class", {isWithHidden: true}).filter(it => !shown.has(it) && ["PHB", "XPHB"].includes(it.source))) {
+		const {features} = sheetOf(make({levels: {[`${cls.name}|${cls.source}`]: 5}}));
+		assert.ok(features.length > 1, `${cls.name} (${cls.source}) has its features`);
+	}
 });
 
 test("picks come back after levelling down and up again", () => {
