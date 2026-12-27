@@ -57,6 +57,7 @@ export class ListRowRendererItems {
 		eleType.textContent = type.toTitleCase();
 		eleValue.textContent = item._l_value;
 		eleWeight.textContent = item._l_weight;
+		globalThis.FaleriaUtil?.showWeight(eleWeight, item); // FaleriaTools
 
 		return ele;
 	}
@@ -71,6 +72,7 @@ export class ListRowRendererItems {
 		eleName.textContent = item.name;
 		eleType.textContent = type.toTitleCase();
 		eleWeight.textContent = item._l_weight;
+		globalThis.FaleriaUtil?.showWeight(eleWeight, item); // FaleriaTools
 		eleAttunement.textContent = item._attunementCategory !== VeCt.STR_NO_ATTUNEMENT ? "×" : "";
 		if (item.rarity) eleRarity.className += ` ve-itm__rarity-${item.rarity}`;
 		eleRarity.title = (item.rarity || "").toTitleCase();

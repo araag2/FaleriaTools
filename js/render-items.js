@@ -33,7 +33,7 @@ class _RenderItemsImplBase extends RenderPageImplBase {
 		const [ptDamage, ptProperties] = Renderer.item.getRenderedDamageAndProperties(ent);
 		const ptMastery = Renderer.item.getRenderedMastery(ent);
 
-		const textLeft = [Parser.itemValueToFullMultiCurrency(ent, {styleHint: this._style}), Parser.itemWeightToFull(ent)].filter(Boolean).join(", ").uppercaseFirst();
+		const textLeft = [Parser.itemValueToFullMultiCurrency(ent, {styleHint: this._style}), globalThis.FaleriaUtil?.getWeightHtml(ent) || Parser.itemWeightToFull(ent) /* FaleriaTools */].filter(Boolean).join(", ").uppercaseFirst();
 		const textRight = [
 			ptDamage,
 			ptProperties,

@@ -117,7 +117,7 @@ const sections = [
 		field("rarity", "Rarity", combo(RARITIES, {isStrict: true}), {symbols: "rarity"}),
 		attunement,
 		value,
-		field("weight", "Weight in lb.", number),
+		field("weight", "Weight", number, {widget: "weight"}),
 		field("charges", "Charges", integer),
 		field("recharge", "Regains charges at", combo(RECHARGES, {isStrict: true}), {isShown: hasCharges}),
 		rechargeAmount,

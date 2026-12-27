@@ -37,7 +37,7 @@ class FilterCommon {
 			min: 0,
 			max: maxLbs,
 			isAllowGreater: true,
-			displayFn: it => `${it} lb.`,
+			displayFn: it => globalThis.FaleriaUtil?.getWeightText({weight: it}) ?? `${it} lb.`, // FaleriaTools
 		});
 	}
 

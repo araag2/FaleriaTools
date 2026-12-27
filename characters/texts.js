@@ -3,6 +3,7 @@ import {colored} from "../tools/shared/symbols.js";
 import {crOf} from "./model/creatures.js";
 import {DAMAGE_TYPES} from "./model/equipment.js";
 import {h} from "../tools/shared/dom.js";
+import {weightButton} from "./view.js";
 
 /** The texts of the books as elements, and short facts about entries. Only this file and books.js use the site's own code. */
 
@@ -130,7 +131,7 @@ const FACTS = {
 		["Armor class", ent.ac && `${ent.ac}`],
 		["Properties", (ent.property ?? []).map(it => Renderer.item.getProperty(it.uid ?? it, {isIgnoreMissing: true})?.name).filter(Boolean).join(", ")],
 		["Range", ent.range && `${ent.range} ft.`],
-		["Weight", ent.weight && `${ent.weight} lb.`],
+		["Weight", ent.weight && weightButton(ent.weight)],
 		["Value", ent.value && Parser.itemValueToFull(ent)],
 	],
 };

@@ -108,6 +108,7 @@ class ItemsSublistManager extends SublistManager {
 			.vee.onn("contextmenu", evt => this._handleSublistItemContextMenu(evt, listItem))
 			.vee.onn("click", evt => this._listSub.doSelect(listItem, evt));
 
+		globalThis.FaleriaUtil?.showWeight(ele.querySelector("a").children[1], item); // FaleriaTools
 		const listItem = new ListItem({
 			id: hash,
 			ele,
@@ -155,6 +156,7 @@ class ItemsSublistManager extends SublistManager {
 		});
 
 		this._totalWeight.vee.txt(Parser.itemWeightToFull({weight}, true));
+		globalThis.FaleriaUtil?.showWeight(this._totalWeight, {weight}); // FaleriaTools
 		this._totalItems.vee.txt(cntItems);
 
 		if (availConversions.size) {
@@ -409,6 +411,7 @@ class ItemsPage extends ListPage {
 	}
 
 	_pOnLoad_initVisibleItemsDisplay () {
+		globalThis.FaleriaUtil?.addWeightSwitches(); // FaleriaTools
 		const elesMundaneAndMagic = veEm(`.ele-mundane-and-magic`);
 		veEs(`.ve-itm__side-label--mundane`).vee.onn("click", () => {
 			const filterValues = this._pageFilter.filterBox.getValues();

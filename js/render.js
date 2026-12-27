@@ -12625,7 +12625,7 @@ Renderer.item = class {
 
 		// mounts
 		if (item.speed != null) damageParts.push(`Speed: ${item.speed}`);
-		if (item.carryingCapacity) damageParts.push(`Carrying Capacity: ${item.carryingCapacity} lb.`);
+		if (item.carryingCapacity) damageParts.push(`Carrying Capacity: ${globalThis.FaleriaUtil?.getWeightHtml({weight: item.carryingCapacity}) || `${item.carryingCapacity} lb.`}`); // FaleriaTools
 
 		// vehicles
 		if (item.vehSpeed || item.capCargo || item.capPassenger || item.crew || item.crewMin || item.crewMax || item.vehAc || item.vehHp || item.vehDmgThresh || item.travelCost || item.shippingCost) {
@@ -12969,7 +12969,7 @@ Renderer.item = class {
 		${Renderer.utils.getNameTr(item, {page: UrlUtil.PG_ITEMS, isEmbeddedEntity: opts.isEmbeddedEntity})}
 		<tr><td class="ve-rd-item__type-rarity-attunement" colspan="6">${Renderer.item.getTypeRarityAndAttunementHtml({typeRarityHtml, subTypeHtml, tierHtml}, {styleHint})}</td></tr>
 		<tr>
-			<td colspan="2">${[Parser.itemValueToFullMultiCurrency(item, {styleHint}), Parser.itemWeightToFull(item)].filter(Boolean).join(", ").uppercaseFirst()}</td>
+			<td colspan="2">${[Parser.itemValueToFullMultiCurrency(item, {styleHint}), globalThis.FaleriaUtil?.getWeightHtml(item) || Parser.itemWeightToFull(item) /* FaleriaTools */].filter(Boolean).join(", ").uppercaseFirst()}</td>
 			<td colspan="4">
 				${textRight}
 			</td>

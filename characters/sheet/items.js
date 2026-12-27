@@ -1,7 +1,7 @@
 import {COINS, DAMAGE_TYPES, copyItem, isArmor, isShield, isWeapon, isWearable, ownItems, typeOf} from "../model/equipment.js";
 import {PLACES, SLOTS, canGoIn, equip, slotsFor, tackPlaceOf, unequip} from "../model/slots.js";
 import {addItem, changeItem, removeItem, setCoins} from "../model/play.js";
-import {areaField, bonusFields, checkField, entriesField, selectField, textField} from "./forms.js";
+import {areaField, bonusFields, checkField, entriesField, selectField, textField, weightField} from "./forms.js";
 import {bookShort, pageOf} from "../texts.js";
 import {lookFields, ownGlyph, paint} from "../looks.js";
 import {canWear} from "../model/summons.js";
@@ -9,13 +9,14 @@ import {colored} from "../../tools/shared/symbols.js";
 import {drawStepper, drawUses} from "../uses.js";
 import {entryDetails, entrySubtitle, goBack, showDetails} from "../details.js";
 import {drawBar} from "./use.js";
-import {glyph, openPage} from "../view.js";
+import {glyph, openPage, unitSwitch} from "../view.js";
 import {makeDraggable} from "../drag.js";
 import {h, icon, menuButton, toast} from "../../tools/shared/dom.js";
 import {infuseMenu} from "./infusions.js";
 import {markButtons, marksOf} from "./weapons.js";
 import {sentence} from "../model/rules.js";
 import {showBrowser} from "../browse.js";
+import {weightIn, weightText} from "../../tools/shared/weight.js";
 
 /** The inventory: what is carried, coins, and adding, changing and making items. What is worn is in equipment.js. */
 
@@ -188,7 +189,7 @@ function drawForm (session, item) {
 			if (val === "M" || val === "R") Object.assign(it, {weaponCategory: it.weaponCategory ?? "simple", dmg1: it.dmg1 ?? "1d6", dmgType: it.dmgType ?? "S"});
 			else if (["LA", "MA", "HA", "S"].includes(val)) it.ac ??= {LA: 11, MA: 13, HA: 16, S: 2}[val];
 		})),
-		text("weight", "Weight (lb.)", {number: true}),
+		weightField(session, "item/weight", "Weight", item.weight, put("weight")),
 		selectField(session, "item/rarity", "Rarity", RARITIES, item.rarity ?? "none", put("rarity")),
 		isWeapon(item) && [
 			text("dmg1", "Damage", {placeholder: "1d8"}),
@@ -265,7 +266,7 @@ const addButton = session => h("button", {type: "button", class: "text-button", 
 
 const noteOf = (session, item, isWithCount = false) => {
 	const {count, weight, note, reqAttune, isAttuned, infusedWith} = item;
-	return [isWithCount && count > 1 && `× ${count}`, infusedWith && `Infused with ${infusedWith}`, ...marksOf(session, item), weight && `${Math.round(weight * count * 100) / 100} lb.`, isAttuned ? "Attuned" : reqAttune && "Needs attunement", note && note.split("\n")[0]].filter(Boolean).join(" · ");
+	return [isWithCount && count > 1 && `× ${count}`, infusedWith && `Infused with ${infusedWith}`, ...marksOf(session, item), weight && weightText(weight * count), isAttuned ? "Attuned" : reqAttune && "Needs attunement", note && note.split("\n")[0]].filter(Boolean).join(" · ");
 };
 
 export function drawItem (session, item) {
@@ -293,7 +294,7 @@ export function drawItem (session, item) {
 /** What isn't worn. What is dragged here is taken off. */
 export const inventory = {
 	title: "Inventory",
-	drawActions: addButton,
+	drawActions: session => [unitSwitch(), addButton(session)],
 	draw: session => {
 		if (isLoading(session)) return loading();
 		const list = session.sheet.items.filter(it => !it.isWorn);
@@ -330,7 +331,7 @@ export const items = {
 
 const COIN_NAMES = {pp: "Platinum", gp: "Gold", ep: "Electrum", sp: "Silver", cp: "Copper"};
 /** How much of what can be carried. */
-export const drawLoad = ({weight, max}) => h("div", {class: "load"}, h("p", {}, h("b", {}, weight), ` of ${max} lb. carried`), drawBar(max ? weight / max : 0, weight > max ? "is-over" : ""));
+export const drawLoad = ({weight, max}) => h("div", {class: "load"}, h("p", {}, h("b", {}, weightIn(weight)), ` of ${weightText(max)} carried`), drawBar(max ? weight / max : 0, weight > max ? "is-over" : ""));
 /** Coins, and how much the character carries. */
 export const purse = {
 	title: "Coins",

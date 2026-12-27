@@ -5,7 +5,7 @@
  * (5etools-mirror-3/5etools-src) checkout. Safe to run more than once.
  *   1. RULES:  the "5etools" -> "FaleriaTools" branding (regex replacements).
  *   2. HOOKS:  small code insertions that call into our own `js/faleria.js`
- *              (site-wide disabled sources + the "Faleria" source filter group).
+ *              (site-wide disabled sources, the "Faleria" source filter group, weights in lb or kg).
  *
  * Usage (from repo root):  node node/faleria-patch.js
  *
@@ -132,6 +132,86 @@ const HOOKS = [
 		anchor: `		this._addElement_dropdown({category: NavBar._CAT_DUNGEON_MASTER});\n`,
 		position: "after",
 		text: `		this._addElement_li({keyPath: [NavBar._CAT_DUNGEON_MASTER], page: "characters/", aHash: "encounters", aText: "Encounter Tracker"}); // FaleriaTools\n`,
+	},
+	// endregion
+
+	// region Weights in lb or kg, as picked on the device, instead of lb and oz
+	{
+		name: "Weights: text in the picked unit",
+		files: ["js/parser.js"],
+		anchor: `Parser.itemWeightToFull = function (item, isShortForm) {\n`,
+		position: "after",
+		text: `\tif (item.weight && globalThis.FaleriaUtil) return globalThis.FaleriaUtil.getWeightText(item); // FaleriaTools\n`,
+	},
+	{
+		name: "Weights: stat block, click to switch",
+		files: ["js/render-items.js"],
+		anchor: `, Parser.itemWeightToFull(ent)]`,
+		position: "replace",
+		text: `, globalThis.FaleriaUtil?.getWeightHtml(ent) || Parser.itemWeightToFull(ent) /* FaleriaTools */]`,
+	},
+	{
+		name: "Weights: compact stat block, click to switch",
+		files: ["js/render.js"],
+		anchor: `, Parser.itemWeightToFull(item)]`,
+		position: "replace",
+		text: `, globalThis.FaleriaUtil?.getWeightHtml(item) || Parser.itemWeightToFull(item) /* FaleriaTools */]`,
+	},
+	{
+		name: "Weights: what a mount can carry",
+		files: ["js/render.js"],
+		anchor: `damageParts.push(\`Carrying Capacity: \${item.carryingCapacity} lb.\`);`,
+		position: "replace",
+		text: `damageParts.push(\`Carrying Capacity: \${globalThis.FaleriaUtil?.getWeightHtml({weight: item.carryingCapacity}) || \`\${item.carryingCapacity} lb.\`}\`); // FaleriaTools`,
+	},
+	{
+		name: "Weights: filter",
+		files: ["js/filter-common.js"],
+		anchor: `\t\t\tdisplayFn: it => \`\${it} lb.\`,\n`,
+		position: "replace",
+		text: `\t\t\tdisplayFn: it => globalThis.FaleriaUtil?.getWeightText({weight: it}) ?? \`\${it} lb.\`, // FaleriaTools\n`,
+	},
+	{
+		name: "Weights: labels of the filter follow the unit",
+		files: ["js/filter-items.js"],
+		anchor: `\t\tthis._weightFilter = FilterCommon.getWeightFilter({maxLbs: 100});\n`,
+		position: "after",
+		text: `\t\tglobalThis.FaleriaUtil?.setWeightFilter(this._weightFilter); // FaleriaTools\n`,
+	},
+	{
+		name: "Weights: list of mundane items",
+		files: ["js/items/items-listrow.js"],
+		anchor: `\t\teleWeight.textContent = item._l_weight;\n\n`,
+		position: "replace",
+		text: `\t\teleWeight.textContent = item._l_weight;\n\t\tglobalThis.FaleriaUtil?.showWeight(eleWeight, item); // FaleriaTools\n\n`,
+	},
+	{
+		name: "Weights: list of magic items",
+		files: ["js/items/items-listrow.js"],
+		anchor: `\t\teleWeight.textContent = item._l_weight;\n\t\teleAttunement`,
+		position: "replace",
+		text: `\t\teleWeight.textContent = item._l_weight;\n\t\tglobalThis.FaleriaUtil?.showWeight(eleWeight, item); // FaleriaTools\n\t\teleAttunement`,
+	},
+	{
+		name: "Weights: pinned items",
+		files: ["js/items.js"],
+		anchor: `\t\tconst listItem = new ListItem({\n\t\t\tid: hash,\n`,
+		position: "before",
+		text: `\t\tglobalThis.FaleriaUtil?.showWeight(ele.querySelector("a").children[1], item); // FaleriaTools\n`,
+	},
+	{
+		name: "Weights: total of the pinned items",
+		files: ["js/items.js"],
+		anchor: `\t\tthis._totalWeight.vee.txt(Parser.itemWeightToFull({weight}, true));\n`,
+		position: "after",
+		text: `\t\tglobalThis.FaleriaUtil?.showWeight(this._totalWeight, {weight}); // FaleriaTools\n`,
+	},
+	{
+		name: "Weights: lb/kg buttons on the items page",
+		files: ["js/items.js"],
+		anchor: `\t_pOnLoad_initVisibleItemsDisplay () {\n`,
+		position: "after",
+		text: `\t\tglobalThis.FaleriaUtil?.addWeightSwitches(); // FaleriaTools\n`,
 	},
 	// endregion
 

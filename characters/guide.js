@@ -21,6 +21,7 @@ const PARTS = [
 	["Items", [
 		"\"Add items\" finds every item of the books, and lets you make your own. Drag an item onto a place to wear it. On a phone, hold it for a moment first.",
 		"Only what you wear counts for your numbers. If it needs attunement, attune to it as well.",
+		"Weights are in lb or kg: switch above the inventory, or tap the weight of an item.",
 	]],
 	["Level up", [
 		"\"Level up\" below your name shows only what is new. If it was a mistake, take the level back in the ···\u00a0menu. What you chose comes back when you level up again.",

@@ -862,6 +862,7 @@ Parser.getDisplayCurrency = function (currency, {isDisplayEmpty = false, styleHi
 };
 
 Parser.itemWeightToFull = function (item, isShortForm) {
+	if (item.weight && globalThis.FaleriaUtil) return globalThis.FaleriaUtil.getWeightText(item); // FaleriaTools
 	if (item.weight) {
 		// Handle pure integers
 		if (Math.round(item.weight) === item.weight) return `${item.weight} lb.${(item.weightNote ? ` ${item.weightNote}` : "")}`;

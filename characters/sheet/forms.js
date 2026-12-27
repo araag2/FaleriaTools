@@ -1,14 +1,19 @@
 import {ALL_TARGETS, CONDITIONS, describeAmount, readAmount} from "../model/bonuses.js";
 import {entriesToText, textToEntries} from "../../tools/shared/text.js";
-import {h, icon, iconButton, labelled} from "../../tools/shared/dom.js";
+import {h, icon, iconButton, labelled, weightBoxes} from "../../tools/shared/dom.js";
 
 /** Fields that change the character while they are filled in: `set(character, value)`. */
 
+const readNumber = txt => /^\s*-?\d+([.,]\d+)?\s*$/.test(txt) ? Number(txt.replace(",", ".")) : null;
+
 /** `number` gives a number, or null if the field is empty or can't be read. */
 export function textField (session, key, label, value, set, {number = false, ...props} = {}) {
-	const read = txt => !number ? txt : /^\s*-?\d+([.,]\d+)?\s*$/.test(txt) ? Number(txt.replace(",", ".")) : null;
+	const read = number ? readNumber : txt => txt;
 	return labelled(label, h("input", {"type": "text", "value": value ?? "", "data-key": key, "inputMode": number ? "decimal" : "text", ...props, "oninput": evt => session.change(it => set(it, read(evt.target.value)), {key})}));
 }
+
+/** A weight in pounds, or null, that can be typed in lb or kg. */
+export const weightField = (session, key, label, value, set) => h("div", {class: "field"}, h("span", {class: "label"}, label), weightBoxes(`${value ?? ""}`, txt => session.change(it => set(it, readNumber(txt)), {key}), {key}));
 
 /** Several lines, without a label next to them. */
 export const areaOf = (session, key, label, value, set, props = {}) => h("textarea", {"value": value ?? "", "ariaLabel": label, "data-key": key, "rows": 4, ...props, "oninput": evt => session.change(it => set(it, evt.target.value), {key})});
