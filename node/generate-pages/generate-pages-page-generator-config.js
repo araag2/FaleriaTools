@@ -5,6 +5,7 @@ import {PageGeneratorGeneric} from "./generate-pages-page-generator.js";
 import {PAGE_GENERATORS_TABLEPAGE} from "./generate-pages-page-generator-config-tablepage.js";
 import {PAGE_GENERATORS_MANAGER} from "./generate-pages-page-generator-config-manager.js";
 import {PAGE_GENERATORS_SEO_INDEX} from "./generate-pages-page-generator-config-seo.js";
+import {PAGE_GENERATORS_FALERIA} from "./generate-pages-page-generator-config-faleria.js"; // FaleriaTools
 
 class _PageGeneratorMaps extends PageGeneratorGeneric {
 	_filename = "page/template-page-maps.hbs";
@@ -392,6 +393,7 @@ export const PAGE_GENERATORS = 	[
 	...PAGE_GENERATORS_TABLEPAGE,
 	...PAGE_GENERATORS_MANAGER,
 	...PAGE_GENERATORS_SEO_INDEX,
+	...PAGE_GENERATORS_FALERIA, // FaleriaTools
 
 	new _PageGeneratorMaps(),
 	new _PageGeneratorDmscreen(),

@@ -162,6 +162,43 @@ test("Aspiration: playable at level 0, and what is left of it later", () => {
 	assert.ok(sheet.features.some(it => it.name === "From Whence You Came") && !sheet.features.some(it => it.name === "Young Blood"));
 });
 
+test("the items of the custom books are there, like the official ones", async () => {
+	const {item = [], baseitem = []} = await globalThis.BrewUtil2.pGetBrewProcessed();
+	const missing = [...item, ...baseitem].filter(it => !books.get("item", `${it.name}|${it.source}`));
+	assert.deepEqual(missing.map(it => it.name), []);
+	assert.ok(item.length);
+});
+
+test("Aspiration: armor and weapons at level 0, and the classes it levels up to", () => {
+	const base = books.get("aspiration", "Young Adventurer|TEST");
+	const {aspiration} = base.foundryFlags.faleria;
+	const before = {...aspiration};
+	Object.assign(aspiration, {armorProficiencies: [{light: true}], weaponProficiencies: [{"longsword|phb": true}], levelsUpTo: ["Bard|PHB", "Cleric|PHB"]});
+	try {
+		const character = make({aspiration: "Young Adventurer|TEST"});
+		const proficiencies = () => sheetOf(character).grants.filter(it => ["armor", "weapon"].includes(it.kind)).map(it => `${it.kind} ${it.name}`);
+		const warnings = () => sheetOf(character).warnings.filter(it => it.step === "class").map(it => it.text);
+		assert.deepEqual([proficiencies(), warnings()], [["armor light", "weapon longsword"], []]);
+		character.levels = [{class: "Wizard|PHB"}];
+		assert.ok(!proficiencies().includes("armor light"), "only until level 1");
+		assert.deepEqual(warnings(), ["Young Adventurer levels up to Bard, Cleric."]);
+		character.levels = [{class: "bard|phb"}];
+		assert.deepEqual(warnings(), []);
+	} finally {
+		for (const key of Object.keys(aspiration)) delete aspiration[key];
+		Object.assign(aspiration, before);
+	}
+});
+
+test("armor says itself how much Dexterity counts", () => {
+	const ac = (dex, item) => sheetOf(make({scores: [10, dex, 10, 10, 10, 10], items: [{...worn("leather armor|phb"), ...item}]})).ac.value;
+	assert.deepEqual([ac(18), ac(18, {dexterityMax: null}), ac(18, {dexterityMax: 0}), ac(18, {dexterityMax: 1})], [15, 15, 11, 12]);
+	assert.deepEqual([ac(6), ac(6, {dexterityMax: 0})], [9, 11], "a low Dexterity doesn't count either");
+	const medium = {type: "MA", ac: 14};
+	assert.deepEqual([ac(18, medium), ac(18, {...medium, dexterityMax: null}), ac(18, {...medium, dexterityMax: 0})], [16, 18, 14]);
+	assert.deepEqual([ac(18, {type: "HA", ac: 16}), ac(18, {type: "HA", ac: 16, dexterityMax: 2})], [16, 18]);
+});
+
 test("level 0 without an Aspiration, and an empty character", () => {
 	const sheet = sheetOf(newCharacter());
 	assert.deepEqual([sheet.title, sheet.hp.value, sheet.ac.value], ["Level 0", -1, 9]);

@@ -8,6 +8,7 @@ import {entriesToText, hasOnly, isObject, textToEntries} from "../shared/text.js
  *  - `write` puts a changed value into the entry, and throws a FormError if it isn't valid.
  * Values are text (also for numbers), booleans, lists, or an object for a group of inputs that belong together.
  * `keys` are the keys of the entry it uses, if that isn't just its id.
+ * `follows: {id, get(values)}` is for a value that depends on another field: it changes along with that one, and is stored along with it.
  * `isShown(values)` says when a field, or a part of a group, is of use: others are hidden, but keep what they hold.
  */
 
@@ -232,9 +233,10 @@ export class Form {
 	/** The edited entry. `isWriteAll` also writes unchanged values, to test that this makes no difference. */
 	dump ({isWriteAll = false} = {}) {
 		const out = clone(this.orig);
+		const isChanged = id => !isSame(this.values[id], this.loaded[id]);
 		for (const it of this.fields) {
 			const val = this.values[it.id];
-			if (val === CUSTOM || (!isWriteAll && isSame(val, this.loaded[it.id]))) continue;
+			if (val === CUSTOM || !(isWriteAll || isChanged(it.id) || (it.follows && isChanged(it.follows.id)))) continue;
 			it.write(out, val, this.orig);
 		}
 		// A key that was stored as null stays so

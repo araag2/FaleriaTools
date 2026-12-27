@@ -35,6 +35,9 @@ globalThis.FaleriaUtil = class {
 	static _weightCells = new Map();
 	static _weightFilter = null;
 
+	static _PAGE_ASPIRATIONS = "aspirations.html";
+	static _CAT_ID_ASPIRATION = 1001; // of the search; far from upstream's own, which count up from 1
+
 	/** Load the config once. Safe to call many times; never throws. */
 	static pInit () {
 		return (this._pInit ||= this._pInit_());
@@ -51,6 +54,7 @@ globalThis.FaleriaUtil = class {
 			this._disabledEntries = (config.disabledEntries || []).filter(it => it?.category && it?.source);
 			this._sourceColors = this._getValidColors(config.sourceColors);
 			this._doApplySourceColors();
+			this._doAlignParagraphs();
 		} catch (e) {
 			// Report without breaking page load (same pattern as upstream code)
 			setTimeout(() => { throw new Error(`Failed to load "${this._CONFIG_PATH}"; continuing without it. ${e.message}`); });
@@ -97,6 +101,19 @@ globalThis.FaleriaUtil = class {
 		});
 		if (!rules.length) return;
 		this._addStyle("source-colors", `@layer vetools {\n${rules.join("\n")}\n}`);
+	}
+
+	/**
+	 * Under an inline name ("Darkvision. ..."), the site indents each paragraph after the first. In the custom books they line up,
+	 * and the writer decides: an indented one starts with an em space (`tools/shared/text.js`).
+	 */
+	static _doAlignParagraphs () {
+		if (typeof document === "undefined" || !this._faleriaSources.size) return;
+		const selectors = [...this._faleriaSources].flatMap(source => {
+			const ofSource = `[data-source="${source.replace(/["\\]/g, "\\$&")}" i]`;
+			return [ofSource, `table:has(th${ofSource})`];
+		});
+		this._addStyle("paragraphs", `${selectors.join(",\n")} { --w-text-indent-inline-p: 0; }`);
 	}
 
 	static _addStyle (name, css) {
@@ -221,7 +238,64 @@ globalThis.FaleriaUtil = class {
 		});
 	}
 	// endregion
+
+	// region Aspirations: stored as character creation options, with a page of their own (`js/aspirations.js`)
+	static isAspiration (ent) { return [ent?.optionType].flat().includes("Aspiration"); }
+
+	/** What the site has to know about the page, for its links, search and pinned lists. */
+	static initAspirations () {
+		const page = this._PAGE_ASPIRATIONS;
+		const id = this._CAT_ID_ASPIRATION;
+		UrlUtil.URL_TO_HASH_BUILDER[page] = UrlUtil.URL_TO_HASH_BUILDER["charoption"];
+		UrlUtil.PG_TO_NAME[page] = "Aspirations";
+		UrlUtil.SUBLIST_PAGES[page] = true;
+		UrlUtil.CAT_TO_PAGE[id] = page;
+		UrlUtil.CAT_TO_HOVER_PAGE[id] = UrlUtil.PG_CHAR_CREATION_OPTIONS;
+		Parser.CAT_ID_TO_FULL[id] = "Aspiration";
+		Parser.CAT_ID_TO_PROP[id] = "charoption";
+	}
+
+	/** Aspirations under a category of their own in the search. */
+	static getIndexables (IndexableFile) {
+		return [new IndexableFile({
+			category: this._CAT_ID_ASPIRATION,
+			file: "charcreationoptions.json",
+			listProp: "charoption",
+			baseUrl: this._PAGE_ASPIRATIONS,
+			isHover: true,
+			include: ent => this.isAspiration(ent),
+		})];
+	}
+
+	/** The data of the page with the other character creation options. A link to an Aspiration there leads to its own page. */
+	static withoutAspirations (data) {
+		const hashes = new Set((data.charoption || []).filter(ent => this.isAspiration(ent)).map(ent => UrlUtil.URL_TO_HASH_BUILDER["charoption"](ent)));
+		const doRedirect = () => {
+			if (hashes.has(window.location.hash.slice(1).split(",")[0].toLowerCase())) window.location.replace(`${this._PAGE_ASPIRATIONS}${window.location.hash}`);
+		};
+		window.addEventListener("hashchange", doRedirect);
+		doRedirect();
+		return {...data, charoption: (data.charoption || []).filter(ent => !this.isAspiration(ent))};
+	}
+	// endregion
+
+	// region Schools of magic of Faleria, next to those of the books. The editor and the character app list them too (`tools/shared/symbols.js`)
+	static _SCHOOLS = [{abv: "S", full: "Soulamancy", short: "Soul.", color: "#e06c00"}];
+
+	static initSchools () {
+		this._SCHOOLS.forEach(({abv, full, short}) => {
+			Parser.SKL_ABVS.push(abv);
+			Parser.SP_SCHOOL_ABV_TO_FULL[abv] = full;
+			Parser.SP_SCHOOL_ABV_TO_SHORT[abv] = short;
+			Parser.SP_SCHOOL_ABV_TO_CSS_CLASS[abv] = `ve-sp__school--${abv.toLowerCase()}`;
+		});
+		if (typeof document !== "undefined") this._addStyle("schools", this._SCHOOLS.map(({abv, color}) => `.${Parser.SP_SCHOOL_ABV_TO_CSS_CLASS[abv]} { color: ${color}; }`).join("\n"));
+	}
+	// endregion
 };
+
+globalThis.FaleriaUtil.initSchools();
+globalThis.FaleriaUtil.initAspirations();
 
 if (typeof window !== "undefined") {
 	// Start loading immediately, so the config is (almost always) ready before any filters are built

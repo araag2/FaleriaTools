@@ -2,8 +2,9 @@ import {Total, calculate} from "./bonuses.js";
 import {activationOf} from "./activation.js";
 import {classesOf} from "./character.js";
 import {Reader, isRaging} from "./choices.js";
-import {MAX_ATTUNED, RECHARGES, bonusesOf, isActive, isArmor, isShield, isWeapon, kindOf, matchesWeapon, readStartingEquipment, typeOf, weightOf} from "./equipment.js";
+import {MAX_ATTUNED, RECHARGES, bonusesOf, dexterityLimit, isActive, isArmor, isShield, isWeapon, kindOf, matchesWeapon, readStartingEquipment, typeOf, weightOf} from "./equipment.js";
 import {addMarks, readMarks} from "./marks.js";
+import {canBecome, describeLevelsUpTo} from "./levels.js";
 import {attacksOf, extrasFor, getAttacks} from "./attacks.js";
 import {formOf, readForm, speedsOf} from "./shape.js";
 import {ABILITIES, ABILITY_NAMES, POINTS, SKILLS, averageOf, describeRequirements, isBonusComplete, isStandardArray, modifier, pointsSpent, proficiencyBonus, requirementsOf, sentence} from "./rules.js";
@@ -175,8 +176,9 @@ export function build (character, books) {
 	sheet.hp = override(addBonuses(hp, "hp"), character.changes["number/hp"]);
 
 	const dex = sheet.abilities.dex.mod;
+	const dexLimit = armor ? dexterityLimit(armor) : 0;
 	const options = form ? [new Total([form.name, form.ac])] : armor
-		? [new Total([armor.name, armor.ac], ["Dexterity", {LA: dex, MA: Math.min(dex, most("ac.medium", null, armor.dexterityMax ?? 2))}[typeOf(armor)] ?? 0])]
+		? [new Total([armor.name, armor.ac], ["Dexterity", dexLimit && Math.min(dex, typeOf(armor) === "MA" ? most("ac.medium", null, dexLimit) : dexLimit)])]
 		: [new Total(["Base", 10], ["Dexterity", dex]), ...bonusesTo("ac.base").map(([from, value]) => new Total([from, value]))];
 	const ac = options.reduce((best, it) => it.value > best.value ? it : best);
 	if (shield) ac.add(shield.name, shield.ac ?? 2);
@@ -341,5 +343,7 @@ function getWarnings (character, reader, sheet) {
 			out.push({step: "class", text: `Multiclassing with ${ent.name} needs ${describeRequirements(ent)}.`});
 		}
 	}
+	const first = reader.classes.find(it => it.isFirst);
+	if (first && !canBecome(reader.aspiration, first.ref)) out.push({step: "class", text: describeLevelsUpTo(reader.aspiration)});
 	return out;
 }

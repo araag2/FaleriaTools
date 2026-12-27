@@ -5,7 +5,7 @@ import {drawSpellList} from "./spell-lists.js";
 import {h, icon, iconButton, menuButton, pAskText, pTell, suggest, weightBoxes} from "../shared/dom.js";
 import {pPickBlocks, pPickEntries} from "./pickers.js";
 import {pSavePicture} from "./store.js";
-import {pictureEntry, pictureUrl, withoutTags} from "../shared/text.js";
+import {INDENT, pictureEntry, pictureUrl, withoutTags} from "../shared/text.js";
 import {colored, symbol} from "../shared/symbols.js";
 
 /**
@@ -32,6 +32,7 @@ const FORMATS = [
 	["Italic", "{@i text}"],
 	["Bullet list", "\n- First item\n- Second item\n"],
 	["Heading", "\n## Heading\n"],
+	["Indented paragraph", `\n\n${INDENT}`],
 ];
 const LINKS = [["a condition", ["condition", "disease", "status"]], ["a spell", ["spell"]], ["an item", ["item", "baseitem", "itemGroup"]], ["a creature", ["monster"]], ["something else", null]];
 
@@ -261,7 +262,7 @@ const widgets = {
 		return h("div", {class: "entries"},
 			area,
 			h("div", {class: "entries-bar"},
-				h("span", {class: "hint"}, "Blank line: new paragraph · \"- \": bullet · \"## \": heading"),
+				h("span", {class: "hint"}, "Blank line: new paragraph · Spaces before it: indented · \"- \": bullet · \"## \": heading"),
 				menuButton([icon("link"), "Link"], () => LINKS.map(([label, props]) => [`To ${label}...`, () => pLink(props)]), {class: "text-button"}),
 				menuButton(["Insert", icon("down")], () => [
 					...toItems(SNIPPETS),
@@ -488,12 +489,14 @@ export function drawForm (ctx, onChange) {
 	const {type, form} = ctx;
 	const shown = watchShown();
 	const notes = [];
+	const followers = [];
 	const update = () => {
 		shown.update(form.values);
 		notes.forEach(it => it());
 	};
 	const set = id => val => {
 		form.values[id] = val;
+		followers.forEach(it => it(id));
 		onChange(id);
 		update();
 	};
@@ -528,9 +531,19 @@ export function drawForm (ctx, onChange) {
 		// The inputs that aren't a single one can't be in a label, and some say themselves what they are
 		const tag = isKept || !["text", "number", "choice", "combo"].includes(it.widget) ? "div" : "label";
 		const hasLabel = it.label && (isKept || (it.isLabelled ?? !["group", "check"].includes(it.widget)));
+		let input = drawInput(it);
+		if (it.follows) {
+			followers.push(id => {
+				if (id !== it.follows.id) return;
+				form.values[it.id] = it.follows.get(form.values);
+				const next = drawInput(it);
+				input.replaceWith(next);
+				input = next;
+			});
+		}
 		return shown.add(h(tag, {class: `field${it.isWide || it.widget === "entries" ? " is-wide" : ""}`},
 			hasLabel && h("span", {class: "label"}, it.label),
-			drawInput(it),
+			input,
 			it.hint && ["group", "picture", "entries"].includes(it.widget) && h("span", {class: "hint"}, it.hint),
 			it.pNote && drawNote(it),
 		), it);

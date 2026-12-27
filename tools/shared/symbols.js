@@ -77,6 +77,7 @@ const SYMBOLS = {
 		evocation: ["burst", 28, 0.16],
 		illusion: ["ghost", 300, 0.13],
 		necromancy: ["skull", 145, 0.12],
+		soulamancy: ["hand-holding-magic", 185, 0.11],
 		transmutation: ["arrows-rotate", 82, 0.12],
 	},
 	/** What it takes to use something in combat, each with a shape of its own. */

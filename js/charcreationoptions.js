@@ -67,6 +67,12 @@ class CharCreationOptionsPage extends ListPage {
 		});
 	}
 
+	// FaleriaTools
+	async _pOnLoad_pGetData () {
+		const data = await super._pOnLoad_pGetData();
+		return globalThis.FaleriaUtil?.withoutAspirations(data) ?? data;
+	}
+
 	getListItem (it, itI, isExcluded, hash) {
 		this._pageFilter.mutateAndAddToFilters(it, isExcluded);
 

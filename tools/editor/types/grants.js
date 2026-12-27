@@ -104,16 +104,19 @@ const grants = (id, label, options, any = []) => {
 	});
 };
 
-export const languages = () => grants("languageProficiencies", "Languages", [...LANGUAGES, ["other", "One other language"]], [
-	["anyStandard", "standard language", "standard languages"],
-	["any", "language", "languages"],
-]);
-export const tools = () => grants("toolProficiencies", "Tools", [...TOOLS, ["musical instrument", "Musical instrument"], ["gaming set", "Gaming set"]], [
+/** What can be left to the player, as [key, singular, plural]. */
+export const ANY_TOOLS = [
 	["any", "tool", "tools"],
 	["anyArtisansTool", "artisan's tool", "artisan's tools"],
 	["anyMusicalInstrument", "musical instrument", "musical instruments"],
 	["anyGamingSet", "gaming set", "gaming sets"],
+];
+
+export const languages = () => grants("languageProficiencies", "Languages", [...LANGUAGES, ["other", "One other language"]], [
+	["anyStandard", "standard language", "standard languages"],
+	["any", "language", "languages"],
 ]);
+export const tools = () => grants("toolProficiencies", "Tools", [...TOOLS, ["musical instrument", "Musical instrument"], ["gaming set", "Gaming set"]], ANY_TOOLS);
 export const weapons = () => grants("weaponProficiencies", "Weapons", WEAPONS);
 export const armors = () => grants("armorProficiencies", "Armor", ARMORS);
 

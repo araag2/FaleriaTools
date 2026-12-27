@@ -88,6 +88,7 @@ class NavBar {
 		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "characters/", aText: "Character Creator & Sheet"}); // FaleriaTools
 		this._addElement_divider({keyPath: [NavBar._CAT_PLAYER]}); // FaleriaTools
 		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "classes.html", aText: "Classes"});
+		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "aspirations.html", aText: "Classes - Aspirations"}); // FaleriaTools
 		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "backgrounds.html", aText: "Backgrounds"});
 		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "feats.html", aText: "Feats"});
 		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "races.html", aText: "Mortal Types"});

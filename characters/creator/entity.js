@@ -11,12 +11,15 @@ const FEW = 10; // options that need no search
 /**
  * A list to pick one from, with the one that is picked next to it. On a phone the list makes way for it.
  * `intro(ent)` comes right below its name, and `draw(ent)` below its facts. `isOption` leaves some of them out.
+ * With `first`, {is(ent), text, all}, only some are listed, and the button `all` adds the others: nothing is blocked.
  */
-export function drawPicker (session, {kind, current, pick, intro = () => null, draw, isOption = () => true, empty}) {
+export function drawPicker (session, {kind, current, pick, intro = () => null, draw, isOption = () => true, first = null, empty}) {
 	const {books, ui} = session;
-	const options = books.list(kind).filter(isOption);
+	const state = ui[`pick/${kind}`] ??= {search: "", isBrowsing: false, showsAll: false};
+	const all = books.list(kind).filter(isOption);
+	const some = first ? all.filter(first.is) : [];
+	const options = some.length && !state.showsAll ? some : all;
 	const ent = books.get(kind, current);
-	const state = ui[`pick/${kind}`] ??= {search: "", isBrowsing: false};
 	if (!options.length && !ent) return h("p", {class: "note"}, empty);
 
 	const rows = options.map(it => h("button", {type: "button", class: "entity-row", ariaPressed: `${it === ent}`, "data-key": `${kind}/${refOf(it)}`, onclick: () => { state.isBrowsing = false; pick(it === ent ? current : refOf(it)); }}, h("span", {}, it.name), h("small", {title: bookName(it.source)}, bookShort(it.source))));
@@ -28,7 +31,14 @@ export function drawPicker (session, {kind, current, pick, intro = () => null, d
 	if (state.search) filter(state.search);
 
 	return h("div", {class: `entity ${ent && !state.isBrowsing ? "has-pick" : ""}`},
-		h("div", {class: "entity-list"}, search, h("div", {"class": "entity-rows", "data-scroll": kind}, rows)),
+		h("div", {class: "entity-list"},
+			!!some.length && h("div", {class: "entity-first"},
+				h("p", {class: "hint"}, first.text),
+				h("button", {"type": "button", "class": "text-button", "data-key": `${kind}/all`, "onclick": () => { state.showsAll = !state.showsAll; session.show(); }}, state.showsAll ? "Show only those" : first.all),
+			),
+			search,
+			h("div", {"class": "entity-rows", "data-scroll": kind}, rows),
+		),
 		h("div", {class: "entity-details"}, ent
 			? [
 				h("header", {class: "entity-head"},

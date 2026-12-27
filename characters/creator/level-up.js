@@ -1,5 +1,5 @@
 import {MAX_LEVEL, changeClass, compareSheets, levelDown, levelUp, nextLevels} from "../model/levels.js";
-import {drawFeature, hitPointInput} from "./class.js";
+import {drawFeature, firstClasses, hitPointInput} from "./class.js";
 import {h, icon, iconButton} from "../../tools/shared/dom.js";
 import {averageOf, describeRequirements} from "../model/rules.js";
 import {drawChoice} from "./choice.js";
@@ -62,6 +62,7 @@ function drawClasses (session, state) {
 			drawPicker(session, {
 				kind: "class",
 				current: state.candidate ?? null,
+				first: next.length ? null : firstClasses(session),
 				isOption: it => !next.some(({ref}) => ref === `${it.name}|${it.source}`),
 				pick: ref => { state.candidate = ref; session.show(); },
 				intro: ent => {

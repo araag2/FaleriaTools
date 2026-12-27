@@ -32,6 +32,7 @@ Dropdowns take your own values too: type anything that isn't in the list. If the
 ### Writing text
 
 - Leave an empty line between paragraphs. Start a line with `- ` for a bullet, or `## ` for a heading.
+- Paragraphs line up on the left. For one that starts further in, put a few spaces before it, or use **Insert → Indented paragraph**.
 - **Link** adds a link to any spell, creature, item or condition. You pick it from a list.
 - **Insert** adds dice, attacks, damage, pictures and more.
 
@@ -39,6 +40,8 @@ Dropdowns take your own values too: type anything that isn't in the list. If the
 
 - **Creatures:** under its traits and actions, **From another creature...** copies them from any creature there is. **Spell list...** makes spellcasting: pick spells, and set how often each one can be cast.
 - **Creatures based on another:** when you copy a creature, you can keep it based on the original. Only your changes are stored, and later changes to the original show up in yours too.
+- **Armor:** **Dexterity modifier** says whether it is added to the armor class. New light armor starts at "Not added".
+- **Aspirations:** **Levels up to** names the classes a character can take at level 1. Leave it empty for any class.
 - **Items:** **Stronger versions** adds a +1, +2 or +3 version as an item of its own. When you change the original, the editor asks whether to update them.
 - **Weight:** type it in lb or in kg, and the other box follows. The books store pounds, and everyone can switch what the site and the character app show.
 - **Item properties:** make your own under **New → Something else → Item property**, then pick it on a weapon.

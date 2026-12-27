@@ -20,7 +20,7 @@ function* allRules () {
 		const names = namesIn(books.subclass(ref, sub)?.subclassFeatures.flat());
 		for (const [name, rule] of Object.entries(rules)) yield [key, name, rule, names];
 	}
-	const everywhere = books.list("class").flatMap(it => [it.classFeatures, ...books.subclasses(`${it.name}|${it.source}`).map(sub => sub.subclassFeatures)]).flatMap(it => namesIn(it.flat()));
+	const everywhere = books.list("class", {isWithHidden: true}).flatMap(it => [it.classFeatures, ...books.subclasses(`${it.name}|${it.source}`).map(sub => sub.subclassFeatures)]).flatMap(it => namesIn(it.flat()));
 	for (const [key, rule] of Object.entries(featureRules.option)) yield ["option", key.split("/")[1], rule, everywhere];
 	for (const kind of ["feat", "optionalfeature"]) for (const [ref, rule] of Object.entries(featureRules[kind])) yield [kind, ref, rule, [books.get(kind, ref) && ref, ...namesIn(books.get(kind, ref))]];
 }
@@ -28,7 +28,9 @@ const SPARE = /^(Interception|Superior Technique|Thrown Weapon Fighting|Unarmed 
 
 test("every rule is for something in the books", () => {
 	const wrong = [];
+	const isHidden = where => /^[^/]+\|\w+$/.test(where) && !books.list("class").some(it => `${it.name}|${it.source}` === where);
 	for (const [where, name, rule, names] of allRules()) {
+		if (isHidden(where) && !names.includes(name)) continue; // the site hides the class, and with it what other books add to it
 		// Fighting styles and maneuvers are written once for all books, and not every book has all of them
 		if (!names.includes(name) && !((where === "option" || where === "feat" || where === "optionalfeature") && SPARE.test(name))) wrong.push(`${where}: ${name}`);
 		for (const part of Array.isArray(rule.parts) ? rule.parts : Object.keys(rule.parts ?? {})) if (!names.includes(part)) wrong.push(`${where}: ${name} / ${part}`);

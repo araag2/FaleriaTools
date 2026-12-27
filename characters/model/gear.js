@@ -1,4 +1,4 @@
-import {DAMAGE_TYPES, bonusesOf, hasProperty, isActive, isArmor, isShield, isWeapon, typeOf, weightOf} from "./equipment.js";
+import {DAMAGE_TYPES, bonusesOf, dexterityLimit, hasProperty, isActive, isArmor, isShield, isWeapon, typeOf, weightOf} from "./equipment.js";
 import {ABILITY_NAMES, modifier} from "./rules.js";
 import {Total, calculate} from "./bonuses.js";
 import {placeItems} from "./slots.js";
@@ -11,8 +11,8 @@ const KNOWN = {"horseshoes of speed": [{to: "speed", value: 30}]};
 
 /** How much of its Dexterity counts in an armor. Barding is like the armor it is made after. */
 function dexIn (armor, dex, books) {
-	const type = typeOf(isArmor(armor) ? armor : books.get("item", armor.baseItem ?? "") ?? {});
-	return {LA: dex, MA: Math.min(dex, armor.dexterityMax ?? 2)}[type] ?? 0;
+	const limit = dexterityLimit(isArmor(armor) ? armor : books.get("item", armor.baseItem ?? "") ?? {});
+	return limit && Math.min(dex, limit);
 }
 
 /** {slots: {slot: [items]}, ac, speed, save, attacks, load: {weight, max}}, with `ac` and `speed` as totals and `save` what is added to every saving throw. */

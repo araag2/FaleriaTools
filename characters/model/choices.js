@@ -575,4 +575,4 @@ export function matchesFilter (spell, filter, books) {
 		}
 	});
 }
-export const SCHOOLS = {A: "Abjuration", C: "Conjuration", D: "Divination", E: "Enchantment", V: "Evocation", I: "Illusion", N: "Necromancy", T: "Transmutation"};
+export const SCHOOLS = {A: "Abjuration", C: "Conjuration", D: "Divination", E: "Enchantment", V: "Evocation", I: "Illusion", N: "Necromancy", S: "Soulamancy", T: "Transmutation"};

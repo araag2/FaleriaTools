@@ -1,4 +1,4 @@
-import {COINS, DAMAGE_TYPES, copyItem, isArmor, isShield, isWeapon, isWearable, ownItems, typeOf} from "../model/equipment.js";
+import {COINS, DAMAGE_TYPES, copyItem, dexterityLimit, isArmor, isShield, isWeapon, isWearable, ownItems, typeOf} from "../model/equipment.js";
 import {PLACES, SLOTS, canGoIn, equip, slotsFor, tackPlaceOf, unequip} from "../model/slots.js";
 import {addItem, changeItem, removeItem, setCoins} from "../model/play.js";
 import {areaField, bonusFields, checkField, entriesField, selectField, textField, weightField} from "./forms.js";
@@ -171,6 +171,7 @@ export function showItem (session, id, {isEditing = false} = {}) {
 const KINDS = [["", "Something else"], ["M", "Melee weapon"], ["R", "Ranged weapon"], ["LA", "Light armor"], ["MA", "Medium armor"], ["HA", "Heavy armor"], ["S", "Shield"], ["P", "Potion"], ["SC", "Scroll"], ["RG", "Ring"], ["WD", "Wand"]];
 const RARITIES = ["none", "common", "uncommon", "rare", "very rare", "legendary", "artifact"].map(it => [it, it === "none" ? "Not magical" : sentence(it)]);
 const PROPERTIES = [["F", "Finesse"], ["L", "Light"], ["H", "Heavy"], ["2H", "Two-handed"], ["V", "Versatile"], ["R", "Reach"], ["T", "Thrown"]];
+const DEXTERITY = [[0, "Not added"], [null, "Added"], ...[1, 2, 3, 4, 5].map(it => [it, `Added, up to +${it}`])];
 const RECHARGES = [["dawn", "At dawn"], ["restShort", "After a short rest"], ["restLong", "After a long rest"], [undefined, "Never by itself"]];
 
 function drawForm (session, item) {
@@ -188,6 +189,8 @@ function drawForm (session, item) {
 			it.type = val;
 			if (val === "M" || val === "R") Object.assign(it, {weaponCategory: it.weaponCategory ?? "simple", dmg1: it.dmg1 ?? "1d6", dmgType: it.dmgType ?? "S"});
 			else if (["LA", "MA", "HA", "S"].includes(val)) it.ac ??= {LA: 11, MA: 13, HA: 16, S: 2}[val];
+			if (val === "LA") it.dexterityMax = 0; // as in the editor: light armor of your own only gets the bonus if you want it to
+			else delete it.dexterityMax;
 		})),
 		weightField(session, "item/weight", "Weight", item.weight, put("weight")),
 		selectField(session, "item/rarity", "Rarity", RARITIES, item.rarity ?? "none", put("rarity")),
@@ -200,6 +203,7 @@ function drawForm (session, item) {
 			item.property?.some(it => letterOf(it) === "V") && text("dmg2", "Damage with two hands", {placeholder: "1d10"}),
 		],
 		(isArmor(item) || isShield(item)) && text("ac", "Armor class", {number: true}),
+		isArmor(item) && selectField(session, "item/dexterityMax", "Dexterity modifier", DEXTERITY, Number.isFinite(dexterityLimit(item)) ? dexterityLimit(item) : null, set((it, val) => { it.dexterityMax = val; })),
 		(isWeapon(item) || isArmor(item) || isShield(item)) && selectField(session, "item/bonus", "Magic bonus", [0, 1, 2, 3].map(it => [it, it ? `+${it}` : "None"]), bonus, set((it, val) => {
 			const key = isWeapon(it) ? "bonusWeapon" : "bonusAc";
 			if (val) it[key] = `+${val}`;

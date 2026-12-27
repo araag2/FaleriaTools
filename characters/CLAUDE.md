@@ -51,7 +51,7 @@ The books only describe in words what most features do. For official ones, `mode
 
 ## Good to know
 
-- **Faleria rules:** point buy (27) or the standard array, then +2/+1 or +1/+1/+1 on any stats. The ability bonuses of races and backgrounds and the origin feats of 2024 backgrounds are left out on purpose. A level 0 Aspiration gives its hit points, proficiencies and features only until level 1, and then a feat.
+- **Faleria rules:** point buy (27) or the standard array, then +2/+1 or +1/+1/+1 on any stats. The ability bonuses of races and backgrounds and the origin feats of 2024 backgrounds are left out on purpose. A level 0 Aspiration gives its hit points, proficiencies and features only until level 1, and then a feat. If it names the classes it levels up to (`levelsUpTo`), those come first in the list for level 1, and another one gives a warning. Armor adds Dexterity as its `dexterityMax` says: 0 is not at all, `null` is all of it, and without one its type decides (`dexterityLimit` in `model/equipment.js`).
 - Rules warn, they never block: the table decides.
 - **Equipment:** an item that is worn has `isWorn` and a `slot`. The books don't say where a wondrous item goes, so `slots.js` reads it from the name; the player can set it ("Worn on", `item.place`). Only what is worn counts, and if it needs attunement, only once attuned. Weapons that are held or at the ready are attacks; a light one in the off hand attacks with a bonus action.
 - **Levels** are the rows of `character.levels`, in the order they were taken; the first class gives the most. Taking a level back keeps what was picked for it.
@@ -115,4 +115,4 @@ The books only describe in words what most features do. For official ones, `mode
 
 For players: a practice fight, tours for spells, items and leveling up (only texts and `data-tour`), more help with building a character, and favorites on the Combat tab.
 
-A map for encounters: every fighter has a fixed id, a size and a picture, so it only adds where they are, and players would see it the way they see the order of turns. Linking the sheets of players to an encounter, over the same connection. A list of Aspirations, and online saving, which would go in `store.js`.
+A map for encounters: every fighter has a fixed id, a size and a picture, so it only adds where they are, and players would see it the way they see the order of turns. Linking the sheets of players to an encounter, over the same connection. Online saving, which would go in `store.js`.

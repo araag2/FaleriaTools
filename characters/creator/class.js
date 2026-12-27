@@ -1,4 +1,4 @@
-import {MAX_LEVEL, changeClass, rolledLevels, setClassLevel} from "../model/levels.js";
+import {MAX_LEVEL, canBecome, changeClass, describeLevelsUpTo, rolledLevels, setClassLevel} from "../model/levels.js";
 import {averageOf} from "../model/rules.js";
 import {foldable, segments} from "../view.js";
 import {h, icon, iconButton, toast} from "../../tools/shared/dom.js";
@@ -6,11 +6,17 @@ import {drawChoice} from "./choice.js";
 import {drawPicker} from "./entity.js";
 import {rollDice} from "../model/dice.js";
 import {toText} from "../texts.js";
-import {classesOf} from "../model/character.js";
+import {classesOf, refOf} from "../model/character.js";
 
 /** The class step: the classes with their levels, hit points, and level by level what there is to choose and what the character gets. */
 
 const isOfClass = (cls, id) => id === cls.id || !!id?.startsWith(`${cls.id}/`);
+
+/** The classes that an Aspiration levels up to, as `first` for the list of classes. */
+export function firstClasses ({sheet: {aspiration}}) {
+	if (!aspiration?.levelsUpTo?.length) return null;
+	return {is: it => canBecome(aspiration, refOf(it)), text: describeLevelsUpTo(aspiration), all: "Show all classes"};
+}
 
 export function drawClass (session) {
 	const {character, sheet, ui} = session;
@@ -34,6 +40,7 @@ export function drawClass (session) {
 		drawPicker(session, {
 			kind: "class",
 			current: ref,
+			first: at === 0 ? firstClasses(session) : null,
 			isOption: it => !all.some((other, i) => i !== at && other.ref === `${it.name}|${it.source}`),
 			pick: to => session.change(it => changeClass(it, ref, to)),
 			intro: () => drawLevelStepper(session, {ref, level, isOnly: all.length === 1}),

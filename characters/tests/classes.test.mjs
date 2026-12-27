@@ -8,13 +8,18 @@ import {refOf, subclassRef} from "../model/character.js";
  * Every class and subclass, from level 1 to 20, with the first option of every choice: nothing breaks, nothing is left
  * to choose, and nothing is shown as code. The numbers themselves are checked in build.test.mjs.
  */
+/**
+ * What may have nothing to choose from: the custom books are still being written, so a class of theirs can be without subclasses or spells,
+ * and the site hides the feats and weapons that some 2024 classes ask for.
+ */
+const MAY_BE_EMPTY = /^class\/[^/]+\|F\w+\/subclass$|\|XPHB\/(Epic Boon|Fighting Style|mastery)$|\/Spell Sniper\|PHB\/spells\/known\//;
 const RAW = /\{@|\[object|undefined|NaN|\|[A-Z]{2,}/;
 
 function check (character, what) {
 	const sheet = pickAll(character);
 	assert.deepEqual(sheet.missing, [], `${what}: entries that don't exist`);
-	const isOpen = sheet.choices.filter(it => it.missing);
-	assert.deepEqual(isOpen.map(it => `${it.id} (${it.picked.length}/${it.count})`), [], `${what}: choices without enough options`);
+	const open = sheet.choices.filter(it => it.missing && !(MAY_BE_EMPTY.test(it.id) && !it.options().length));
+	assert.deepEqual(open.map(it => `${it.id} (${it.picked.length}/${it.count})`), [], `${what}: choices without enough options`);
 	assert.equal(new Set(sheet.choices.map(it => it.id)).size, sheet.choices.length, `${what}: every choice has its own id`);
 	assert.equal(new Set(sheet.features.map(it => it.id)).size, sheet.features.length, `${what}: every feature has its own id`);
 	for (const it of sheet.choices) {

@@ -1,6 +1,7 @@
 // Entries (the site's nested text format) <-> the plain text shown in the editor:
 // paragraphs separated by a blank line, "- item" lines for a bullet list, "- **Name:** text" lines for a list of facts,
-// "## Name" for a named section, "![caption](url)" for a picture.
+// "## Name" for a named section, "![caption](url)" for a picture. A paragraph lines up with the one above it, unless it
+// starts with a tab or a few spaces: that is stored as an em space, which every page shows as an indent.
 
 const IMAGE_LINE = /^!\[([^\]\n]*)\]\(([^()\s]+)\)$/;
 
@@ -29,9 +30,12 @@ const FACT_LINE = /^\*\*([^*]+:)\*\* (.+)$/;
 const isFacts = ent => ent.style === FACTS_STYLE && hasOnly(ent, ["type", "style", "items"]) && ent.items?.length
 	&& ent.items.every(it => isObject(it) && hasOnly(it, ["type", "name", "entry"]) && it.type === "item" && isPlainText(it.entry) && FACT_LINE.test(`**${it.name}** ${it.entry}`));
 
+export const INDENT = "\u2003";
+const INDENTED = /^(?: {2,}|\t|\u2003)/;
+
 /** One paragraph, simple list or picture as text, else null. */
 function blockToText (ent) {
-	if (isPlainText(ent)) return ent;
+	if (isPlainText(typeof ent === "string" && ent.startsWith(INDENT) ? ent.slice(1) : ent)) return ent;
 	if (!isObject(ent)) return null;
 	if (ent.type === "list" && hasOnly(ent, ["type", "items"]) && ent.items?.length && ent.items.every(isPlainText)) return ent.items.map(it => `- ${it}`).join("\n");
 	if (ent.type === "list" && isFacts(ent)) return ent.items.map(it => `- **${it.name}** ${it.entry}`).join("\n");
@@ -59,8 +63,9 @@ export function entriesToText (entries) {
 export function textToEntries (text) {
 	const out = [];
 	let target = out;
-	for (const block of text.trim().split(/\n[ \t]*\n/)) {
-		let lines = block.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+	for (const block of text.split(/\n\s*\n/)) {
+		const rawLines = block.split(/\r?\n/).filter(line => line.trim());
+		let lines = rawLines.map(line => line.trim());
 		if (lines[0]?.startsWith("## ")) {
 			const section = {type: "entries", name: lines[0].slice(3).trim(), entries: []};
 			out.push(section);
@@ -79,7 +84,7 @@ export function textToEntries (text) {
 			}
 			const facts = items.map(it => FACT_LINE.exec(it));
 			target.push(facts.every(Boolean) ? {type: "list", style: FACTS_STYLE, items: facts.map(([, name, entry]) => ({type: "item", name, entry}))} : {type: "list", items});
-		} else target.push(lines.join(" "));
+		} else target.push(`${INDENTED.test(rawLines.at(-lines.length)) ? INDENT : ""}${lines.join(" ")}`);
 	}
 	return out;
 }

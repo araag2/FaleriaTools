@@ -30,7 +30,7 @@ function getClasses ({class: lists, classVariant: variants, subclass: subclasses
 
 // ----- Casting -----
 
-const SCHOOLS = [["A", "Abjuration"], ["C", "Conjuration"], ["D", "Divination"], ["E", "Enchantment"], ["V", "Evocation"], ["I", "Illusion"], ["N", "Necromancy"], ["T", "Transmutation"]];
+const SCHOOLS = [["A", "Abjuration"], ["C", "Conjuration"], ["D", "Divination"], ["E", "Enchantment"], ["V", "Evocation"], ["I", "Illusion"], ["N", "Necromancy"], ["S", "Soulamancy"], ["T", "Transmutation"]];
 const LEVELS = [[0, "Cantrip"], ...Array.from({length: 9}, (_, i) => [i + 1, `Level ${i + 1}`])];
 const levelOf = ({level}) => LEVELS.find(([it]) => it === level)?.[1] ?? "";
 

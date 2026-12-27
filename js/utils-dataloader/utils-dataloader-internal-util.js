@@ -7,7 +7,7 @@ export class DataLoaderInternalUtil {
 		};
 	}
 
-	static getCleanPage ({page}) { return page.toLowerCase(); }
+	static getCleanPage ({page}) { return page.toLowerCase().replace("aspirations.html", "charcreationoptions.html"); } // FaleriaTools
 	static getCleanSource ({source}) { return source.toLowerCase(); }
 	static getCleanHash ({hash}) { return hash.toLowerCase(); }
 

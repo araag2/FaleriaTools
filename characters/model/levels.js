@@ -27,6 +27,10 @@ export function changeClass ({levels}, from, to) {
 /** The rows with a hit die to roll: all but the first level, which gives the most. [{row, index}] */
 export const rolledLevels = ({levels}) => levels.map((row, index) => ({row, index})).slice(1);
 
+/** Whether a character with an Aspiration can take a class at level 1. One that doesn't name any can become everything. */
+export const canBecome = (aspiration, ref) => !aspiration?.levelsUpTo?.length || aspiration.levelsUpTo.some(it => it.toLowerCase() === ref.toLowerCase());
+export const describeLevelsUpTo = ({ent, levelsUpTo}) => `${ent.name} levels up to ${levelsUpTo.map(it => it.split("|")[0]).join(", ")}.`;
+
 /* ----- What a level brings ----- */
 
 /** The numbers of a sheet that levels change, by their name. */

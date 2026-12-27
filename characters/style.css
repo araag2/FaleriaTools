@@ -129,6 +129,7 @@ button.tile:hover { background: var(--input-hover); }
 
 .entity { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .entity-list { display: grid; gap: 8px; align-content: start; }
+.entity-first { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; }
 .entity-rows { display: grid; gap: 1px; align-content: start; }
 .entity-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 8px 12px; text-align: left; font-weight: 550; }
 .entity-row small { color: var(--muted); font-weight: 400; }

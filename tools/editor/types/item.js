@@ -99,9 +99,28 @@ const properties = field("property", "Properties", list(PROPERTY_OPTIONS, {mustP
 	moreOptions: database => database.getOwnRows().filter(it => it.type.prop === "itemProperty").map(({ent, source, name}) => [`${ent.abbreviation}|${source}`, `${name} (${source})`]),
 });
 
+const codeOf = values => String(values.kind === CUSTOM ? "" : values.kind).split("|")[0];
+
+/** How much of a Dexterity modifier the site adds to an armor that doesn't say: null is all of it, and 0 nothing. */
+const usualDexterity = ({type}) => {
+	const [code] = (type ?? "").split("|");
+	return code === "LA" ? null : code === "MA" ? 2 : 0;
+};
+const dexterityMax = choice([[0, "Not added"], [null, "Added"], ...[1, 2, 3, 4, 5].map(it => [it, `Added, up to +${it}`])]);
+/** New light armor only gets the bonus if the writer wants it to. */
+const dexterity = field("dexterityMax", "Dexterity modifier", dexterityMax, {
+	isShown: values => codeOf(values) !== "S",
+	follows: {id: "kind", get: values => codeOf(values) === "MA" ? 2 : 0},
+	read: ent => dexterityMax.read(ent.dexterityMax === undefined ? usualDexterity(ent) : ent.dexterityMax),
+	write: (out, val, orig) => {
+		const isOwn = "dexterityMax" in orig && orig.type === out.type;
+		if (val === usualDexterity(out) && !isOwn) delete out.dexterityMax;
+		else out.dexterityMax = val;
+	},
+});
+
 // ----- What to show -----
 
-const codeOf = values => String(values.kind === CUSTOM ? "" : values.kind).split("|")[0];
 const isAmmunition = values => ["A", "AF"].includes(codeOf(values));
 const isFilled = val => val === CUSTOM || (Array.isArray(val) ? val.length > 0 : !!val);
 const hasAny = (values, ids) => ids.some(id => isFilled(values[id]));
@@ -134,6 +153,7 @@ const sections = [
 	], {isShown: values => isWeapon(values) || isAmmunition(values) || isFilled(values.bonusWeapon)}),
 	section("Armor", [
 		field("ac", "Armor Class", integer),
+		dexterity,
 		field("strength", "Strength needed", text),
 		flag("stealth", "Disadvantage on Stealth"),
 	], {isShown: isArmor}),

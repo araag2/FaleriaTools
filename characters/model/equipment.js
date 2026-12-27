@@ -21,6 +21,11 @@ export function copyItem (ent, {count = 1, name} = {}) {
 
 export const typeOf = item => item.type?.split("|")[0] ?? "";
 export const isArmor = item => ["LA", "MA", "HA"].includes(typeOf(item));
+/** How much of a Dexterity modifier counts in an armor: all of it in light armor, up to 2 in medium armor, and nothing in heavy armor, unless the armor says otherwise. */
+export function dexterityLimit ({type, dexterityMax: own}) {
+	if (own !== undefined) return own ?? Infinity;
+	return {LA: Infinity, MA: 2}[typeOf({type})] ?? 0;
+}
 export const isShield = item => typeOf(item) === "S";
 export const isWeapon = item => ["M", "R"].includes(typeOf(item)) && !!(item.dmg1 || item.weaponCategory);
 export const hasProperty = (item, letter) => (item.property ?? []).some(it => (it.uid ?? it).split("|")[0] === letter);

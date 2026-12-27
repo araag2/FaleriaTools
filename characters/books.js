@@ -28,7 +28,7 @@ const LOADERS = {
 		Renderer.spell.populateBrewLookup(brew);
 		return [...await DataUtil.spell.pLoadAll(), ...brew.spell ?? []];
 	},
-	item: async () => (await Renderer.item.pBuildList()).filter(it => !it._isItemGroup),
+	item: async () => (await pLoadProp("item")).filter(it => !it._isItemGroup),
 };
 /** What most of the app needs. Spells and items are larger, and load when they are first needed. */
 const BASICS = ["class", "subclass", "race", "background", "feat", "optionalfeature", "aspiration", "language", "action"];

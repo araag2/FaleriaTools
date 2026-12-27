@@ -89,6 +89,27 @@ test("item", async () => {
 	assert.equal(edit("item", {...ent, type: "RG", wondrous: undefined}, {weight: "1"}).type, "RG");
 });
 
+test("armor: Dexterity is only added to new light armor if the writer wants it to, and nothing changes for what is there", async () => {
+	const ent = await pCreate("item");
+	const armor = {...ent, wondrous: undefined, type: "LA", ac: 11};
+	delete armor.wondrous;
+	const read = own => new Form(getType("item").fields, own).values.dexterityMax;
+	assert.deepEqual([read(armor), read({...armor, type: "MA|XPHB"}), read({...armor, type: "HA"}), read({...armor, dexterityMax: 0}), read({...armor, type: "MA", dexterityMax: null}), read({...armor, dexterityMax: 9})], [null, 2, 0, 0, null, CUSTOM]);
+
+	const made = values => { const {type, ac, dexterityMax} = edit("item", ent, {ac: "11", ...values}); return [type, ac, dexterityMax]; };
+	assert.deepEqual(made({kind: "LA"}), ["LA", 11, 0], "new light armor");
+	assert.deepEqual(made({kind: "LA", dexterityMax: null}), ["LA", 11, undefined]);
+	assert.deepEqual(made({kind: "LA", dexterityMax: 1}), ["LA", 11, 1]);
+	assert.deepEqual(made({kind: "MA", dexterityMax: 2}), ["MA", 11, undefined]);
+	assert.deepEqual(made({kind: "HA"}), ["HA", 11, undefined]);
+	assert.deepEqual(edit("item", armor, {ac: "12"}), {...armor, ac: 12}, "light armor that is there keeps its Dexterity");
+	assert.deepEqual(edit("item", armor, {dexterityMax: 0}), {...armor, dexterityMax: 0});
+	assert.deepEqual(edit("item", {...armor, dexterityMax: 0}, {kind: "RG|DMG"}), {...armor, type: "RG|DMG"}, "nothing is left of it on a ring");
+
+	const {follows} = getType("item").fields.find(it => it.id === "dexterityMax");
+	assert.deepEqual([follows.id, ...["LA", "MA|XPHB", "HA", "wondrous", CUSTOM].map(kind => follows.get({kind}))], ["kind", 0, 2, 0, 0, 0]);
+});
+
 test("item property: its name is also the heading of its text", async () => {
 	const ent = await pCreate("itemProperty");
 	check("itemProperty", ent, [
@@ -243,6 +264,34 @@ test("aspiration: its data for the character app, and the text written from that
 	checkMistakes("charoption", ent, [[{startingEquipment: {gold: "some"}}, /"Gold pieces" must be a number/]]);
 	const gift = edit("charoption", {name: "Gift", source: "Test", optionType: ["DG"], entries: ["Old."]}, {plain: "New."});
 	assert.deepEqual(gift, {name: "Gift", source: "Test", optionType: ["DG"], entries: ["New."]}, "the other kinds only have a text");
+});
+
+test("aspiration: proficiencies with armor, weapons and tools, and the classes it levels up to", async () => {
+	const ent = await pCreate("charoption");
+	const facts = it => Object.fromEntries(it.entries.find(entry => entry.type === "list").items.map(({name, entry}) => [name, entry]));
+	assert.ok(!("Armor:" in facts(ent)) && !ent.entries.some(it => it.name === "Levels Up To"), "only what there is");
+	const out = edit("charoption", ent, {
+		armorProficiencies: ["light", "shield"],
+		weaponProficiencies: ["simple", "longsword|phb"],
+		toolProficiencies: ["smith's tools", {anyGamingSet: 1}, {any: 2}],
+		levelsUpTo: ["Fighter|FBG", "Ranger|FBG"],
+		feats: ["Alert|PHB"],
+	});
+	const {aspiration} = out.foundryFlags.faleria;
+	assert.deepEqual([aspiration.armorProficiencies, aspiration.weaponProficiencies, aspiration.levelsUpTo], [[{light: true, shield: true}], [{"simple": true, "longsword|phb": true}], ["Fighter|FBG", "Ranger|FBG"]]);
+	const {"Armor:": armor, "Weapons:": weapons, "Tools:": tools} = facts(out);
+	assert.deepEqual([armor, weapons, tools], ["Light armor, Shields", "Simple weapons, {@item longsword|phb}", "Smith's tools, 1 gaming set of your choice, 2 tools of your choice"]);
+	const levelsUpTo = () => out.entries.find(it => it.name === "Levels Up To").entries[0];
+	assert.equal(levelsUpTo(), "Upon reaching level 1, you take one of these classes: {@class Fighter|FBG} or {@class Ranger|FBG}.");
+	assert.deepEqual(new Form(getType("charoption").fields, out).dump({isWriteAll: true}), out);
+
+	// A class or feat that gets another name
+	const pointers = getType("charoption").pointers(out);
+	assert.deepEqual(pointers.map(({prop, name, source}) => [prop, name, source]), [["class", "Fighter", "FBG"], ["class", "Ranger", "FBG"], ["feat", "Alert", "PHB"]]);
+	pointers[1].move("Warden", "LoV");
+	assert.deepEqual(aspiration.levelsUpTo, ["Fighter|FBG", "Warden|LoV"]);
+	assert.match(levelsUpTo(), /\{@class Warden\|LoV\}/);
+	assert.match(edit("charoption", ent, {levelsUpTo: ["Fighter|FBG"]}).entries.find(it => it.name === "Levels Up To").entries[0], /you take the class \{@class Fighter\|FBG\}\.$/);
 });
 
 test("what an entry does in the character app", async () => {

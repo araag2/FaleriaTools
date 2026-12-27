@@ -1,16 +1,17 @@
-import {ABILITY_NAMES} from "./options.js";
+import {ABILITY_NAMES, ARMORS, WEAPONS} from "./options.js";
+import {ANY_TOOLS, armors, skillChoices, tools, weapons} from "./grants.js";
 import {CUSTOM, choice, clone, entries, field, group, integer, list, parseNumber, part, setKey} from "../fields.js";
 import {description, filter, loreSection, makeType, nameField, section} from "./base.js";
 import {effectsSection, readRules, setRule} from "./effects.js";
 import {entriesToText, textToEntries} from "../../shared/text.js";
-import {skillChoices} from "./grants.js";
 
 /**
  * Aspirations: what a character is at level 0, and what it keeps from that. To the site, one is a character creation option
  * of the kind "Aspiration". The character app needs more than its text, so everything is stored in `foundryFlags.faleria.aspiration`,
  * and the text is written from that. The other kinds (dark gifts, character secrets...) only have a text.
  *
- *   {about, hd, proficiencyBonus, savingThrowProficiencies, skillProficiencies, startingEquipment, features, keeps, feats}
+ *   {about, hd, proficiencyBonus, armorProficiencies, weaponProficiencies, toolProficiencies, savingThrowProficiencies, skillProficiencies,
+ *    startingEquipment, features, levelsUpTo, keeps, feats}
  */
 
 export const ASPIRATION = "Aspiration";
@@ -22,19 +23,23 @@ const readData = ent => readRules(ent).aspiration ?? {};
 /* ----- The text on the site ----- */
 
 const joinOr = names => names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names.join("");
-const plural = (count, one) => `${count} ${one}${count > 1 ? "s" : ""}`;
 const nameOf = id => ABILITY_NAMES.find(([it]) => it === id)?.[1] ?? id;
 
-/** "Strength or Dexterity", from what the character app reads. */
-function describeGrants ([given] = [], toName, one) {
+/** "Strength or Dexterity", from what the character app reads. `any` are the [key, singular, plural] of what is left to the player. */
+function describeGrants ([given] = [], toName, any = []) {
 	if (!given) return "None";
-	const {choose, any, ...fixed} = given;
-	const out = Object.keys(fixed).map(toName);
+	const {choose, ...rest} = given;
+	const out = Object.entries(rest).map(([key, val]) => {
+		if (typeof val !== "number") return toName(key);
+		const [, one, many] = any.find(([it]) => it === key) ?? [key, key, key];
+		return `${val} ${val > 1 ? many : one} of your choice`;
+	});
 	if (choose) out.push(`${choose.count > 1 ? `${choose.count} of ` : ""}${joinOr(choose.from.map(toName))}`);
-	if (any) out.push(`${plural(any, one)} of your choice`);
 	return out.join(", ");
 }
 const toSkillTag = name => `{@skill ${name.replace(/\b[a-z]/g, it => it.toUpperCase()).replace(" Of ", " of ")}}`;
+/** "light" -> "Light armor", "longsword|phb" -> "{@item longsword|phb}" */
+const nameFrom = options => key => key.includes("|") ? `{@item ${key}}` : options.find(([it]) => it === key)?.[1] ?? key.replace(/^./, it => it.toUpperCase());
 
 function describeItem (it) {
 	if (it.value) return `${it.value / 100} gp`;
@@ -50,16 +55,21 @@ function writeText (out) {
 		["Hit Dice", `1d${faces}`],
 		["Hit Points at Level 0", `${faces} + your Constitution modifier`],
 		["Proficiency Bonus", `+${data.proficiencyBonus ?? 1}`],
-		["Saving Throws", describeGrants(data.savingThrowProficiencies, nameOf, "saving throw")],
-		["Skills", describeGrants(data.skillProficiencies, toSkillTag, "skill")],
+		...(data.armorProficiencies ? [["Armor", describeGrants(data.armorProficiencies, nameFrom(ARMORS))]] : []),
+		...(data.weaponProficiencies ? [["Weapons", describeGrants(data.weaponProficiencies, nameFrom(WEAPONS))]] : []),
+		...(data.toolProficiencies ? [["Tools", describeGrants(data.toolProficiencies, nameFrom([]), ANY_TOOLS)]] : []),
+		["Saving Throws", describeGrants(data.savingThrowProficiencies, nameOf)],
+		["Skills", describeGrants(data.skillProficiencies, toSkillTag, [["any", "skill", "skills"]])],
 		["Equipment", `${(data.startingEquipment?.[0]._ ?? []).map(describeItem).join(", ") || "None"}, in addition to that of your background`],
 	];
+	const classes = (data.levelsUpTo ?? []).map(it => `{@class ${it}}`);
 	const kept = [...data.keeps ?? [], ...(data.feats?.length ? [{name: "Feat", entries: [`Upon reaching level 1, choose one of these feats: ${joinOr(data.feats.map(it => `{@feat ${it}}`))}.`]}] : [])];
 	const toBlock = it => ({type: "entries", name: it.name, entries: clone(it.entries ?? [])});
 	out.entries = [
 		...clone(data.about ?? []),
 		{type: "list", style: "list-hang-notitle", items: facts.map(([name, entry]) => ({type: "item", name: `${name}:`, entry}))},
 		...(data.features?.length ? [{type: "entries", name: "At Level 0", entries: ["You have this only until you reach level 1.", ...data.features.map(toBlock)]}] : []),
+		...(classes.length ? [{type: "entries", name: "Levels Up To", entries: [`Upon reaching level 1, you take ${classes.length > 1 ? "one of these classes:" : "the class"} ${joinOr(classes)}.`]}] : []),
 		...(kept.length ? [{type: "entries", name: "From Level 1 On", entries: kept.map(toBlock)}] : []),
 	];
 }
@@ -156,6 +166,19 @@ const feats = stored(field("feats", "Or a feat, one of", list([]), {
 	browse: {label: "From the books...", title: "Feats to choose from", types: ["feat"], toValue: row => `${row.ent.name}|${row.source}`},
 }));
 
+const levelsUpTo = stored(field("levelsUpTo", "Levels up to", list([]), {
+	isWide: true,
+	describe: val => typeof val === "string" ? val.replace(/\|(.*)$/, " ($1)") : null,
+	placeholder: "Any class",
+	browse: {label: "From the books...", title: "Classes it can level up to", types: ["class"], toValue: row => `${row.ent.name}|${row.source}`},
+}));
+
+/** The entries that a list of the data names: when one of them is renamed, the list and the text follow. */
+const pointersIn = (ent, key, prop) => (readData(ent)[key] ?? []).map((ref, i, refs) => {
+	const [name, source] = ref.split("|");
+	return {prop, name, source, move: (...to) => { refs[i] = to.join("|"); writeText(ent); }};
+});
+
 const isOther = values => !isAspirationForm(values);
 /** The text of the other kinds, which is all they have. */
 const plainText = {...description("Description", {isWide: true, isShown: isOther}), id: "plain", keys: ["entries"]};
@@ -171,11 +194,11 @@ export const aspiration = makeType({
 			about,
 			{...plainText, read: ent => isAspiration(ent) ? "" : entries.read(ent.entries), write: (out, val) => { if (!isAspiration(out)) setKey(out, "entries", textToEntries(val)); }},
 		]),
-		section("At level 0", [basics, saves, skills, equipment, blocksOf("features", "Features, only at level 0", {name: "New feature", entries: ["Describe the feature."]})], {
+		section("At level 0", [basics, stored(armors()), stored(weapons()), stored(tools()), saves, skills, equipment, blocksOf("features", "Features, only at level 0", {name: "New feature", entries: ["Describe the feature."]})], {
 			isShown: isAspirationForm,
 			hint: "The text on the website is written from these.",
 		}),
-		section("From level 1 on", [blocksOf("keeps", "What the character keeps", {name: "From whence you came", entries: ["Describe what the character keeps."]}), feats], {isShown: isAspirationForm}),
+		section("From level 1 on", [levelsUpTo, blocksOf("keeps", "What the character keeps", {name: "From whence you came", entries: ["Describe what the character keeps."]}), feats], {isShown: isAspirationForm}),
 		effectsSection({isShown: isAspirationForm, hint: "Only at level 0. What the character keeps can have its own: make it a feat, and fill this in there."}),
 		loreSection,
 	],
@@ -198,4 +221,5 @@ export const aspiration = makeType({
 	info: ent => KINDS.find(([id]) => [ent.optionType].flat().includes(id))?.[1].replace(/ \(.*/, "") ?? "",
 	filters: [filter("Kind", ent => ent.optionType, KINDS)],
 	isLike: ent => !!ent.optionType,
+	pointers: ent => [...pointersIn(ent, "levelsUpTo", "class"), ...pointersIn(ent, "feats", "feat")],
 });

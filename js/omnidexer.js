@@ -1278,6 +1278,7 @@ class IndexableFileCharCreationOptions extends IndexableFile {
 			file: "charcreationoptions.json",
 			listProp: "charoption",
 			baseUrl: "charcreationoptions.html",
+			filter: it => globalThis.FaleriaUtil?.isAspiration(it), // FaleriaTools
 			isHover: true,
 		});
 	}
@@ -1441,6 +1442,7 @@ Omnidexer.TO_INDEX = [
 	new IndexableFileActions(),
 	new IndexableFileLanguages(),
 	new IndexableFileCharCreationOptions(),
+	...globalThis.FaleriaUtil?.getIndexables(IndexableFile) ?? [], // FaleriaTools
 	new IndexableFileRecipes(),
 	new IndexableFileCrochetPatterns(),
 	new IndexableFileSkills(),

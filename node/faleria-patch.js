@@ -5,7 +5,8 @@
  * (5etools-mirror-3/5etools-src) checkout. Safe to run more than once.
  *   1. RULES:  the "5etools" -> "FaleriaTools" branding (regex replacements).
  *   2. HOOKS:  small code insertions that call into our own `js/faleria.js`
- *              (site-wide disabled sources, the "Faleria" source filter group, weights in lb or kg).
+ *              (site-wide disabled sources, the "Faleria" source filter group, weights in lb or kg,
+ *              a page for Aspirations...).
  *
  * Usage (from repo root):  node node/faleria-patch.js
  *
@@ -132,6 +133,81 @@ const HOOKS = [
 		anchor: `		this._addElement_dropdown({category: NavBar._CAT_DUNGEON_MASTER});\n`,
 		position: "after",
 		text: `		this._addElement_li({keyPath: [NavBar._CAT_DUNGEON_MASTER], page: "characters/", aHash: "encounters", aText: "Encounter Tracker"}); // FaleriaTools\n`,
+	},
+	// endregion
+
+	// region Aspirations: a page of their own (`js/aspirations.js`), next to the classes
+	{
+		name: "Aspirations: nav menu, below Classes",
+		files: ["js/navigation.js"],
+		anchor: `		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "classes.html", aText: "Classes"});\n`,
+		position: "after",
+		text: `		this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "aspirations.html", aText: "Classes - Aspirations"}); // FaleriaTools\n`,
+	},
+	{
+		name: "Aspirations: generate the page (import)",
+		files: ["node/generate-pages/generate-pages-page-generator-config.js"],
+		anchor: `import {PAGE_GENERATORS_SEO_INDEX} from "./generate-pages-page-generator-config-seo.js";\n`,
+		position: "after",
+		text: `import {PAGE_GENERATORS_FALERIA} from "./generate-pages-page-generator-config-faleria.js"; // FaleriaTools\n`,
+	},
+	{
+		name: "Aspirations: generate the page",
+		files: ["node/generate-pages/generate-pages-page-generator-config.js"],
+		anchor: `\t...PAGE_GENERATORS_SEO_INDEX,\n`,
+		position: "after",
+		text: `\t...PAGE_GENERATORS_FALERIA, // FaleriaTools\n`,
+	},
+	{
+		name: "Aspirations: not among the other character creation options",
+		files: ["js/charcreationoptions.js"],
+		anchor: `\tgetListItem (it, itI, isExcluded, hash) {\n`,
+		position: "before",
+		text: `\t// FaleriaTools
+	async _pOnLoad_pGetData () {
+		const data = await super._pOnLoad_pGetData();
+		return globalThis.FaleriaUtil?.withoutAspirations(data) ?? data;
+	}
+
+`,
+	},
+	{
+		name: "Aspirations: loaded as character creation options",
+		files: ["js/utils-dataloader/utils-dataloader-internal-util.js"],
+		anchor: `\tstatic getCleanPage ({page}) { return page.toLowerCase(); }\n`,
+		position: "replace",
+		text: `\tstatic getCleanPage ({page}) { return page.toLowerCase().replace("aspirations.html", "charcreationoptions.html"); } // FaleriaTools\n`,
+	},
+	{
+		name: "Aspirations: shown as character creation options",
+		files: ["js/render.js"],
+		anchor: `\t\t\tcase UrlUtil.PG_CHAR_CREATION_OPTIONS: return Renderer.charoption.getCompactRenderedString.bind(Renderer.charoption);\n`,
+		position: "before",
+		text: `\t\t\tcase "aspirations.html": // FaleriaTools\n`,
+	},
+	{
+		name: "Aspirations: not under the other options in the search",
+		files: ["js/omnidexer.js"],
+		anchor: `\t\t\tbaseUrl: "charcreationoptions.html",\n`,
+		position: "after",
+		text: `\t\t\tfilter: it => globalThis.FaleriaUtil?.isAspiration(it), // FaleriaTools\n`,
+	},
+	{
+		name: "Aspirations: a category of their own in the search",
+		files: ["js/omnidexer.js"],
+		anchor: `\tnew IndexableFileCharCreationOptions(),\n`,
+		position: "after",
+		text: `\t...globalThis.FaleriaUtil?.getIndexables(IndexableFile) ?? [], // FaleriaTools\n`,
+	},
+	// endregion
+
+	// region Armor: a `dexterityMax` of 0 is armor that Dexterity adds nothing to, also when it is light or medium
+	{
+		name: "Armor: no \"+ Dex\" with a maximum of 0",
+		files: ["js/render.js"],
+		anchor: `const isAddDex = item.dexterityMax !== undefined || ![`,
+		position: "replace",
+		text: `const isAddDex = item.dexterityMax !== undefined ? item.dexterityMax !== 0 : ![/* FaleriaTools */`,
 	},
 	// endregion
 
