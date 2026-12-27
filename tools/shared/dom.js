@@ -1,3 +1,5 @@
+import {toKg, toPounds} from "./weight.js";
+
 /** Small helpers to build the page: elements, icons, menus, questions and short messages. */
 
 /** An element: h("button", {class: "main", onclick: save}, "Save"). Children can be text, elements, lists, or nothing. */
@@ -259,6 +261,24 @@ export const logError = e => setTimeout(() => { throw e; });
 
 /** A labelled input. */
 export const labelled = (label, input, props = {}) => h("label", {class: "field", ...props}, h("span", {class: "label"}, label), input);
+
+/**
+ * A weight in pounds, with a box for lb and one for kg: what is typed in one shows up in the other. Both are text.
+ * `onType` gets it in pounds, or just as it was typed if that isn't a number.
+ */
+export function weightBoxes (lbs, onType, {key = null} = {}) {
+	const convert = (txt, fn) => /^(\d+\.?\d*|\.\d+)$/.test(txt) ? `${fn(Number(txt))}` : "";
+	const box = (unit, value, onText) => h("input", {"type": "text", value, "inputMode": "decimal", "autocomplete": "off", "ariaLabel": `Weight in ${unit}`, "data-key": key && `${key}/${unit}`, "oninput": evt => onText(evt.target.value.trim().replace(",", "."))});
+	const lb = box("lb", lbs, txt => {
+		kg.value = convert(txt, toKg);
+		onType(txt);
+	});
+	const kg = box("kg", convert(lbs, toKg), txt => {
+		lb.value = convert(txt, toPounds);
+		onType(lb.value || txt);
+	});
+	return h("div", {class: "weight-boxes"}, h("label", {}, lb, "lb"), h("label", {}, kg, "kg"));
+}
 
 /** Ask for one line of text; null if there is none. */
 export async function pAskText ({title, text, label, value = "", placeholder = "", yes = "OK"}) {

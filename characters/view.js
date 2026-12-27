@@ -1,4 +1,5 @@
 import {h, icon} from "../tools/shared/dom.js";
+import {UNITS, getUnit, pickUnit, weightText} from "../tools/shared/weight.js";
 
 /** Small parts that the list, the creator and the sheet share. */
 
@@ -83,6 +84,17 @@ export const openPage = href => window.open(href, "_blank", "noopener");
 
 /** One of a few: [[id, label]]. `key` tells several of them on a page apart. */
 export const segments = (options, current, pick, {key = "segment"} = {}) => h("div", {class: "segments", role: "tablist"}, options.map(([id, label]) => h("button", {"type": "button", "role": "tab", "ariaSelected": `${id === current}`, "data-key": `${key}/${id}`, "onclick": () => pick(id)}, label)));
+
+/** Weights in lb or kg: a switch, and a weight that switches it when tapped. */
+export const unitSwitch = () => segments(UNITS, getUnit(), pickUnit, {key: "unit"});
+export function weightButton (lbs) {
+	const toggle = () => {
+		pickUnit(getUnit() === "kg" ? "lb" : "kg");
+		el.textContent = weightText(lbs);
+	};
+	const el = h("button", {type: "button", class: "weight", title: "Switch between lb and kg", onclick: toggle}, weightText(lbs));
+	return el;
+}
 
 /** The name of what is open, to change it in place. */
 export const nameInput = (session, placeholder) => h("input", {type: "text", class: "name-input", placeholder, ariaLabel: "Name", value: session.file.name, maxLength: 80, oninput: evt => session.change(it => { it.name = evt.target.value; }, {key: "name"})});

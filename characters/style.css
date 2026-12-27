@@ -155,6 +155,8 @@ button.tile:hover { background: var(--input-hover); }
 .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 18px; margin: 0; }
 .facts dt { color: var(--muted); font-size: 12.5px; }
 .facts dd { margin: 0; font-weight: 550; }
+.weight { position: relative; text-decoration: underline dotted; text-underline-offset: 3px; }
+.weight::after { content: ""; position: absolute; inset: -9px -12px; }
 
 /* ----- Classes and levels ----- */
 

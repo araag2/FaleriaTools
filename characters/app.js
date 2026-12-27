@@ -18,6 +18,7 @@ import {showCreator} from "./creator/creator.js";
 import {showEncounter} from "./encounter/screen.js";
 import {showLevelUp} from "./creator/level-up.js";
 import {showSheet} from "./sheet/sheet.js";
+import {UNIT_PICKED} from "../tools/shared/weight.js";
 
 /**
  * The app for characters and encounters. The address says what is shown:
@@ -114,6 +115,7 @@ async function pStart () {
 	followLinks();
 	rollTextDice();
 	addEventListener("hashchange", () => pShow().catch(onError));
+	addEventListener(UNIT_PICKED, () => session?.show());
 	await pShow();
 }
 

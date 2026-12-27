@@ -2,7 +2,7 @@ import {CUSTOM, blockName, blockText, clone, isObject, isSame, isSameText, newBl
 import {allTypes, getType} from "./types/index.js";
 import {describeGroup, getGroups, newSpellList} from "./spells.js";
 import {drawSpellList} from "./spell-lists.js";
-import {h, icon, iconButton, menuButton, pAskText, pTell, suggest} from "../shared/dom.js";
+import {h, icon, iconButton, menuButton, pAskText, pTell, suggest, weightBoxes} from "../shared/dom.js";
 import {pPickBlocks, pPickEntries} from "./pickers.js";
 import {pSavePicture} from "./store.js";
 import {pictureEntry, pictureUrl, withoutTags} from "../shared/text.js";
@@ -95,6 +95,9 @@ const widgets = {
 	text: (spec, value, set) => textInput(spec, value, set),
 
 	number: (spec, value, set) => textInput(spec, value, set, {inputMode: "decimal", class: "number"}),
+
+	/** Pounds, which can be typed in kilograms too. */
+	weight: (spec, value, set) => weightBoxes(value, set),
 
 	choice: (spec, value, set) => {
 		const groups = Map.groupBy(spec.options, ([,, heading]) => heading);

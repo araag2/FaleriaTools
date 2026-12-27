@@ -29,6 +29,12 @@ globalThis.FaleriaUtil = class {
 	static _isLoaded = false;
 	static _siteExcludes = null;
 
+	static _KEY_WEIGHT_UNIT = "faleria-weight-unit"; // as in `tools/shared/weight.js`
+	static _KG_PER_LB = 0.45359237;
+	static _weightUnit = null;
+	static _weightCells = new Map();
+	static _weightFilter = null;
+
 	/** Load the config once. Safe to call many times; never throws. */
 	static pInit () {
 		return (this._pInit ||= this._pInit_());
@@ -90,9 +96,13 @@ globalThis.FaleriaUtil = class {
 			return `html .${clazz}, html.ve-night-mode .${clazz} { color: ${color} !important; border-color: ${color} !important; text-decoration-color: ${color} !important; }`;
 		});
 		if (!rules.length) return;
+		this._addStyle("source-colors", `@layer vetools {\n${rules.join("\n")}\n}`);
+	}
+
+	static _addStyle (name, css) {
 		const ele = document.createElement("style");
-		ele.setAttribute("name", "styles-faleria-source-colors");
-		ele.textContent = `@layer vetools {\n${rules.join("\n")}\n}`;
+		ele.setAttribute("name", `styles-faleria-${name}`);
+		ele.textContent = css;
 		document.head.appendChild(ele);
 	}
 
@@ -140,7 +150,81 @@ globalThis.FaleriaUtil = class {
 			return null;
 		}
 	}
+
+	// region Weights: the data has them in pounds; they are shown in lb or kg, as picked on this device (never in ounces)
+	static getWeightUnit () {
+		if (this._weightUnit) return this._weightUnit;
+		try { this._weightUnit = localStorage.getItem(this._KEY_WEIGHT_UNIT); } catch (e) { /* not remembered then */ }
+		return (this._weightUnit = this._weightUnit === "kg" ? "kg" : "lb");
+	}
+
+	/** "6½ lb." or "2.95 kg", for anything with a `weight` in pounds. */
+	static getWeightText ({weight, weightNote}) {
+		const isKg = this.getWeightUnit() === "kg";
+		const amount = Number(weight) * (isKg ? this._KG_PER_LB : 1);
+		const glyphs = !isKg && !Number.isInteger(amount) && Parser.numberToVulgar(amount, {isFallbackOnFractional: false});
+		const ptAmount = glyphs || Number(amount.toFixed(amount < 0.1 ? 3 : 2)).toLocaleStringVe();
+		return `${ptAmount} ${isKg ? "kg" : "lb."}${weightNote ? ` ${weightNote}` : ""}`;
+	}
+
+	/** The same as HTML, where a click on it switches the unit. */
+	static getWeightHtml ({weight, weightNote}) {
+		if (!weight) return "";
+		return `<span class="faleria-weight" data-faleria-lbs="${Number(weight)}" title="Click to switch between lb and kg">${this.getWeightText({weight})}</span>${weightNote ? ` ${weightNote}` : ""}`;
+	}
+
+	/** Show the weight of an item in a cell of a list, and keep it in the picked unit. A filtered list takes its rows off the page, so these are remembered. */
+	static showWeight (ele, item) {
+		if (!item.weight) return void this._weightCells.delete(ele);
+		this._weightCells.set(ele, item);
+		ele.textContent = this.getWeightText(item);
+	}
+
+	static setWeightFilter (filter) { this._weightFilter = filter; }
+
+	static _setWeightUnit (unit) {
+		this._weightUnit = unit;
+		try { localStorage.setItem(this._KEY_WEIGHT_UNIT, unit); } catch (e) { /* works until the page is closed */ }
+		document.querySelectorAll("[data-faleria-lbs]").forEach(ele => ele.textContent = this.getWeightText({weight: ele.dataset.faleriaLbs}));
+		this._weightCells.forEach((item, ele) => ele.textContent = this.getWeightText(item));
+		// The labels of the filter are drawn again when its values change
+		[this._weightFilter, this._weightFilter?._slider?._compCpy].filter(Boolean).forEach(comp => ["min", "max", "curMin", "curMax"].forEach(prop => comp._doFireHooks("state", prop, comp._state[prop], comp._state[prop])));
+		document.querySelectorAll("[data-faleria-unit]").forEach(btn => btn.classList.toggle("ve-active", btn.dataset.faleriaUnit === unit));
+	}
+
+	/** Buttons for the unit on the items page: next to the search, or next to "Printer View" on a phone, where the search needs the room. */
+	static addWeightSwitches () {
+		this._addWeightSwitch(document.getElementById("reset"), "ve-mobile-sm__hidden");
+		this._addWeightSwitch(document.getElementById("btn-book"), "ve-mobile-sm__visible ve-mr-2", "ve-btn-xs");
+	}
+
+	static _addWeightSwitch (eleNext, clazz, clazzBtn = "") {
+		const wrp = document.createElement("div");
+		wrp.className = `ve-btn-group ve-flex ve-no-shrink ${clazz}`;
+		wrp.title = "Show weights in lb or kg";
+		wrp.append(...["lb", "kg"].map(unit => {
+			const btn = document.createElement("button");
+			btn.type = "button";
+			btn.className = `ve-btn ve-btn-default ${clazzBtn} ${unit === this.getWeightUnit() ? "ve-active" : ""}`;
+			btn.dataset.faleriaUnit = unit;
+			btn.textContent = unit;
+			btn.addEventListener("click", () => this._setWeightUnit(unit));
+			return btn;
+		}));
+		eleNext.before(wrp);
+	}
+
+	static initWeights () {
+		this._addStyle("weight", `.faleria-weight { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }`);
+		document.addEventListener("click", evt => {
+			if (evt.target.closest?.(".faleria-weight")) this._setWeightUnit(this.getWeightUnit() === "kg" ? "lb" : "kg");
+		});
+	}
+	// endregion
 };
 
-// Start loading immediately, so the config is (almost always) ready before any filters are built
-if (typeof window !== "undefined") globalThis.FaleriaUtil.pInit().then(null);
+if (typeof window !== "undefined") {
+	// Start loading immediately, so the config is (almost always) ready before any filters are built
+	globalThis.FaleriaUtil.pInit().then(null);
+	globalThis.FaleriaUtil.initWeights();
+}
