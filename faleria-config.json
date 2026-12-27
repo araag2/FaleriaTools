@@ -453,6 +453,11 @@
 		{
 			"category": "class",
 			"source": "PHB",
+			"name": "Fighter"
+		},
+		{
+			"category": "class",
+			"source": "PHB",
 			"name": "Monk"
 		},
 		{
@@ -466,6 +471,21 @@
 			"name": "Ranger"
 		},
 		{
+			"category": "class",
+			"source": "PHB",
+			"name": "Rogue"
+		},
+		{
+			"category": "class",
+			"source": "PHB",
+			"name": "Sorcerer"
+		},
+		{
+			"category": "class",
+			"source": "PHB",
+			"name": "Wizard"
+		},
+		{
 			"category": "classFeature",
 			"source": "PHB",
 			"name": "Ability Score Improvement",
@@ -502,6 +522,62 @@
 			"source": "PHB",
 			"name": "Ability Score Improvement",
 			"className": "Druid",
+			"classSource": "PHB",
+			"level": 8
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 12
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 14
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 16
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 19
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 4
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 6
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Fighter",
 			"classSource": "PHB",
 			"level": 8
 		},
@@ -624,6 +700,190 @@
 			"className": "Ranger",
 			"classSource": "PHB",
 			"level": 8
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 10
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 12
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 16
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 19
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 4
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 8
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Sorcerer",
+			"classSource": "PHB",
+			"level": 12
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Sorcerer",
+			"classSource": "PHB",
+			"level": 16
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Sorcerer",
+			"classSource": "PHB",
+			"level": 19
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Sorcerer",
+			"classSource": "PHB",
+			"level": 4
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Sorcerer",
+			"classSource": "PHB",
+			"level": 8
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Wizard",
+			"classSource": "PHB",
+			"level": 12
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Wizard",
+			"classSource": "PHB",
+			"level": 16
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Wizard",
+			"classSource": "PHB",
+			"level": 19
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Wizard",
+			"classSource": "PHB",
+			"level": 4
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Ability Score Improvement",
+			"className": "Wizard",
+			"classSource": "PHB",
+			"level": 8
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Action Surge",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 2
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Action Surge (two uses)",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 17
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Arcane Recovery",
+			"className": "Wizard",
+			"classSource": "PHB",
+			"level": 1
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Arcane Tradition",
+			"className": "Wizard",
+			"classSource": "PHB",
+			"level": 2
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Arcane Tradition feature",
+			"className": "Wizard",
+			"classSource": "PHB",
+			"level": 10
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Arcane Tradition feature",
+			"className": "Wizard",
+			"classSource": "PHB",
+			"level": 14
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Arcane Tradition feature",
+			"className": "Wizard",
+			"classSource": "PHB",
+			"level": 6
 		},
 		{
 			"category": "classFeature",
@@ -668,6 +928,14 @@
 		{
 			"category": "classFeature",
 			"source": "PHB",
+			"name": "Blindsense",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 14
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
 			"name": "Channel Divinity",
 			"className": "Paladin",
 			"classSource": "PHB",
@@ -680,6 +948,14 @@
 			"className": "Paladin",
 			"classSource": "PHB",
 			"level": 14
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Cunning Action",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 2
 		},
 		{
 			"category": "classFeature",
@@ -764,6 +1040,14 @@
 		{
 			"category": "classFeature",
 			"source": "PHB",
+			"name": "Elusive",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 18
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
 			"name": "Empty Body",
 			"className": "Monk",
 			"classSource": "PHB",
@@ -776,6 +1060,38 @@
 			"className": "Monk",
 			"classSource": "PHB",
 			"level": 7
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Evasion",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 7
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Expertise",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 1
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Expertise",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 6
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Extra Attack",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 5
 		},
 		{
 			"category": "classFeature",
@@ -800,6 +1116,22 @@
 			"className": "Ranger",
 			"classSource": "PHB",
 			"level": 5
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Extra Attack (2)",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 11
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Extra Attack (3)",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 20
 		},
 		{
 			"category": "classFeature",
@@ -837,6 +1169,14 @@
 			"category": "classFeature",
 			"source": "PHB",
 			"name": "Fighting Style",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 1
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Fighting Style",
 			"className": "Paladin",
 			"classSource": "PHB",
 			"level": 2
@@ -846,6 +1186,14 @@
 			"source": "PHB",
 			"name": "Fighting Style",
 			"className": "Ranger",
+			"classSource": "PHB",
+			"level": 2
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Flexible Casting",
+			"className": "Sorcerer",
 			"classSource": "PHB",
 			"level": 2
 		},
@@ -868,6 +1216,14 @@
 		{
 			"category": "classFeature",
 			"source": "PHB",
+			"name": "Font of Magic",
+			"className": "Sorcerer",
+			"classSource": "PHB",
+			"level": 2
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
 			"name": "Hide in Plain Sight",
 			"className": "Ranger",
 			"classSource": "PHB",
@@ -880,6 +1236,30 @@
 			"className": "Paladin",
 			"classSource": "PHB",
 			"level": 11
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Indomitable",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 9
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Indomitable (three uses)",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 17
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Indomitable (two uses)",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 13
 		},
 		{
 			"category": "classFeature",
@@ -916,10 +1296,74 @@
 		{
 			"category": "classFeature",
 			"source": "PHB",
+			"name": "Martial Archetype",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 3
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Martial Archetype feature",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 10
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Martial Archetype feature",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 15
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Martial Archetype feature",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 18
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Martial Archetype feature",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 7
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
 			"name": "Martial Arts",
 			"className": "Monk",
 			"classSource": "PHB",
 			"level": 1
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Metamagic",
+			"className": "Sorcerer",
+			"classSource": "PHB",
+			"level": 10
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Metamagic",
+			"className": "Sorcerer",
+			"classSource": "PHB",
+			"level": 17
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Metamagic",
+			"className": "Sorcerer",
+			"classSource": "PHB",
+			"level": 3
 		},
 		{
 			"category": "classFeature",
@@ -1036,6 +1480,46 @@
 		{
 			"category": "classFeature",
 			"source": "PHB",
+			"name": "Reliable Talent",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 11
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Roguish Archetype",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 3
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Roguish Archetype feature",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 13
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Roguish Archetype feature",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 17
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Roguish Archetype feature",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 9
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
 			"name": "Sacred Oath",
 			"className": "Paladin",
 			"classSource": "PHB",
@@ -1068,10 +1552,98 @@
 		{
 			"category": "classFeature",
 			"source": "PHB",
+			"name": "Second Wind",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 1
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Signature Spells",
+			"className": "Wizard",
+			"classSource": "PHB",
+			"level": 20
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Slippery Mind",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 15
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
 			"name": "Slow Fall",
 			"className": "Monk",
 			"classSource": "PHB",
 			"level": 4
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Sneak Attack",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 1
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Sorcerous Origin",
+			"className": "Sorcerer",
+			"classSource": "PHB",
+			"level": 1
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Sorcerous Origin feature",
+			"className": "Sorcerer",
+			"classSource": "PHB",
+			"level": 14
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Sorcerous Origin feature",
+			"className": "Sorcerer",
+			"classSource": "PHB",
+			"level": 18
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Sorcerous Origin feature",
+			"className": "Sorcerer",
+			"classSource": "PHB",
+			"level": 6
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Sorcerous Restoration",
+			"className": "Sorcerer",
+			"classSource": "PHB",
+			"level": 20
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Sorcery Points",
+			"className": "Sorcerer",
+			"classSource": "PHB",
+			"level": 2
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Spell Mastery",
+			"className": "Wizard",
+			"classSource": "PHB",
+			"level": 18
 		},
 		{
 			"category": "classFeature",
@@ -1100,6 +1672,22 @@
 		{
 			"category": "classFeature",
 			"source": "PHB",
+			"name": "Spellcasting",
+			"className": "Sorcerer",
+			"classSource": "PHB",
+			"level": 1
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Spellcasting",
+			"className": "Wizard",
+			"classSource": "PHB",
+			"level": 1
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
 			"name": "Step of the Wind",
 			"className": "Monk",
 			"classSource": "PHB",
@@ -1116,10 +1704,26 @@
 		{
 			"category": "classFeature",
 			"source": "PHB",
+			"name": "Stroke of Luck",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 20
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
 			"name": "Stunning Strike",
 			"className": "Monk",
 			"classSource": "PHB",
 			"level": 5
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Thieves' Cant",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 1
 		},
 		{
 			"category": "classFeature",
@@ -1168,6 +1772,14 @@
 			"className": "Monk",
 			"classSource": "PHB",
 			"level": 9
+		},
+		{
+			"category": "classFeature",
+			"source": "PHB",
+			"name": "Uncanny Dodge",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 5
 		},
 		{
 			"category": "classFeature",
@@ -1359,6 +1971,14 @@
 		{
 			"category": "classFeature",
 			"source": "TCE",
+			"name": "Cantrip Formulas",
+			"className": "Wizard",
+			"classSource": "PHB",
+			"level": 3
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
 			"name": "Cantrip Versatility",
 			"className": "Druid",
 			"classSource": "PHB",
@@ -1431,6 +2051,22 @@
 		{
 			"category": "classFeature",
 			"source": "TCE",
+			"name": "Magical Guidance",
+			"className": "Sorcerer",
+			"classSource": "PHB",
+			"level": 5
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "Martial Versatility",
+			"className": "Fighter",
+			"classSource": "PHB",
+			"level": 4
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
 			"name": "Martial Versatility",
 			"className": "Paladin",
 			"classSource": "PHB",
@@ -1443,6 +2079,14 @@
 			"className": "Ranger",
 			"classSource": "PHB",
 			"level": 4
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "Metamagic Options",
+			"className": "Sorcerer",
+			"classSource": "PHB",
+			"level": 3
 		},
 		{
 			"category": "classFeature",
@@ -1471,10 +2115,26 @@
 		{
 			"category": "classFeature",
 			"source": "TCE",
+			"name": "Sorcerous Versatility",
+			"className": "Sorcerer",
+			"classSource": "PHB",
+			"level": 4
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
 			"name": "Spellcasting Focus",
 			"className": "Ranger",
 			"classSource": "PHB",
 			"level": 2
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "Steady Aim",
+			"className": "Rogue",
+			"classSource": "PHB",
+			"level": 3
 		},
 		{
 			"category": "classFeature",
@@ -1492,20 +2152,30 @@
 		{
 			"category": "classFeature",
 			"source": "WoW",
+			"name": "Pet Specialization",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 6
+		},
+		{
+			"category": "classFeature",
+			"source": "WoW",
 			"name": "Totems",
 			"className": "Barbarian",
 			"classSource": "XPHB",
 			"level": 3
 		},
 		{
-			"category": "baseitem",
-			"source": "XPHB",
-			"name": "Flail"
+			"category": "action",
+			"source": "XPHB"
+		},
+		{
+			"category": "background",
+			"source": "XPHB"
 		},
 		{
 			"category": "baseitem",
-			"source": "XPHB",
-			"name": "Lance"
+			"source": "XPHB"
 		},
 		{
 			"category": "class",
@@ -1526,6 +2196,11 @@
 			"category": "class",
 			"source": "XPHB",
 			"name": "Fighter"
+		},
+		{
+			"category": "class",
+			"source": "XPHB",
+			"name": "Ranger"
 		},
 		{
 			"category": "class",
@@ -1688,6 +2363,38 @@
 			"source": "XPHB",
 			"name": "Ability Score Improvement",
 			"className": "Fighter",
+			"classSource": "XPHB",
+			"level": 8
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
+			"name": "Ability Score Improvement",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 12
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
+			"name": "Ability Score Improvement",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 16
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
+			"name": "Ability Score Improvement",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 4
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
+			"name": "Ability Score Improvement",
+			"className": "Ranger",
 			"classSource": "XPHB",
 			"level": 8
 		},
@@ -1966,6 +2673,14 @@
 		{
 			"category": "classFeature",
 			"source": "XPHB",
+			"name": "Deft Explorer",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 2
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
 			"name": "Devious Strikes",
 			"className": "Rogue",
 			"classSource": "XPHB",
@@ -2071,6 +2786,14 @@
 			"category": "classFeature",
 			"source": "XPHB",
 			"name": "Epic Boon",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 19
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
+			"name": "Epic Boon",
 			"className": "Rogue",
 			"classSource": "XPHB",
 			"level": 19
@@ -2127,6 +2850,14 @@
 			"category": "classFeature",
 			"source": "XPHB",
 			"name": "Expertise",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 9
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
+			"name": "Expertise",
 			"className": "Rogue",
 			"classSource": "XPHB",
 			"level": 1
@@ -2158,6 +2889,14 @@
 		{
 			"category": "classFeature",
 			"source": "XPHB",
+			"name": "Extra Attack",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 5
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
 			"name": "Fast Movement",
 			"className": "Barbarian",
 			"classSource": "XPHB",
@@ -2166,10 +2905,26 @@
 		{
 			"category": "classFeature",
 			"source": "XPHB",
+			"name": "Favored Enemy",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 1
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
 			"name": "Feral Instinct",
 			"className": "Barbarian",
 			"classSource": "XPHB",
 			"level": 7
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
+			"name": "Feral Senses",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 18
 		},
 		{
 			"category": "classFeature",
@@ -2186,6 +2941,22 @@
 			"className": "Fighter",
 			"classSource": "XPHB",
 			"level": 1
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
+			"name": "Fighting Style",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 2
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
+			"name": "Foe Slayer",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 20
 		},
 		{
 			"category": "classFeature",
@@ -2398,6 +3169,14 @@
 		{
 			"category": "classFeature",
 			"source": "XPHB",
+			"name": "Nature's Veil",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 14
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
 			"name": "Obscure (Cost: 3d6)",
 			"className": "Rogue",
 			"classSource": "XPHB",
@@ -2438,6 +3217,14 @@
 		{
 			"category": "classFeature",
 			"source": "XPHB",
+			"name": "Precise Hunter",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 17
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
 			"name": "Primal Champion",
 			"className": "Barbarian",
 			"classSource": "XPHB",
@@ -2470,10 +3257,26 @@
 		{
 			"category": "classFeature",
 			"source": "XPHB",
+			"name": "Ranger Subclass",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 3
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
 			"name": "Reckless Attack",
 			"className": "Barbarian",
 			"classSource": "XPHB",
 			"level": 2
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
+			"name": "Relentless Hunter",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 13
 		},
 		{
 			"category": "classFeature",
@@ -2506,6 +3309,14 @@
 			"className": "Rogue",
 			"classSource": "XPHB",
 			"level": 3
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
+			"name": "Roving",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 6
 		},
 		{
 			"category": "classFeature",
@@ -2600,6 +3411,14 @@
 			"source": "XPHB",
 			"name": "Spellcasting",
 			"className": "Cleric",
+			"classSource": "XPHB",
+			"level": 1
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
+			"name": "Spellcasting",
+			"className": "Ranger",
 			"classSource": "XPHB",
 			"level": 1
 		},
@@ -2728,6 +3547,30 @@
 			"source": "XPHB",
 			"name": "Subclass Feature",
 			"className": "Fighter",
+			"classSource": "XPHB",
+			"level": 7
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
+			"name": "Subclass Feature",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 11
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
+			"name": "Subclass Feature",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 15
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
+			"name": "Subclass Feature",
+			"className": "Ranger",
 			"classSource": "XPHB",
 			"level": 7
 		},
@@ -2886,6 +3729,14 @@
 		{
 			"category": "classFeature",
 			"source": "XPHB",
+			"name": "Tireless",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 10
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
 			"name": "Trip (Cost: 1d6)",
 			"className": "Rogue",
 			"classSource": "XPHB",
@@ -2951,6 +3802,14 @@
 			"category": "classFeature",
 			"source": "XPHB",
 			"name": "Weapon Mastery",
+			"className": "Ranger",
+			"classSource": "XPHB",
+			"level": 1
+		},
+		{
+			"category": "classFeature",
+			"source": "XPHB",
+			"name": "Weapon Mastery",
 			"className": "Rogue",
 			"classSource": "XPHB",
 			"level": 1
@@ -2978,6 +3837,42 @@
 			"className": "Bard",
 			"classSource": "XPHB",
 			"level": 20
+		},
+		{
+			"category": "condition",
+			"source": "XPHB"
+		},
+		{
+			"category": "feat",
+			"source": "XPHB"
+		},
+		{
+			"category": "hazard",
+			"source": "XPHB"
+		},
+		{
+			"category": "item",
+			"source": "XPHB"
+		},
+		{
+			"category": "itemGroup",
+			"source": "XPHB"
+		},
+		{
+			"category": "language",
+			"source": "XPHB"
+		},
+		{
+			"category": "magicvariant",
+			"source": "XPHB"
+		},
+		{
+			"category": "monster",
+			"source": "XPHB"
+		},
+		{
+			"category": "optionalfeature",
+			"source": "XPHB"
 		},
 		{
 			"category": "race",
@@ -3028,6 +3923,26 @@
 			"category": "race",
 			"source": "XPHB",
 			"name": "Tiefling"
+		},
+		{
+			"category": "sense",
+			"source": "XPHB"
+		},
+		{
+			"category": "skill",
+			"source": "XPHB"
+		},
+		{
+			"category": "spell",
+			"source": "XPHB"
+		},
+		{
+			"category": "status",
+			"source": "XPHB"
+		},
+		{
+			"category": "variantrule",
+			"source": "XPHB"
 		}
 	]
 }

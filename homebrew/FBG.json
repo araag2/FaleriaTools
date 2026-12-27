@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798305385,
+		"dateLastModified": 1798378992,
 		"edition": "classic"
 	},
 	"race": [
@@ -626,6 +626,17 @@
 				"2H"
 			],
 			"bonusWeapon": "+3"
+		},
+		{
+			"name": "Arcane Shard",
+			"source": "FBG",
+			"rarity": "common",
+			"entries": [
+				"A crystal that comes in various shapes and colours. It is a mage's font of power."
+			],
+			"type": "SCF",
+			"value": 10,
+			"weight": 0.01
 		}
 	],
 	"itemProperty": [
@@ -971,6 +982,139 @@
 					}
 				}
 			}
+		},
+		{
+			"name": "Mage",
+			"source": "FBG",
+			"optionType": [
+				"Aspiration"
+			],
+			"entries": [
+				"Mages are attuned to the arcane. Some are born with it, others study it and others train to become connected to it.",
+				"Regardless of how you came to experiment with this power, it now fuels your capabilities and strengthenes your resolve. Your journey to becoming a full fledged arcane master is only beggining, but bright days lay ahead.",
+				{
+					"type": "list",
+					"style": "list-hang-notitle",
+					"items": [
+						{
+							"type": "item",
+							"name": "Hit Dice:",
+							"entry": "1d6"
+						},
+						{
+							"type": "item",
+							"name": "Hit Points at Level 0:",
+							"entry": "6 + your Constitution modifier"
+						},
+						{
+							"type": "item",
+							"name": "Proficiency Bonus:",
+							"entry": "+1"
+						},
+						{
+							"type": "item",
+							"name": "Saving Throws:",
+							"entry": "Intelligence, Wisdom or Charisma"
+						},
+						{
+							"type": "item",
+							"name": "Skills:",
+							"entry": "{@skill Arcana}"
+						},
+						{
+							"type": "item",
+							"name": "Equipment:",
+							"entry": "{@item common clothes|PHB}, 2 × {@item rations (1 day)|PHB}, {@item waterskin|PHB}, {@item Arcane Shard|FBG}, 5 gp, in addition to that of your background"
+						}
+					]
+				},
+				{
+					"type": "entries",
+					"name": "At Level 0",
+					"entries": [
+						"You have this only until you reach level 1.",
+						{
+							"type": "entries",
+							"name": "Untapped Power",
+							"entries": [
+								"Only at level 0, you gain access to two cantrips of your choice from {@spell Blade Ward}"
+							]
+						}
+					]
+				}
+			],
+			"foundryFlags": {
+				"faleria": {
+					"aspiration": {
+						"about": [
+							"Mages are attuned to the arcane. Some are born with it, others study it and others train to become connected to it.",
+							"Regardless of how you came to experiment with this power, it now fuels your capabilities and strengthenes your resolve. Your journey to becoming a full fledged arcane master is only beggining, but bright days lay ahead."
+						],
+						"hd": {
+							"number": 1,
+							"faces": 6
+						},
+						"savingThrowProficiencies": [
+							{
+								"choose": {
+									"from": [
+										"int",
+										"wis",
+										"cha"
+									]
+								}
+							}
+						],
+						"skillProficiencies": [
+							{
+								"arcana": true
+							}
+						],
+						"startingEquipment": [
+							{
+								"_": [
+									{
+										"item": "common clothes|PHB"
+									},
+									{
+										"item": "rations (1 day)|PHB",
+										"quantity": 2
+									},
+									{
+										"item": "waterskin|PHB"
+									},
+									{
+										"item": "Arcane Shard|FBG"
+									},
+									{
+										"value": 500
+									}
+								]
+							}
+						],
+						"features": [
+							{
+								"name": "Untapped Power",
+								"entries": [
+									"Only at level 0, you gain access to two cantrips of your choice from {@spell Blade Ward}"
+								]
+							}
+						]
+					}
+				}
+			},
+			"fluff": {
+				"images": [
+					{
+						"type": "image",
+						"href": {
+							"type": "external",
+							"url": "homebrew/images/hero-portrait-23.png"
+						},
+						"title": "Dwarf Mage"
+					}
+				]
+			}
 		}
 	],
 	"feat": [
@@ -1000,6 +1144,315 @@
 					}
 				}
 			}
+		}
+	],
+	"class": [
+		{
+			"name": "Arcanist",
+			"source": "FBG",
+			"hd": {
+				"number": 1,
+				"faces": 6
+			},
+			"proficiency": [
+				"str",
+				"con"
+			],
+			"startingProficiencies": {
+				"armor": [
+					"light"
+				],
+				"weapons": [
+					"simple"
+				],
+				"skills": [
+					{
+						"choose": {
+							"from": [
+								"athletics",
+								"history",
+								"insight",
+								"survival"
+							],
+							"count": 2
+						}
+					}
+				]
+			},
+			"subclassTitle": "Path",
+			"classFeatures": [
+				"First Feature|Arcanist|FBG|1",
+				{
+					"classFeature": "Path|Arcanist|FBG|3",
+					"gainSubclassFeature": true
+				}
+			]
+		},
+		{
+			"name": "Rogue",
+			"source": "FBG",
+			"hd": {
+				"number": 1,
+				"faces": 8
+			},
+			"proficiency": [
+				"str",
+				"con"
+			],
+			"startingProficiencies": {
+				"armor": [
+					"light"
+				],
+				"weapons": [
+					"simple"
+				],
+				"skills": [
+					{
+						"choose": {
+							"from": [
+								"athletics",
+								"history",
+								"insight",
+								"survival"
+							],
+							"count": 2
+						}
+					}
+				]
+			},
+			"subclassTitle": "Path",
+			"classFeatures": [
+				"First Feature|Rogue|FBG|1",
+				{
+					"classFeature": "Path|Rogue|FBG|3",
+					"gainSubclassFeature": true
+				}
+			]
+		},
+		{
+			"name": "Ranger",
+			"source": "FBG",
+			"hd": {
+				"number": 1,
+				"faces": 8
+			},
+			"proficiency": [
+				"str",
+				"con"
+			],
+			"startingProficiencies": {
+				"armor": [
+					"light"
+				],
+				"weapons": [
+					"simple"
+				],
+				"skills": [
+					{
+						"choose": {
+							"from": [
+								"athletics",
+								"history",
+								"insight",
+								"survival"
+							],
+							"count": 2
+						}
+					}
+				]
+			},
+			"subclassTitle": "Path",
+			"classFeatures": [
+				"First Feature|Ranger|FBG|1",
+				{
+					"classFeature": "Path|Ranger|FBG|3",
+					"gainSubclassFeature": true
+				}
+			]
+		},
+		{
+			"name": "Sorcerer",
+			"source": "FBG",
+			"hd": {
+				"number": 1,
+				"faces": 8
+			},
+			"proficiency": [
+				"str",
+				"con"
+			],
+			"startingProficiencies": {
+				"armor": [
+					"light"
+				],
+				"weapons": [
+					"simple"
+				],
+				"skills": [
+					{
+						"choose": {
+							"from": [
+								"athletics",
+								"history",
+								"insight",
+								"survival"
+							],
+							"count": 2
+						}
+					}
+				]
+			},
+			"subclassTitle": "Path",
+			"classFeatures": [
+				"First Feature|Sorcerer|FBG|1",
+				{
+					"classFeature": "Path|Sorcerer|FBG|3",
+					"gainSubclassFeature": true
+				}
+			]
+		},
+		{
+			"name": "Fighter",
+			"source": "FBG",
+			"hd": {
+				"number": 1,
+				"faces": 8
+			},
+			"proficiency": [
+				"str",
+				"con"
+			],
+			"startingProficiencies": {
+				"armor": [
+					"light"
+				],
+				"weapons": [
+					"simple"
+				],
+				"skills": [
+					{
+						"choose": {
+							"from": [
+								"athletics",
+								"history",
+								"insight",
+								"survival"
+							],
+							"count": 2
+						}
+					}
+				]
+			},
+			"subclassTitle": "Path",
+			"classFeatures": [
+				"First Feature|Fighter|FBG|1",
+				{
+					"classFeature": "Path|Fighter|FBG|3",
+					"gainSubclassFeature": true
+				}
+			]
+		}
+	],
+	"classFeature": [
+		{
+			"name": "First Feature",
+			"level": 1,
+			"entries": [
+				"Describe the feature."
+			],
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Path",
+			"level": 3,
+			"entries": [
+				"At 3rd level, you choose a path. Your choice grants you features at 3rd level and again later."
+			],
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "First Feature",
+			"level": 1,
+			"entries": [
+				"Describe the feature."
+			],
+			"className": "Rogue",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Path",
+			"level": 3,
+			"entries": [
+				"At 3rd level, you choose a path. Your choice grants you features at 3rd level and again later."
+			],
+			"className": "Rogue",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "First Feature",
+			"level": 1,
+			"entries": [
+				"Describe the feature."
+			],
+			"className": "Ranger",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Path",
+			"level": 3,
+			"entries": [
+				"At 3rd level, you choose a path. Your choice grants you features at 3rd level and again later."
+			],
+			"className": "Ranger",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "First Feature",
+			"level": 1,
+			"entries": [
+				"Describe the feature."
+			],
+			"className": "Sorcerer",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Path",
+			"level": 3,
+			"entries": [
+				"At 3rd level, you choose a path. Your choice grants you features at 3rd level and again later."
+			],
+			"className": "Sorcerer",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "First Feature",
+			"level": 1,
+			"entries": [
+				"Describe the feature."
+			],
+			"className": "Fighter",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Path",
+			"level": 3,
+			"entries": [
+				"At 3rd level, you choose a path. Your choice grants you features at 3rd level and again later."
+			],
+			"className": "Fighter",
+			"classSource": "FBG",
+			"source": "FBG"
 		}
 	]
 }
