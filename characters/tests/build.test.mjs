@@ -247,6 +247,10 @@ test("a character keeps the features of a class that is hidden now", () => {
 		const {features} = sheetOf(make({levels: {[`${cls.name}|${cls.source}`]: 5}}));
 		assert.ok(features.length > 1, `${cls.name} (${cls.source}) has its features`);
 	}
+	const has = (ref, name) => books.get("class", ref).classFeatures.flat().some(it => it.name === name);
+	assert.ok(has("Rogue|PHB", "Steady Aim") && has("Sorcerer|PHB", "Magical Guidance") && has("Ranger|PHB", "Favored Foe"), "and what other books add to it");
+	const added = books.list("class", {isWithHidden: true}).flatMap(cls => cls.classFeatures.flat().filter(it => it.source !== cls.source));
+	assert.deepEqual(added.filter(it => globalThis.FaleriaUtil.isDisabledSource(it.source)).map(it => it.name), [], "but not from a book that is switched off");
 });
 
 test("picks come back after levelling down and up again", () => {

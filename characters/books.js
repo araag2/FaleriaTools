@@ -59,12 +59,13 @@ export class Books {
 		return this;
 	}
 
-	/** Hidden features are gone, except those that were hidden along with their class: a character may have that from before. */
+	/** Hidden features are gone, except those of a hidden class, as a character may have it from before: it only loses what books add that are switched off completely. */
 	#dropHiddenFeatures (kinds) {
 		for (const kind of ["class", "subclass"].filter(it => kinds.includes(it))) {
 			for (const ent of this.#lists[kind]) {
 				const isEntHidden = this.#isHidden(kind, ent);
-				const isGone = it => it.name && it.source && !(isEntHidden && it.source === ent.source) && this.#isHidden(`${kind}Feature`, it);
+				const isKept = it => isEntHidden && (it.source === ent.source || !this.#isBookHidden(it.source, `${kind}Feature`));
+				const isGone = it => it.name && it.source && !isKept(it) && this.#isHidden(`${kind}Feature`, it);
 				ent[`${kind}Features`] = ent[`${kind}Features`]?.map(level => Array.isArray(level) ? level.filter(it => !isGone(it)) : level);
 			}
 		}
@@ -175,7 +176,7 @@ export class Books {
 		return ent;
 	}
 
-	#isBookHidden (source) { return ExcludeUtil.isExcluded("", "monster", source); }
+	#isBookHidden (source, prop = "monster") { return ExcludeUtil.isExcluded("", prop, source); }
 
 	#subclassesByClass = null;
 	/** The subclasses of a class that players can choose from. */
