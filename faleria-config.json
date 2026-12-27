@@ -1969,6 +1969,83 @@
 			"name": "Owlin"
 		},
 		{
+			"category": "class",
+			"source": "TCE",
+			"name": "Artificer"
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "Ability Score Improvement",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 12
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "Ability Score Improvement",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 16
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "Ability Score Improvement",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 19
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "Ability Score Improvement",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 4
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "Ability Score Improvement",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 8
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "Artificer Specialist",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 3
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "Artificer Specialist Feature",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 15
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "Artificer Specialist Feature",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 5
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "Artificer Specialist Feature",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 9
+		},
+		{
 			"category": "classFeature",
 			"source": "TCE",
 			"name": "Cantrip Formulas",
@@ -2035,10 +2112,34 @@
 		{
 			"category": "classFeature",
 			"source": "TCE",
+			"name": "Flash of Genius",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 7
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
 			"name": "Focused Aim",
 			"className": "Monk",
 			"classSource": "PHB",
 			"level": 5
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "Infuse Item",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 2
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "Infusions Known",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 2
 		},
 		{
 			"category": "classFeature",
@@ -2051,10 +2152,42 @@
 		{
 			"category": "classFeature",
 			"source": "TCE",
+			"name": "Magic Item Adept",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 10
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "Magic Item Master",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 18
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "Magic Item Savant",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 14
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
 			"name": "Magical Guidance",
 			"className": "Sorcerer",
 			"classSource": "PHB",
 			"level": 5
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "Magical Tinkering",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 1
 		},
 		{
 			"category": "classFeature",
@@ -2099,6 +2232,14 @@
 		{
 			"category": "classFeature",
 			"source": "TCE",
+			"name": "Optional Rule: Firearm Proficiency",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 1
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
 			"name": "Primal Awareness",
 			"className": "Ranger",
 			"classSource": "PHB",
@@ -2123,6 +2264,30 @@
 		{
 			"category": "classFeature",
 			"source": "TCE",
+			"name": "Soul of Artifice",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 20
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "Spell-Storing Item",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 11
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "Spellcasting",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 1
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
 			"name": "Spellcasting Focus",
 			"className": "Ranger",
 			"classSource": "PHB",
@@ -2135,6 +2300,22 @@
 			"className": "Rogue",
 			"classSource": "PHB",
 			"level": 3
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "The Right Tool for the Job",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 3
+		},
+		{
+			"category": "classFeature",
+			"source": "TCE",
+			"name": "Tool Expertise",
+			"className": "Artificer",
+			"classSource": "TCE",
+			"level": 6
 		},
 		{
 			"category": "classFeature",

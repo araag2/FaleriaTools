@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798378992,
+		"dateLastModified": 1798379149,
 		"edition": "classic"
 	},
 	"race": [
@@ -1351,6 +1351,47 @@
 					"gainSubclassFeature": true
 				}
 			]
+		},
+		{
+			"name": "Tinkerer",
+			"source": "FBG",
+			"hd": {
+				"number": 1,
+				"faces": 8
+			},
+			"proficiency": [
+				"str",
+				"con"
+			],
+			"startingProficiencies": {
+				"armor": [
+					"light"
+				],
+				"weapons": [
+					"simple"
+				],
+				"skills": [
+					{
+						"choose": {
+							"from": [
+								"athletics",
+								"history",
+								"insight",
+								"survival"
+							],
+							"count": 2
+						}
+					}
+				]
+			},
+			"subclassTitle": "Path",
+			"classFeatures": [
+				"First Feature|Tinkerer|FBG|1",
+				{
+					"classFeature": "Path|Tinkerer|FBG|3",
+					"gainSubclassFeature": true
+				}
+			]
 		}
 	],
 	"classFeature": [
@@ -1451,6 +1492,26 @@
 				"At 3rd level, you choose a path. Your choice grants you features at 3rd level and again later."
 			],
 			"className": "Fighter",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "First Feature",
+			"level": 1,
+			"entries": [
+				"Describe the feature."
+			],
+			"className": "Tinkerer",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Path",
+			"level": 3,
+			"entries": [
+				"At 3rd level, you choose a path. Your choice grants you features at 3rd level and again later."
+			],
+			"className": "Tinkerer",
 			"classSource": "FBG",
 			"source": "FBG"
 		}
