@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798465440,
+		"dateLastModified": 1798499241,
 		"edition": "classic"
 	},
 	"race": [
@@ -1429,7 +1429,7 @@
 							"type": "entries",
 							"name": "To Pray",
 							"entries": [
-								"Only at level 0,"
+								"Only at level 0, you gain access to the {@spell Radiant Strike|FBG} cantrip."
 							]
 						}
 					]
@@ -1510,7 +1510,7 @@
 							{
 								"name": "To Pray",
 								"entries": [
-									"Only at level 0,"
+									"Only at level 0, you gain access to the {@spell Radiant Strike|FBG} cantrip."
 								]
 							}
 						],
