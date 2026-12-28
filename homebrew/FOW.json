@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339682,
-		"dateLastModified": 1796907341,
+		"dateLastModified": 1798462412,
 		"edition": "classic"
 	},
 	"race": [
@@ -104,6 +104,21 @@
 			"entries": [
 				"Describe the race."
 			]
+		}
+	],
+	"class": [
+		{
+			"name": "Shaman (WIP)",
+			"source": "FOW",
+			"hd": {
+				"number": 1,
+				"faces": 8
+			},
+			"proficiency": [
+				"str",
+				"wis"
+			],
+			"classFeatures": []
 		}
 	]
 }

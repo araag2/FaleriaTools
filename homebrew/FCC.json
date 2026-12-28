@@ -13,7 +13,14 @@
 			}
 		],
 		"dateAdded": 1796817510,
-		"dateLastModified": 1796908088,
+		"dateLastModified": 1798462339,
 		"edition": "classic"
-	}
+	},
+	"class": [
+		{
+			"name": "Dread Hunter (WIP)",
+			"source": "FCC",
+			"classFeatures": []
+		}
+	]
 }

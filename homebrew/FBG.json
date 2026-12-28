@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798413750,
+		"dateLastModified": 1798465440,
 		"edition": "classic"
 	},
 	"race": [
@@ -645,10 +645,11 @@
 			"entries": [
 				"Padded armor consists of quilted layers of cloth and batting. You can rest with this armor on."
 			],
-			"type": "HA",
 			"value": 500,
 			"weight": 8,
-			"ac": 12
+			"ac": 12,
+			"type": "LA",
+			"dexterityMax": 0
 		}
 	],
 	"itemProperty": [
@@ -1031,7 +1032,7 @@
 						{
 							"type": "item",
 							"name": "Skills:",
-							"entry": "{@skill Arcana}"
+							"entry": "{@skill Arcana} or {@skill Nature}"
 						},
 						{
 							"type": "item",
@@ -1054,6 +1055,13 @@
 								"You must be holding your Arcane Shard in order to cast any of your spells."
 							]
 						}
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Levels Up To",
+					"entries": [
+						"Upon reaching level 1, you take one of these classes: {@class Arcanist|FBG}, {@class Bard|PHB}, {@class Druid|PHB}, {@class Shaman (WIP)|FOW}, {@class Sorcerer|FBG} or {@class Tinkerer|FBG}."
 					]
 				},
 				{
@@ -1094,7 +1102,13 @@
 						],
 						"skillProficiencies": [
 							{
-								"arcana": true
+								"choose": {
+									"from": [
+										"arcana",
+										"nature"
+									],
+									"count": 1
+								}
 							}
 						],
 						"startingEquipment": [
@@ -1137,7 +1151,15 @@
 								]
 							}
 						],
-						"proficiencyBonus": 1
+						"proficiencyBonus": 1,
+						"levelsUpTo": [
+							"Arcanist|FBG",
+							"Bard|PHB",
+							"Druid|PHB",
+							"Shaman (WIP)|FOW",
+							"Sorcerer|FBG",
+							"Tinkerer|FBG"
+						]
 					}
 				}
 			},
@@ -1161,6 +1183,8 @@
 				"Aspiration"
 			],
 			"entries": [
+				"Warriors are people who have started to study the ways of martial combat. They aim to perfect the use of the weapons they wield.",
+				"Though mages can be found throughout the land, it's warriors like you that make up a majority of armies and heroes. You're now no better than a recruit, but with some training you could end up becoming a figure worth remembering.",
 				{
 					"type": "list",
 					"style": "list-hang-notitle",
@@ -1179,6 +1203,16 @@
 							"type": "item",
 							"name": "Proficiency Bonus:",
 							"entry": "+1"
+						},
+						{
+							"type": "item",
+							"name": "Armor:",
+							"entry": "Light armor"
+						},
+						{
+							"type": "item",
+							"name": "Weapons:",
+							"entry": "Simple weapons"
 						},
 						{
 							"type": "item",
@@ -1213,13 +1247,20 @@
 				},
 				{
 					"type": "entries",
+					"name": "Levels Up To",
+					"entries": [
+						"Upon reaching level 1, you take one of these classes: {@class Barbarian|PHB}, {@class Dread Hunter (WIP)|FCC}, {@class Fighter|FBG}, {@class Paladin|XPHB}, {@class Ranger|FBG}, {@class Rogue|FBG} or {@class Soul Gatherer|FYLT}."
+					]
+				},
+				{
+					"type": "entries",
 					"name": "From Level 1 On",
 					"entries": [
 						{
 							"type": "entries",
 							"name": "From Whence You Came",
 							"entries": [
-								"When you level up to 1st level, you gain the {@feat Mage Initiate|FBG} feat."
+								"When you level up to 1st level, you gain the {@feat Warrior Initiate|FBG} feat."
 							]
 						}
 					]
@@ -1287,10 +1328,34 @@
 							{
 								"name": "From Whence You Came",
 								"entries": [
-									"When you level up to 1st level, you gain the {@feat Mage Initiate|FBG} feat."
+									"When you level up to 1st level, you gain the {@feat Warrior Initiate|FBG} feat."
 								]
 							}
-						]
+						],
+						"about": [
+							"Warriors are people who have started to study the ways of martial combat. They aim to perfect the use of the weapons they wield.",
+							"Though mages can be found throughout the land, it's warriors like you that make up a majority of armies and heroes. You're now no better than a recruit, but with some training you could end up becoming a figure worth remembering."
+						],
+						"armorProficiencies": [
+							{
+								"light": true
+							}
+						],
+						"weaponProficiencies": [
+							{
+								"simple": true
+							}
+						],
+						"levelsUpTo": [
+							"Barbarian|PHB",
+							"Dread Hunter (WIP)|FCC",
+							"Fighter|FBG",
+							"Paladin|XPHB",
+							"Ranger|FBG",
+							"Rogue|FBG",
+							"Soul Gatherer|FYLT"
+						],
+						"proficiencyBonus": 1
 					},
 					"bonuses": [
 						{
@@ -1302,6 +1367,173 @@
 							"value": 1
 						}
 					]
+				}
+			}
+		},
+		{
+			"name": "Faithful",
+			"source": "FBG",
+			"optionType": [
+				"Aspiration"
+			],
+			"entries": [
+				"Faithful are people who aim to serve a higher power. They have started to study the realms of the divine but have yet to pledge allegiance to any poweful force.",
+				"Though the Gods have left this world, their blessing can still be given to those who prove themselves worthy. You can be one of those lucky few, all you need is conviction or, perhaps, something to offer.",
+				{
+					"type": "list",
+					"style": "list-hang-notitle",
+					"items": [
+						{
+							"type": "item",
+							"name": "Hit Dice:",
+							"entry": "1d8"
+						},
+						{
+							"type": "item",
+							"name": "Hit Points at Level 0:",
+							"entry": "8 + your Constitution modifier"
+						},
+						{
+							"type": "item",
+							"name": "Proficiency Bonus:",
+							"entry": "+1"
+						},
+						{
+							"type": "item",
+							"name": "Weapons:",
+							"entry": "Simple weapons"
+						},
+						{
+							"type": "item",
+							"name": "Saving Throws:",
+							"entry": "Wisdom or Charisma"
+						},
+						{
+							"type": "item",
+							"name": "Skills:",
+							"entry": "{@skill History} or {@skill Religion}"
+						},
+						{
+							"type": "item",
+							"name": "Equipment:",
+							"entry": "{@item common clothes|PHB}, 2 × {@item rations (1 day)|PHB}, {@item waterskin|PHB}, 10 gp, in addition to that of your background"
+						}
+					]
+				},
+				{
+					"type": "entries",
+					"name": "At Level 0",
+					"entries": [
+						"You have this only until you reach level 1.",
+						{
+							"type": "entries",
+							"name": "To Pray",
+							"entries": [
+								"Only at level 0,"
+							]
+						}
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Levels Up To",
+					"entries": [
+						"Upon reaching level 1, you take one of these classes: {@class Cleric|PHB}, {@class Paladin|XPHB} or {@class Warlock|PHB}."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "From Level 1 On",
+					"entries": [
+						{
+							"type": "entries",
+							"name": "From Whence You Came",
+							"entries": [
+								"When you level up to 1st level, you gain the {@feat Faithful Initiate|FBG} feat."
+							]
+						}
+					]
+				}
+			],
+			"foundryFlags": {
+				"faleria": {
+					"aspiration": {
+						"about": [
+							"Faithful are people who aim to serve a higher power. They have started to study the realms of the divine but have yet to pledge allegiance to any poweful force.",
+							"Though the Gods have left this world, their blessing can still be given to those who prove themselves worthy. You can be one of those lucky few, all you need is conviction or, perhaps, something to offer."
+						],
+						"hd": {
+							"number": 1,
+							"faces": 8
+						},
+						"savingThrowProficiencies": [
+							{
+								"choose": {
+									"from": [
+										"wis",
+										"cha"
+									]
+								}
+							}
+						],
+						"skillProficiencies": [
+							{
+								"choose": {
+									"from": [
+										"history",
+										"religion"
+									],
+									"count": 1
+								}
+							}
+						],
+						"startingEquipment": [
+							{
+								"_": [
+									{
+										"item": "common clothes|PHB"
+									},
+									{
+										"item": "rations (1 day)|PHB",
+										"quantity": 2
+									},
+									{
+										"item": "waterskin|PHB"
+									},
+									{
+										"value": 1000
+									}
+								]
+							}
+						],
+						"features": [
+							{
+								"name": "To Pray",
+								"entries": [
+									"Only at level 0,"
+								]
+							}
+						],
+						"proficiencyBonus": 1,
+						"weaponProficiencies": [
+							{
+								"simple": true
+							}
+						],
+						"levelsUpTo": [
+							"Cleric|PHB",
+							"Paladin|XPHB",
+							"Warlock|PHB"
+						],
+						"keeps": [
+							{
+								"name": "From Whence You Came",
+								"entries": [
+									"When you level up to 1st level, you gain the {@feat Faithful Initiate|FBG} feat."
+								]
+							}
+						]
+					}
 				}
 			}
 		}
@@ -1357,7 +1589,7 @@
 					"type": "entries",
 					"name": "Cut",
 					"entries": [
-						"After you score a critical hit with a weapon that deals slashing damage to a creature, your next attack against the same creature, before the start of their next turn, is made at advantage. You can only gain this benefit once per turn."
+						"After you score a critical hit with a weapon that deals slashing damage to a creature, the next attack against the same creature, before the start of their next turn, is made at advantage. You can only gain this benefit once per turn."
 					]
 				},
 				{
@@ -1380,6 +1612,19 @@
 			"prerequisite": [
 				{
 					"other": "Warrior Aspiration"
+				}
+			]
+		},
+		{
+			"name": "Faithful Initiate",
+			"source": "FBG",
+			"entries": [
+				"Describe the feat."
+			],
+			"category": "O",
+			"prerequisite": [
+				{
+					"other": "Faithful Aspiration"
 				}
 			]
 		}
@@ -1826,6 +2071,126 @@
 					}
 				]
 			}
+		},
+		{
+			"name": "Radiant Strike",
+			"source": "FBG",
+			"level": 0,
+			"school": "D",
+			"time": [
+				{
+					"number": 1,
+					"unit": "action"
+				}
+			],
+			"range": {
+				"type": "point",
+				"distance": {
+					"type": "self"
+				}
+			},
+			"components": {
+				"s": true,
+				"m": "a weapon with which you have proficiency and that is worth at least 1 CP"
+			},
+			"duration": [
+				{
+					"type": "instant"
+				}
+			],
+			"entries": [
+				"Guided by a flash of magical insight, you make one attack with the weapon used in the spell's casting. The attack uses your spellcasting ability for the attack and damage rolls instead of using Strength or Dexterity. If the attack deals damage, it can be Radiant damage or the weapon's normal damage type (your choice)."
+			],
+			"classes": {
+				"fromClassList": [
+					{
+						"name": "Arcanist",
+						"source": "FBG"
+					},
+					{
+						"name": "Tinkerer",
+						"source": "FBG"
+					},
+					{
+						"name": "Bard",
+						"source": "PHB"
+					},
+					{
+						"name": "Sorcerer",
+						"source": "FBG"
+					},
+					{
+						"name": "Warlock",
+						"source": "PHB"
+					},
+					{
+						"name": "Cleric",
+						"source": "PHB"
+					}
+				]
+			},
+			"entriesHigherLevel": [
+				{
+					"type": "entries",
+					"name": "Cantrip Upgrade",
+					"entries": [
+						"The attack deals extra radiant damage when you reach levels 5 ({@scaledamage 2d6|1-9|1d6}), 11 ({@scaledamage 2d6|1-9|2d6}), and 17 ({@scaledamage 2d6|1-9|3d6})."
+					]
+				}
+			]
+		},
+		{
+			"name": "Faithful Strike",
+			"source": "FBG",
+			"level": 0,
+			"school": "V",
+			"time": [
+				{
+					"number": 1,
+					"unit": "action"
+				}
+			],
+			"range": {
+				"type": "point",
+				"distance": {
+					"type": "feet",
+					"amount": 60
+				}
+			},
+			"components": {
+				"v": true,
+				"s": true
+			},
+			"duration": [
+				{
+					"type": "instant"
+				}
+			],
+			"entries": [
+				"The trust you have in your God will never falter and it shall be repaid in kind! You can conjure a sphere of light between your palms and throw it at an enemy. Make a ranged spell attack against a creature you can see within range, which deals 1d8 radiant damage on a hit.",
+				"If you roll a 1 on a d8 for this spell, you can roll another d8, and add it to the damage. When you cast this spell, the maximum number of these d8s you can add to the spell's damage equals your spellcasting ability modifier."
+			],
+			"classes": {
+				"fromClassList": [
+					{
+						"name": "Cleric",
+						"source": "PHB"
+					},
+					{
+						"name": "Warlock",
+						"source": "PHB"
+					}
+				]
+			},
+			"entriesHigherLevel": [
+				{
+					"type": "entries",
+					"name": "Cantrip Upgrade",
+					"entries": [
+						"The spell's damage increases by {@dice 1d8} when you reach 5th level ({@dice 2d8}), 11th level ({@dice 3d8}), and 17th level ({@dice 4d8})."
+					]
+				}
+			]
 		}
 	],
 	"condition": [
