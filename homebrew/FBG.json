@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798400951,
+		"dateLastModified": 1798413750,
 		"edition": "classic"
 	},
 	"race": [
@@ -1352,7 +1352,29 @@
 			"name": "Warrior Initiate",
 			"source": "FBG",
 			"entries": [
-				"Describe the feat."
+				"Your training with various weaponry allows you to excel in combat. You gain the following traits:",
+				{
+					"type": "entries",
+					"name": "Cut",
+					"entries": [
+						"After you score a critical hit with a weapon that deals slashing damage to a creature, your next attack against the same creature, before the start of their next turn, is made at advantage. You can only gain this benefit once per turn."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Smash",
+					"entries": [
+						"After you score a critical hit with a weapon that deals bludgeoning damage to a creature, you can carry the attack's momentum by attempting to attack another creature of your choice within range. This extra attack does not cost an action but can only be performed once per turn."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Stab",
+					"entries": [
+						"After you score a critical hit with a weapon that deals piercing damage to a creature, the creature has disadvantage on its next attack roll before the start of your next turn.",
+						"Additionally, once per turn you can reroll one of a weapon's damage dice, and must use the new roll."
+					]
+				}
 			],
 			"category": "O",
 			"prerequisite": [
