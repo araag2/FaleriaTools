@@ -10,7 +10,7 @@ import {MAX_LEVEL} from "../model/levels.js";
 import {drawPips} from "../uses.js";
 import {endConcentration} from "../model/lasting.js";
 import {restButtons} from "./rests.js";
-import {CONDITIONS, sentence} from "../model/rules.js";
+import {sentence} from "../model/rules.js";
 import {WAYS} from "./round.js";
 import {riddenBy, speedsNow, wayToMove} from "../model/round.js";
 import {showSummons} from "./summons.js";
@@ -153,13 +153,13 @@ function drawState (session) {
 				iconButton("close", "Leave the form", change((_, it) => leaveForm(it))),
 			),
 			buffChips(session),
-			state.exhaustion > 0 && stateChip("condition", "exhaustion", `Exhaustion ${state.exhaustion}`, () => showCondition("exhaustion"),
+			state.exhaustion > 0 && stateChip("condition", "exhaustion", `Exhaustion ${state.exhaustion}`, () => showCondition(books, "exhaustion"),
 				iconButton("less", "One level less", change((_, it) => setExhaustion(it, state.exhaustion - 1)), {"data-key": "exhaustion/less"}),
 				iconButton("add", "One level more", change((_, it) => setExhaustion(it, state.exhaustion + 1)), {"data-key": "exhaustion/more"}),
 			),
-			state.conditions.map(name => stateChip("condition", name, sentence(name), () => showCondition(name), iconButton("close", `No longer ${name}`, change((_, it) => toggleCondition(it, name))))),
+			state.conditions.map(name => stateChip("condition", name, sentence(name), () => showCondition(books, name), iconButton("close", `No longer ${name}`, change((_, it) => toggleCondition(it, name))))),
 			menuButton([icon("add"), "Condition"], () => [
-				...CONDITIONS.map(name => [[symbol("condition", name), sentence(name)], change((_, it) => toggleCondition(it, name)), {isCurrent: state.conditions.includes(name)}]),
+				...books.conditions().map(name => [[symbol("condition", name), sentence(name)], change((_, it) => toggleCondition(it, name)), {isCurrent: state.conditions.includes(name)}]),
 				[[symbol("condition", "exhaustion"), "Exhaustion"], change((_, it) => setExhaustion(it, state.exhaustion + 1)), {isCurrent: state.exhaustion > 0}],
 			], {class: "text-button"}),
 			h("button", {"type": "button", "class": "text-button", "title": "Haste, Bless, Shield of Faith, temporary hit points and more", "data-key": "add-buff", "onclick": () => showBuffs(session)}, icon("add"), "Buff"),

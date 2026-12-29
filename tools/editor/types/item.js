@@ -1,7 +1,7 @@
 import {CUSTOM, FormError, choice, combo, field, flag, group, hasOnly, integer, list, number, parseNumber, part, same, setKey, text} from "../fields.js";
 import {BONUSES, DAMAGE_TYPES, DICE} from "./options.js";
 import {effectsSection} from "./effects.js";
-import {conditionList, damageList, description, filter, loreSection, makeType, nameField, section, toOwn} from "./base.js";
+import {conditionList, damageList, description, filter, loreSection, makeType, nameField, ownOptions, section, toOwn} from "./base.js";
 import * as versions from "./item-versions.js";
 
 // ----- Types and properties: each edition of the rules has its own -----
@@ -96,7 +96,7 @@ const properties = field("property", "Properties", list(PROPERTY_OPTIONS, {mustP
 	isWide: true,
 	describe: val => typeof val === "string" ? val.split("|")[0] : `${PROPERTY_OPTIONS.find(([v]) => v === val.uid)?.[1] ?? val.uid} (${val.note})`,
 	/** Those of the custom books. */
-	moreOptions: database => database.getOwnRows().filter(it => it.type.prop === "itemProperty").map(({ent, source, name}) => [`${ent.abbreviation}|${source}`, `${name} (${source})`]),
+	moreOptions: ownOptions("itemProperty", ({ent, source}) => `${ent.abbreviation}|${source}`),
 });
 
 const codeOf = values => String(values.kind === CUSTOM ? "" : values.kind).split("|")[0];

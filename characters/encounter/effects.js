@@ -1,4 +1,4 @@
-import {ABILITIES, ABILITY_NAMES, CONDITIONS, sentence} from "../model/rules.js";
+import {ABILITIES, ABILITY_NAMES, sentence} from "../model/rules.js";
 import {addEffect, answer, changeEffect, concentrationOf, effectsOf, endEffect, findEffect, labelOf, takeEffect} from "../model/encounter/effects.js";
 import {bubble, h, icon, toast} from "../../tools/shared/dom.js";
 import {colorField, effectChip, paint} from "../looks.js";
@@ -131,7 +131,7 @@ export function askEffect (session, ids, anchor) {
 			const isUsual = name => typed ? isFound(name) : COMMON.includes(name);
 			const tags = new Map(encounter.effects.filter(it => it.kind === "tag" && isFound(it.name)).map(it => [`${it.name}/${it.color}`, it]));
 			fill(list,
-				group("Conditions", [...CONDITIONS.map(it => [it, {}]), ["exhaustion", {level: 1}]].filter(([it]) => isFound(it)).map(([it, more]) => colored(own("condition", it, more, [symbol("condition", it), sentence(it)]), "condition", it))),
+				group("Conditions", [...books.conditions().map(it => [it, {}]), ["exhaustion", {level: 1}]].filter(([it]) => isFound(it)).map(([it, more]) => colored(own("condition", it, more, [symbol("condition", it), sentence(it)]), "condition", it))),
 				group(typed ? "Spells" : "Spells: type to find others", spellsNamed(books, isUsual).slice(0, MOST_FOUND).map(it => other(it.name, () => put(effectOfSpell(session, it))))),
 				group("Others", OTHERS.filter(it => isFound(it.name)).map(it => other(it.name, () => putOther(it), it.isHeld && symbol("use", "concentration")))),
 				group("Your tags", [...tags.values()].map(({name, color}) => paint(own("tag", name, {color}, name), color))),
@@ -177,7 +177,7 @@ function openEffect (session, id, fighterId, anchor) {
 		const {until, save} = it;
 		const lasts = until && !DURATIONS.some(([left]) => left === until.left) ? [...DURATIONS, [until.left, describeRounds(until.left)]].sort(([a], [b]) => (a ?? 0) - (b ?? 0)) : DURATIONS;
 		const spell = it.kind === "effect" && spellsNamed(session.books, name => name === it.name)[0];
-		const read = it.kind === "condition" ? () => showCondition(it.name) : spell ? () => showEntry("spell", spell) : null;
+		const read = it.kind === "condition" ? () => showCondition(session.books, it.name) : spell ? () => showEntry("spell", spell) : null;
 		const toggle = one => set({on: it.on.includes(one) ? it.on.filter(other => other !== one) : [...it.on, one]});
 		const isHeld = concentrationOf(encounter, fighterId) === it;
 

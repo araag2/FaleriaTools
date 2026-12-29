@@ -132,7 +132,7 @@ const equipment = stored(group("startingEquipment", "Equipment", [
 		isGrow: true,
 		placeholder: "e.g. 2 torches",
 		describe: val => typeof val === "string" ? val.split("|")[0] : null,
-		browse: {label: "From the books...", title: "Add items", types: ["item", "baseitem"], toValue: row => `${row.ent.name}|${row.source}`},
+		browse: {label: "From the books...", title: "Add items", types: ["item", "baseitem", "itemGroup"], toValue: row => `${row.ent.name}|${row.source}`},
 	}),
 ], {
 	isWide: true,

@@ -16,6 +16,17 @@ test("a paragraph is indented if the writer starts it with a tab or spaces, and 
 	isKept(`${INDENT}One.`);
 });
 
+test("a line with dashes ends the text of a heading", () => {
+	const section = {type: "entries", name: "Cut", entries: ["One.", "Two."]};
+	assert.deepEqual(textToEntries("Before.\n\n## Cut\nOne.\n\nTwo.\n\n---\n\nAfter.\n\nMore."), ["Before.", section, "After.", "More."]);
+	for (const line of ["\n---\n", "\r\n---\r\n", "\n\n  ----- \n\n"]) assert.deepEqual(textToEntries(`## Cut\nOne.\n\nTwo.${line}After.`), [section, "After."], JSON.stringify(line));
+	assert.deepEqual(textToEntries("---\n\nOne.\n\n---"), ["One."], "without a heading, there is nothing to end");
+	assert.deepEqual(textToEntries("## Cut\nOne.\n\nTwo.\n---\n## Cut\nOne.\n\nTwo."), [section, section]);
+	assert.equal(entriesToText([section, "After.", section]), "## Cut\n\nOne.\n\nTwo.\n\n---\n\nAfter.\n\n## Cut\n\nOne.\n\nTwo.");
+	assert.equal(entriesToText(["---"]), null, "a text that looks like one is kept as it is");
+	isKept(entriesToText([section, "After.", {type: "list", items: ["a", "b"]}, section]));
+});
+
 test("only paragraphs are indented", () => {
 	assert.deepEqual(textToEntries("  - One\n  - Two"), [{type: "list", items: ["One", "Two"]}]);
 	assert.deepEqual(textToEntries("  ## Name\nOne.\n\n  Two."), [{type: "entries", name: "Name", entries: ["One.", `${INDENT}Two.`]}]);

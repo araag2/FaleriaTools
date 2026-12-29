@@ -279,6 +279,13 @@ globalThis.FaleriaUtil = class {
 	}
 	// endregion
 
+	/** "dazed|FBG" for a condition of a custom book. Creatures name what they are immune to without a book, and the site then links to the Player's Handbook. */
+	static getConditionUid (name) {
+		if (Parser.CONDITIONS.includes(`${name}`.toLowerCase())) return name;
+		const own = globalThis.BrewUtil2?.getBrewProcessedFromCache("condition").find(it => it.name.toLowerCase() === `${name}`.toLowerCase());
+		return own ? `${name}|${own.source}` : name;
+	}
+
 	// region Schools of magic of Faleria, next to those of the books. The editor and the character app list them too (`tools/shared/symbols.js`)
 	static _SCHOOLS = [{abv: "S", full: "Soulamancy", short: "Soul.", color: "#e06c00"}];
 

@@ -32,6 +32,7 @@ Dropdowns take your own values too: type anything that isn't in the list. If the
 ### Writing text
 
 - Leave an empty line between paragraphs. Start a line with `- ` for a bullet, or `## ` for a heading.
+- Everything below a heading belongs to it. To go on with normal text, write `---` on a line of its own, or use **Insert → End of a heading's text**.
 - Paragraphs line up on the left. For one that starts further in, put a few spaces before it, or use **Insert → Indented paragraph**.
 - **Link** adds a link to any spell, creature, item or condition. You pick it from a list.
 - **Insert** adds dice, attacks, damage, pictures and more.
@@ -44,6 +45,7 @@ Dropdowns take your own values too: type anything that isn't in the list. If the
 - **Aspirations:** **Levels up to** names the classes a character can take at level 1. Leave it empty for any class.
 - **Items:** **Stronger versions** adds a +1, +2 or +3 version as an item of its own. When you change the original, the editor asks whether to update them.
 - **Weight:** type it in lb or in kg, and the other box follows. The books store pounds, and everyone can switch what the site and the character app show.
+- **Conditions:** make your own under **New → Something else → Condition**. You can then pick it wherever there is a list of conditions, and link to it. Players and the DM find it in the character app too.
 - **Item properties:** make your own under **New → Something else → Item property**, then pick it on a weapon.
 - **Classes and subclasses** are edited together with their features. Mark the levels at which players get something from their subclass.
 - **Names:** when you rename something, everything in your books that belongs to it or is based on it follows.

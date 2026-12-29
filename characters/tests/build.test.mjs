@@ -169,6 +169,22 @@ test("the items of the custom books are there, like the official ones", async ()
 	assert.ok(item.length);
 });
 
+test("a holy symbol of any shape can be carried, and is what a background gives", () => {
+	const names = books.list("item").map(it => `${it.name}|${it.source}`);
+	for (const name of ["Holy Symbol|PHB", "Arcane Focus|PHB", "Amulet|PHB"]) assert.ok(names.includes(name), name);
+	assert.ok(!names.includes("Absorbing Tattoo|TCE"), "each kind of a magic item is one by itself");
+	const {items, choices} = sheetOf({...make({levels: {"Cleric|PHB": 1}, background: "Acolyte|PHB"}), items: null});
+	assert.equal(items.filter(it => it.ref === "Holy Symbol|PHB").length, 1);
+	const options = choices.filter(it => it.kind === "item").flatMap(it => it.options()).map(it => it.label);
+	assert.ok(!options.includes("Holy Symbol"), "whoever picks one picks its shape");
+});
+
+test("the conditions of the custom books are there, like the official ones", () => {
+	assert.ok(books.conditions().includes("prone") && books.conditions().includes("dazed"));
+	assert.equal(books.ownCondition("dazed").source, "FBG");
+	assert.equal(books.ownCondition("prone"), undefined);
+});
+
 test("Aspiration: armor and weapons at level 0, and the classes it levels up to", () => {
 	const base = books.get("aspiration", "Young Adventurer|TEST");
 	const {aspiration} = base.foundryFlags.faleria;

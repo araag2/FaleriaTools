@@ -75,7 +75,7 @@ export function splitOff ({items}, id) {
 
 /* ----- What a new character starts with ----- */
 
-const isFocus = scfType => it => it.scfType === scfType;
+const isFocus = scfType => it => it.scfType === scfType && !it._isItemGroup;
 const inTools = key => it => TOOLS[key].includes(it.name.toLowerCase());
 /** The books' names for "a weapon of your choice" and the like. */
 const CATEGORIES = {

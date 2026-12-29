@@ -12,6 +12,7 @@ const OWN = {
 		{name: "Goblin King", source: "Own", languages: ["Goblin", "Faleric"], action: [{name: "Order", entries: ["Orders."]}]},
 		{name: "Big Goblin", source: "Own", _copy: {name: "Goblin", source: "MM"}},
 	],
+	condition: [{name: "Dazed", source: "Own", entries: ["No reactions."]}, {name: "Prone", source: "Own", entries: ["Our own rules."]}],
 };
 const files = {"homebrew/index.json": {toImport: ["Own.json"]}, "homebrew/Own.json": OWN};
 const store = {pLoad: async path => ({data: files[path] ?? readJson(path), version: "1"})};
@@ -22,6 +23,13 @@ test("every type with a place in data/ has official entries", async () => {
 	for (const type of allTypes().filter(it => it.files || it.index)) {
 		const rows = await database.pGetRows([type.prop]);
 		assert.ok(rows.some(it => !it.book), type.plural);
+	}
+});
+
+test("conditions of your own can be picked wherever there is a list of them", () => {
+	for (const [prop, id] of [["spell", "conditionInflict"], ["monster", "conditionImmune"], ["item", "conditionImmune"]]) {
+		const {moreOptions} = getType(prop).fields.find(it => it.id === id);
+		assert.deepEqual(moreOptions(database), [["dazed", "Dazed (Own)"]], `${prop}: once each, stored as the site does`);
 	}
 });
 

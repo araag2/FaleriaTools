@@ -5,7 +5,7 @@ import {drawSpellList} from "./spell-lists.js";
 import {h, icon, iconButton, menuButton, pAskText, pTell, suggest, weightBoxes} from "../shared/dom.js";
 import {pPickBlocks, pPickEntries} from "./pickers.js";
 import {pSavePicture} from "./store.js";
-import {INDENT, pictureEntry, pictureUrl, withoutTags} from "../shared/text.js";
+import {INDENT, SECTION_END, pictureEntry, pictureUrl, withoutTags} from "../shared/text.js";
 import {colored, symbol} from "../shared/symbols.js";
 
 /**
@@ -32,6 +32,7 @@ const FORMATS = [
 	["Italic", "{@i text}"],
 	["Bullet list", "\n- First item\n- Second item\n"],
 	["Heading", "\n## Heading\n"],
+	["End of a heading's text", `\n\n${SECTION_END}\n\n`],
 	["Indented paragraph", `\n\n${INDENT}`],
 ];
 const LINKS = [["a condition", ["condition", "disease", "status"]], ["a spell", ["spell"]], ["an item", ["item", "baseitem", "itemGroup"]], ["a creature", ["monster"]], ["something else", null]];
@@ -262,7 +263,7 @@ const widgets = {
 		return h("div", {class: "entries"},
 			area,
 			h("div", {class: "entries-bar"},
-				h("span", {class: "hint"}, "Blank line: new paragraph · Spaces before it: indented · \"- \": bullet · \"## \": heading"),
+				h("span", {class: "hint"}, "Blank line: new paragraph · Spaces: indented · \"- \": bullet · \"## \": heading, until \"---\""),
 				menuButton([icon("link"), "Link"], () => LINKS.map(([label, props]) => [`To ${label}...`, () => pLink(props)]), {class: "text-button"}),
 				menuButton(["Insert", icon("down")], () => [
 					...toItems(SNIPPETS),

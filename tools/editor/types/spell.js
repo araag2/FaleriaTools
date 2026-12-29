@@ -1,6 +1,6 @@
 import {titled} from "./options.js";
 import {CUSTOM, FormError, choice, clone, combo, field, group, hasOnly, integer, isObject, isSame, list, number, parseNumber, part, setKey, text} from "../fields.js";
-import {conditionList, damageList, description, filter, loreSection, makeType, nameField, section} from "./base.js";
+import {conditionList, damageList, description, filter, loreSection, makeType, nameField, ownOptions, section} from "./base.js";
 import {entriesToText, textToEntries} from "../../shared/text.js";
 
 const CLASS_LISTS = "data/generated/gendata-spell-source-lookup.json";
@@ -168,7 +168,7 @@ const classes = field("classes", "Classes", list(CLASSES), {
 	isWide: true,
 	describe: ({name, source}) => `${name} (${source})`,
 	/** Those of the custom books. */
-	moreOptions: database => database.getOwnRows().filter(it => it.type.prop === "class").map(({ent, source}) => [{name: ent.name, source}, `${ent.name} (${source})`]),
+	moreOptions: ownOptions("class", ({ent, source}) => ({name: ent.name, source})),
 	read: ({classes: val}) => {
 		if (val == null) return [];
 		return isObject(val) && (val.fromClassList ?? []).every(isObject) ? clone(val.fromClassList ?? []) : CUSTOM;

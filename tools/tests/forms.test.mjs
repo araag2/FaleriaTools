@@ -46,7 +46,7 @@ test("text and entries", () => {
 	assert.deepEqual(textToEntries("Wrapped\nline\n\n- an item\n  goes on"), ["Wrapped line", {type: "list", items: ["an item goes on"]}]);
 	assert.deepEqual(textToEntries("  "), []);
 	assert.equal(entriesToText([{type: "table"}]), null);
-	assert.equal(entriesToText([{type: "entries", name: "A", entries: ["x"]}, "Text after a section"]), null);
+	assert.equal(entriesToText([{type: "entries", name: "A", entries: ["x"]}, "Text after a section"]), "## A\n\nx\n\n---\n\nText after a section");
 });
 
 test("text without tags", () => {
@@ -146,6 +146,17 @@ test("creature: mistakes are explained", () => {
 		[{type: {type: " "}}, /needs a type/],
 	];
 	for (const [values, message] of mistakes) assert.throws(() => edit(newCreature(), values), err => err instanceof FormError && message.test(err.message));
+});
+
+test("text after a heading belongs to the introduction, and what follows with a name is a feature", () => {
+	const named = name => ({type: "entries", name, entries: [`About ${name}.`]});
+	const ent = {name: "Sailor", source: "Own", entries: ["Hello.", named("Life"), "After.", named("Feature: Ship"), named("Feature: Crew")]};
+	const form = new Form(getType("background").fields, ent);
+	assert.equal(form.values.intro, "Hello.\n\n## Life\n\nAbout Life.\n\n---\n\nAfter.");
+	assert.deepEqual(form.values.traits, ent.entries.slice(3));
+	form.values.intro += "\n\nMore.";
+	form.values.traits = form.values.traits.slice(1);
+	assert.deepEqual(form.dump().entries, ["Hello.", named("Life"), "After.", "More.", named("Feature: Crew")]);
 });
 
 test("a section can be taken from another entry", () => {

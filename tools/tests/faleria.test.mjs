@@ -36,6 +36,17 @@ test("armor: \"+ Dex\" is left out where Dexterity adds nothing", () => {
 	assert.equal(line({type: "HA"}), "AC 11");
 });
 
+test("a condition of a custom book links to that book, where it is only named", () => {
+	const before = site.BrewUtil2;
+	site.BrewUtil2 = {getBrewProcessedFromCache: prop => prop === "condition" ? [{name: "Dazed", source: "FBG"}, {name: "Prone", source: "FBG"}] : []};
+	try {
+		assert.equal(Parser.getFullCondImm(["dazed", "prone", "disease"], {isEntry: true}), "{@condition dazed|FBG}, {@condition prone}, {@condition disease}");
+		assert.equal(Parser.getFullCondImm(["dazed"], {isPlainText: true}), "dazed");
+	} finally {
+		site.BrewUtil2 = before;
+	}
+});
+
 test("aspirations have a page and a search category of their own", () => {
 	const aspiration = {name: "Brawler", source: "FBG", optionType: ["Aspiration"]};
 	assert.ok(FaleriaUtil.isAspiration(aspiration) && !FaleriaUtil.isAspiration({optionType: ["DG"]}) && !FaleriaUtil.isAspiration({}));

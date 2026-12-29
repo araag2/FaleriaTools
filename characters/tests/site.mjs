@@ -30,5 +30,5 @@ site.ExcludeUtil.pInitialise = async () => { site.ExcludeUtil.isInitialised = tr
 
 const {Books} = await import("../books.js");
 /** All content, loaded. */
-export const books = await new Books().pLoad("class", "subclass", "race", "background", "feat", "optionalfeature", "aspiration", "language", "spell", "item");
+export const books = await new Books().pLoad("class", "subclass", "race", "background", "feat", "optionalfeature", "aspiration", "language", "condition", "spell", "item");
 export {site};

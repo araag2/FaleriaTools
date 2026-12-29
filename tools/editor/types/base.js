@@ -16,17 +16,25 @@ export const nameField = field("name", "Name", text, {
 	},
 });
 
+/** The custom books' entries of a type as options for a list: `toValue(row)` is what to store for one. */
+export const ownOptions = (prop, toValue) => database => database.getOwnRows().filter(it => it.type.prop === prop).map(row => [toValue(row), `${row.name} (${row.source})`]);
+
 /** Types of damage, or conditions, such as those that something is immune to. */
 export const damageList = (id, label) => field(id, label, list(DAMAGE_TYPES), {symbols: "damage", isWide: true});
-export const conditionList = (id, label) => field(id, label, list(CONDITIONS), {symbols: "condition", isWide: true});
+export const conditionList = (id, label) => field(id, label, list(CONDITIONS), {
+	symbols: "condition",
+	isWide: true,
+	moreOptions: database => ownOptions("condition", ({ent}) => ent.name.toLowerCase())(database).filter(([own]) => !CONDITIONS.some(([it]) => it === own)),
+});
 
 export const description = (label = "Description", opts = {}) => field("entries", label, entries, opts);
 
-// Entries that start with some text, followed by blocks with a name. Each of the two is a field.
+// Entries that end with blocks that have a name, after some text. Each of the two is a field.
 const isNamed = it => isObject(it) && typeof it.name === "string" && Array.isArray(it.entries);
 const splitEntries = (list = []) => {
-	const at = Array.isArray(list) ? list.findIndex(isNamed) : -1;
-	return at < 0 ? [list, []] : [list.slice(0, at), list.slice(at)];
+	if (!Array.isArray(list)) return [list, []];
+	const at = list.findLastIndex(it => !isNamed(it)) + 1;
+	return [list.slice(0, at), list.slice(at)];
 };
 const joinEntries = (out, text, named, orig) => {
 	const all = [...text, ...named];
@@ -46,10 +54,7 @@ export const namedBlocks = (label, one, opts = {}) => ({
 	...blocks("traits", label, opts),
 	keys: ["entries"],
 	newBlock: () => ({type: "entries", name: `New ${one}`, entries: [`Describe the ${one}.`]}),
-	read: ent => {
-		const [, named] = splitEntries(ent.entries);
-		return named.every(isNamed) ? clone(named) : CUSTOM;
-	},
+	read: ent => clone(splitEntries(ent.entries)[1]),
 	write: (out, val, orig) => {
 		// Everything before the old blocks is the introduction, which can have got headings of its own
 		const all = out.entries ?? [];

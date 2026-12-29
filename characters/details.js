@@ -1,4 +1,5 @@
 import {bookName, entriesOf, factsOf, pFollow, pGetPicture, pageOf, subtitleOf, toText} from "./texts.js";
+import {CONDITIONS} from "./model/rules.js";
 import {describeAmount} from "./model/bonuses.js";
 import {factList, linkButton, partList, readWhole, redraw, signed} from "./view.js";
 import {h, iconButton, labelled, logError, toast} from "../tools/shared/dom.js";
@@ -141,7 +142,11 @@ export async function pShowLink ({page, source, hash}) {
 	}
 }
 
-export const showCondition = name => pShowLink({page: "conditionsdiseases.html", source: "PHB", hash: `${name}_phb`});
+export function showCondition (books, name) {
+	const own = !CONDITIONS.includes(name) && books.ownCondition(name);
+	if (own) showEntry("", own);
+	else pShowLink({page: "conditionsdiseases.html", source: "PHB", hash: `${name}_phb`});
+}
 
 /** Open what the links in texts lead to. */
 export function followLinks () {

@@ -1,13 +1,17 @@
 // Entries (the site's nested text format) <-> the plain text shown in the editor:
 // paragraphs separated by a blank line, "- item" lines for a bullet list, "- **Name:** text" lines for a list of facts,
-// "## Name" for a named section, "![caption](url)" for a picture. A paragraph lines up with the one above it, unless it
+// "## Name" for a named section, which goes on until the next one or a line with "---", "![caption](url)" for a picture. A paragraph lines up with the one above it, unless it
 // starts with a tab or a few spaces: that is stored as an em space, which every page shows as an indent.
+
+/** Ends a named section: what follows belongs to the text around it again. */
+export const SECTION_END = "---";
+const SECTION_END_LINES = /^[^\S\n]*-{3,}[^\S\n]*$/gm;
 
 const IMAGE_LINE = /^!\[([^\]\n]*)\]\(([^()\s]+)\)$/;
 
 export const hasOnly = (obj, keys) => Object.keys(obj).every(k => keys.includes(k));
 export const isObject = val => typeof val === "object" && val !== null && !Array.isArray(val);
-const isPlainText = val => typeof val === "string" && val !== "" && val === val.trim() && !val.includes("\n") && !/^(- |## |!\[)/.test(val);
+const isPlainText = val => typeof val === "string" && val !== "" && val === val.trim() && !val.includes("\n") && !/^(- |## |!\[|-{3,}$)/.test(val);
 
 export const pictureEntry = (url, title = "") => ({type: "image", href: {type: "external", url}, ...(title ? {title} : {})});
 
@@ -50,10 +54,9 @@ export function entriesToText (entries) {
 	let isInSection = false;
 	for (const ent of entries) {
 		const isSection = isObject(ent) && ent.type === "entries" && hasOnly(ent, ["type", "name", "entries"]) && isPlainText(ent.name) && Array.isArray(ent.entries);
-		// Text after a section would become part of it
-		if (!isSection && isInSection) return null;
 		const blocks = isSection ? [`## ${ent.name}`, ...ent.entries.map(blockToText)] : [blockToText(ent)];
 		if (blocks.includes(null)) return null;
+		if (!isSection && isInSection) out.push(SECTION_END);
 		out.push(...blocks);
 		isInSection = isSection;
 	}
@@ -63,9 +66,13 @@ export function entriesToText (entries) {
 export function textToEntries (text) {
 	const out = [];
 	let target = out;
-	for (const block of text.split(/\n\s*\n/)) {
+	for (const block of text.replace(SECTION_END_LINES, `\n${SECTION_END}\n`).split(/\n\s*\n/)) {
 		const rawLines = block.split(/\r?\n/).filter(line => line.trim());
 		let lines = rawLines.map(line => line.trim());
+		if (lines[0] === SECTION_END) {
+			target = out;
+			continue;
+		}
 		if (lines[0]?.startsWith("## ")) {
 			const section = {type: "entries", name: lines[0].slice(3).trim(), entries: []};
 			out.push(section);

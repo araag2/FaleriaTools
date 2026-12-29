@@ -2,6 +2,7 @@
  * Everything a character can be made of: the official content and the custom books, as the website loads them.
  * Only this file and texts.js use the site's own code. A `ref` names an entry: "Fighter|PHB", in any case.
  */
+import {CONDITIONS} from "./model/rules.js";
 import {subclassRef} from "./model/character.js";
 
 const {BrewUtil2, DataUtil, ExcludeUtil, Renderer, SourceUtil, UrlUtil} = globalThis;
@@ -28,10 +29,12 @@ const LOADERS = {
 		Renderer.spell.populateBrewLookup(brew);
 		return [...await DataUtil.spell.pLoadAll(), ...brew.spell ?? []];
 	},
-	item: async () => (await pLoadProp("item")).filter(it => !it._isItemGroup),
+	// Of the groups, those without magic are things to carry themselves, such as a holy symbol of any shape
+	item: async () => (await pLoadProp("item")).filter(it => !it._isItemGroup || it.rarity === "none"),
+	condition: async () => (await BrewUtil2.pGetBrewProcessed()).condition ?? [], // the official ones are in rules.js
 };
 /** What most of the app needs. Spells and items are larger, and load when they are first needed. */
-const BASICS = ["class", "subclass", "race", "background", "feat", "optionalfeature", "aspiration", "language", "action"];
+const BASICS = ["class", "subclass", "race", "background", "feat", "optionalfeature", "aspiration", "language", "action", "condition"];
 
 /** The books that spells mean when they name a creature or a kind of them, for the older and the newer ones. */
 const MANUALS = {classic: "MM", modern: "XMM"};
@@ -98,6 +101,12 @@ export class Books {
 		const [name, source] = lower(ref).split("#")[0].split("|");
 		return lookup.get(`${name}|${source || "phb"}`) ?? (source ? null : lookup.get(`${name}|xphb`)) ?? null;
 	}
+
+	/** A condition of the custom books by its name, or undefined. */
+	ownCondition (name) { return this.list("condition", {isWithHidden: true}).find(it => lower(it.name) === lower(name)); }
+
+	/** The names of all conditions without levels, the official ones first. */
+	conditions () { return [...new Set([...CONDITIONS, ...this.list("condition").map(it => lower(it.name))])]; }
 
 	#makeLookup (kind) {
 		return new Map(this.#lists[kind].flatMap(it => [it.name, ...(it.alias ?? [])].map(name => [lower(`${name}|${it.source}`), it])).reverse());

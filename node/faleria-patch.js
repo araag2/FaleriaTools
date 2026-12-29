@@ -211,6 +211,16 @@ const HOOKS = [
 	},
 	// endregion
 
+	// region Conditions
+	{
+		name: "Conditions: links to those of the custom books",
+		files: ["js/parser.js"],
+		anchor: `\`{@condition \${str}}\``,
+		position: "replace",
+		text: `\`{@condition \${globalThis.FaleriaUtil?.getConditionUid(str) ?? str}}\`/* FaleriaTools */`,
+	},
+	// endregion
+
 	// region Weights in lb or kg, as picked on the device, instead of lb and oz
 	{
 		name: "Weights: text in the picked unit",
