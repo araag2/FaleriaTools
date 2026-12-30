@@ -446,6 +446,11 @@
 			"name": "Lance"
 		},
 		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Studded Leather Armor"
+		},
+		{
 			"category": "class",
 			"source": "PHB",
 			"name": "Druid"

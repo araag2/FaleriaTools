@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798499241,
+		"dateLastModified": 1798594838,
 		"edition": "classic"
 	},
 	"race": [
@@ -650,6 +650,84 @@
 			"ac": 12,
 			"type": "LA",
 			"dexterityMax": 0
+		},
+		{
+			"name": "Brigandine Armor",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"Made from tough but flexible leather, this leather is reinforced with close-set rivets or spikes."
+			],
+			"type": "LA",
+			"value": 4500,
+			"weight": 13,
+			"ac": 12
+		},
+		{
+			"name": "+1 Brigandine Armor",
+			"source": "FBG",
+			"rarity": "rare",
+			"entries": [
+				"You have a +1 bonus to AC while wearing this armor.",
+				"Made from tough but flexible leather, this leather is reinforced with close-set rivets or spikes."
+			],
+			"type": "LA",
+			"weight": 13,
+			"ac": 12,
+			"bonusAc": "+1"
+		},
+		{
+			"name": "+2 Brigandine Armor",
+			"source": "FBG",
+			"rarity": "very rare",
+			"entries": [
+				"You have a +2 bonus to AC while wearing this armor.",
+				"Made from tough but flexible leather, this leather is reinforced with close-set rivets or spikes."
+			],
+			"type": "LA",
+			"weight": 13,
+			"ac": 12,
+			"bonusAc": "+2"
+		},
+		{
+			"name": "+3 Brigandine Armor",
+			"source": "FBG",
+			"rarity": "legendary",
+			"entries": [
+				"You have a +3 bonus to AC while wearing this armor.",
+				"Made from tough but flexible leather, this leather is reinforced with close-set rivets or spikes."
+			],
+			"type": "LA",
+			"weight": 13,
+			"ac": 12,
+			"bonusAc": "+3"
+		},
+		{
+			"name": "Iron Shell",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"An iron shell usable by Tartols on top of their shells. This shell is considered to be heavy armor.",
+				"While wearing this shell, a tartol's natural armor remains intact."
+			],
+			"type": "HA",
+			"value": 1000,
+			"weight": 23,
+			"ac": 17
+		},
+		{
+			"name": "Spiked Armor",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"This armor consists of a metal plates that cover the whole body. Each plate has a petruding spike coming off of it.",
+				"When a creature hits you with a melee attack made with a natural weapon, such as their fists, teeth or claws, they take 1 piercing damage."
+			],
+			"type": "MA",
+			"value": 40000,
+			"weight": 20,
+			"ac": 14,
+			"stealth": true
 		}
 	],
 	"itemProperty": [
@@ -1703,7 +1781,7 @@
 					}
 				]
 			},
-			"subclassTitle": "Path",
+			"subclassTitle": "Roguish Archetype",
 			"classFeatures": [
 				"First Feature|Rogue|FBG|1",
 				{
@@ -1904,26 +1982,6 @@
 			"entries": [
 				"Describe the feature."
 			],
-			"className": "Rogue",
-			"classSource": "FBG",
-			"source": "FBG"
-		},
-		{
-			"name": "Path",
-			"level": 3,
-			"entries": [
-				"At 3rd level, you choose a path. Your choice grants you features at 3rd level and again later."
-			],
-			"className": "Rogue",
-			"classSource": "FBG",
-			"source": "FBG"
-		},
-		{
-			"name": "First Feature",
-			"level": 1,
-			"entries": [
-				"Describe the feature."
-			],
 			"className": "Ranger",
 			"classSource": "FBG",
 			"source": "FBG"
@@ -1995,6 +2053,26 @@
 				"At 3rd level, you choose a path. Your choice grants you features at 3rd level and again later."
 			],
 			"className": "Tinkerer",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "First Feature",
+			"level": 1,
+			"entries": [
+				"Describe the feature."
+			],
+			"className": "Rogue",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Path",
+			"level": 3,
+			"entries": [
+				"At 3rd level, you choose a path. Your choice grants you features at 3rd level and again later."
+			],
+			"className": "Rogue",
 			"classSource": "FBG",
 			"source": "FBG"
 		}
