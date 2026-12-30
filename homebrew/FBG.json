@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798598807,
+		"dateLastModified": 1798640397,
 		"edition": "classic"
 	},
 	"race": [
@@ -65,7 +65,7 @@
 					"type": "entries",
 					"name": "Craft Expertise",
 					"entries": [
-						"You gain expertise with one crafting tool of your choice from: smith’s tools, mason’s tools, brewer's supplies or cook’s utensils.",
+						"You gain expertise with one crafting tool of your choice from: {@item Smith's Tools|PHB}, {@item Mason's Tools|PHB}, {@item Brewer's Supplies|PHB} or {@item Cook's Utensils|PHB}.",
 						"When you use Dwarven Cunning with a tool with which you are proficient, you get advantage with said tool for that craft as well."
 					]
 				},
@@ -110,7 +110,49 @@
 						}
 					]
 				}
-			}
+			},
+			"creatureTypes": [
+				"humanoid"
+			],
+			"ability": [
+				{
+					"choose": {
+						"weighted": {
+							"from": [
+								"str",
+								"dex",
+								"con",
+								"int",
+								"wis",
+								"cha"
+							],
+							"weights": [
+								2,
+								1
+							]
+						}
+					}
+				},
+				{
+					"choose": {
+						"weighted": {
+							"from": [
+								"str",
+								"dex",
+								"con",
+								"int",
+								"wis",
+								"cha"
+							],
+							"weights": [
+								1,
+								1,
+								1
+							]
+						}
+					}
+				}
+			]
 		},
 		{
 			"name": "Elf",
@@ -205,7 +247,7 @@
 						"type": "image",
 						"href": {
 							"type": "external",
-							"url": "homebrew/images/_copy-portrait-36.png"
+							"url": "homebrew/images/copy-portrait-36.png"
 						}
 					}
 				]
@@ -216,7 +258,10 @@
 						"fire"
 					]
 				}
-			}
+			},
+			"resist": [
+				"fire"
+			]
 		},
 		{
 			"name": "Ironroot",
@@ -2011,10 +2056,10 @@
 					"type": "entries",
 					"name": "Stab",
 					"entries": [
-						"After you score a critical hit with a weapon that deals piercing damage to a creature, the creature has disadvantage on its next attack roll before the start of your next turn.",
-						"Additionally, once per turn you can reroll one of a weapon's damage dice, and must use the new roll."
+						"After you score a critical hit with a weapon that deals piercing damage to a creature, the creature has disadvantage on its next attack roll before the start of your next turn."
 					]
-				}
+				},
+				"Additionally, once per turn you can reroll one of a weapon's damage dice, and must use the new roll."
 			],
 			"category": "O",
 			"prerequisite": [
@@ -2599,6 +2644,59 @@
 					]
 				}
 			]
+		},
+		{
+			"name": "Ice Block",
+			"source": "FBG",
+			"level": 1,
+			"school": "A",
+			"time": [
+				{
+					"number": 1,
+					"unit": "action"
+				}
+			],
+			"range": {
+				"type": "point",
+				"distance": {
+					"type": "self"
+				}
+			},
+			"components": {
+				"v": true,
+				"s": true
+			},
+			"duration": [
+				{
+					"type": "timed",
+					"duration": {
+						"type": "minute",
+						"amount": 1
+					},
+					"concentration": true
+				}
+			],
+			"entries": [
+				"Even the most proficient spellcasters are susceptible to diseases, mortal wounds and curses.",
+				"As an action, you can trap yourself on an ice block of proportions similar to your owns. Until this spell ends, you are affected by the {@condition frozen|FBG} condition. Even though you can't speak while frozen, you can lose concentration of this spell at any time, at which point the condition ends.",
+				"This ice block floats in both water and lava, but will shatter immediately after you take fall damage."
+			],
+			"classes": {
+				"fromClassList": [
+					{
+						"name": "Arcanist",
+						"source": "FBG"
+					},
+					{
+						"name": "Shaman (WIP)",
+						"source": "FOW"
+					},
+					{
+						"name": "Tinkerer",
+						"source": "FBG"
+					}
+				]
+			}
 		}
 	],
 	"condition": [
@@ -2611,6 +2709,73 @@
 					"items": [
 						"A dazed creature has no reactions.",
 						"A dazed creature has disadvantage on dexterity saving throws."
+					]
+				}
+			]
+		},
+		{
+			"name": "Burning",
+			"source": "FBG",
+			"entries": [
+				{
+					"type": "list",
+					"items": [
+						"A burning creature takes 1d4 fire damage at the start of their turn.",
+						"A burning creature has disadvantage on ranged attack rolls."
+					]
+				}
+			]
+		},
+		{
+			"name": "Drenched",
+			"source": "FBG",
+			"entries": [
+				{
+					"type": "list",
+					"items": [
+						"A drenched creature has the wet condition.",
+						"Every foot a drenched creature moves counts as two feet, if it is wearing clothes."
+					]
+				}
+			]
+		},
+		{
+			"name": "Wet",
+			"source": "FBG",
+			"entries": [
+				{
+					"type": "list",
+					"items": [
+						"Lightning damage is increased by 1d4 against a wet creature.",
+						"A wet creature is resistant to fire damage."
+					]
+				}
+			]
+		},
+		{
+			"name": "Withered",
+			"source": "FBG",
+			"entries": [
+				{
+					"type": "list",
+					"items": [
+						"A withered creature's speed is reduced by 5 feet.",
+						"A withered creature takes 1d4 necrotic damage at the start of their turn."
+					]
+				}
+			]
+		},
+		{
+			"name": "Frozen",
+			"source": "FBG",
+			"entries": [
+				{
+					"type": "list",
+					"items": [
+						"A frozen creature is incapacitated (see the condition), can’t move, and can't speak.",
+						"The creature automatically fails Strength and Dexterity saving throws.",
+						"The creature has resistance to all damage.",
+						"The creature is immune to poison and disease, although a poison or disease already in its system is suspended, not neutralized."
 					]
 				}
 			]
