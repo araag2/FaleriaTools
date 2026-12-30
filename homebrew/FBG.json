@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798640397,
+		"dateLastModified": 1798640636,
 		"edition": "classic"
 	},
 	"race": [
@@ -78,6 +78,39 @@
 				}
 			],
 			"fluff": {
+				"entries": [
+					"\"Gran Caster Mezerys once told me that I should never underestimate a dwarfs skill, but I never quite understood him, until yesterday. I've been struggling to design a functional soul container for months. A single dwarf, Drugra Blaereus, did it in a day with only a piece of string, cobalt, ice and the sound of a cat's footsteps. His masterful prowess of the anvil could never be inferred from the way that he eats. After he was done, all he did was stroke his enormous red beard and gave me a satisfied look. His fine work will allow mine to flourish.\"",
+					"{@i - Y. Mageshell, Manyhals of Death}",
+					"The one thing dwarves love more than beer and their trusty mounts is to forge. Many dwarven cities have gotten rich out of selling items of imense value that they had crafted. Their usefulness makes them the targets of kingdoms who are bold enough to think they can enslave them, while others forge alliances to gather their favour. Whatever may be the case, dwarves will only pay attention after they've had their 17th cup of ale.",
+					{
+						"type": "entries",
+						"name": "Children of the Forge",
+						"entries": [
+							"It is said that dwarves were one of the three primary Kássian races, the second to emerge in Faleria, being created alongside Humans and Elves by Yivor, Myllad and Kássia as servants in their godly works. Dwarves were created as payment to Yivor, the Smith, for his contribution in the creation of these mortals. Throughout many years, dwarves mined and polished the finest metals for Yivor's forge and, while performing their task, watched the great smith carefully, to learn his craft, while others chose to leave and settle in the many continents of Faleria."
+						]
+					},
+					{
+						"type": "entries",
+						"name": "Warhearts",
+						"entries": [
+							"While the Great Penury was underway, Yivor and his dwarves remained neutral to this mortal conflict. The other gods begged Yivor to lend them his aid but he didn't budge. Only the hand in marriage of Lypsosi, the Aspect of Lust, would sway him. After a vote, the gods decided the smiths help was too important to dismiss and gave in to his demands, in spite of Lypsosi's and Esnerel's protests. After the wedding ceremony, Yivor did keep his word. He forged three items for three legendary heroes and allowed his dwarves to go help in the war effort."
+						]
+					},
+					{
+						"type": "entries",
+						"name": "Iron and Steel",
+						"entries": [
+							"After the war, many dwarves lingered in Faleria, having found purpose and a new home. They bonded with other mortals and took their place in the world as the great masters of crafting. Their architecture, inspired by their creator, was sharp and rigid. They found themselves reinforced by their time serving Yivor, with better vision than most and a hardened body. They settled closest to the materials they needed, inside mountains and caves and grew communities around the ores that they would forge into art."
+						]
+					},
+					{
+						"type": "entries",
+						"name": "Dwarf Names",
+						"entries": [
+							"Dwarves have a habit of rolling their tongue when they speak and that carries over to their names. It's hard to find a dwarf with no R, L or F in their name. Dwarven names can be Gundren, Forgen, Agalar and Lidsa, among others."
+						]
+					}
+				],
 				"images": [
 					{
 						"type": "image",
