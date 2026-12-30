@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798640636,
+		"dateLastModified": 1798641163,
 		"edition": "classic"
 	},
 	"race": [
@@ -79,8 +79,13 @@
 			],
 			"fluff": {
 				"entries": [
-					"\"Gran Caster Mezerys once told me that I should never underestimate a dwarfs skill, but I never quite understood him, until yesterday. I've been struggling to design a functional soul container for months. A single dwarf, Drugra Blaereus, did it in a day with only a piece of string, cobalt, ice and the sound of a cat's footsteps. His masterful prowess of the anvil could never be inferred from the way that he eats. After he was done, all he did was stroke his enormous red beard and gave me a satisfied look. His fine work will allow mine to flourish.\"",
-					"{@i - Y. Mageshell, Manyhals of Death}",
+					"{@i \"Gran Caster Mezerys once told me that I should never underestimate a dwarfs skill, but I never quite understood him, until yesterday. I've been struggling to design a functional soul container for months. A single dwarf, Drugra Blaereus, did it in a day with only a piece of string, cobalt, ice and the sound of a cat's footsteps. His masterful prowess of the anvil could never be inferred from the way that he eats. After he was done, all he did was stroke his enormous red beard and gave me a satisfied look. His fine work will allow mine to flourish.\"",
+					{
+						"type": "list",
+						"items": [
+							"Y. Mageshell, Manyhals of Death}"
+						]
+					},
 					"The one thing dwarves love more than beer and their trusty mounts is to forge. Many dwarven cities have gotten rich out of selling items of imense value that they had crafted. Their usefulness makes them the targets of kingdoms who are bold enough to think they can enslave them, while others forge alliances to gather their favour. Whatever may be the case, dwarves will only pay attention after they've had their 17th cup of ale.",
 					{
 						"type": "entries",
@@ -194,9 +199,144 @@
 				"M"
 			],
 			"speed": 30,
+			"creatureTypes": [
+				"humanoid"
+			],
+			"ability": [
+				{
+					"choose": {
+						"weighted": {
+							"from": [
+								"str",
+								"dex",
+								"con",
+								"int",
+								"wis",
+								"cha"
+							],
+							"weights": [
+								2,
+								1
+							]
+						}
+					}
+				},
+				{
+					"choose": {
+						"weighted": {
+							"from": [
+								"str",
+								"dex",
+								"con",
+								"int",
+								"wis",
+								"cha"
+							],
+							"weights": [
+								1,
+								1,
+								1
+							]
+						}
+					}
+				}
+			],
 			"entries": [
-				"Describe the race."
-			]
+				{
+					"type": "entries",
+					"name": "Creature Type",
+					"entries": [
+						"Elves are 1,75-2 meters tall, average 68 kg and are humanoids. Elves reach adulthood at the age of 108 but are considered young until the age of 150. On average, they live about 500 years."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Size and Speed",
+					"entries": [
+						"Your size is Medium and your base walking speed is 30 feet."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Elven Ability Score Increase",
+					"entries": [
+						"You may choose to increase an ability score by 2 and one other ability score by 1 or increase three different ability scores by 1. Your Intelligence score maximum is 22, instead of the normal 20."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Elven Darkvision",
+					"entries": [
+						"You can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it was dim light. You can’t discern color in darkness, only shades of gold."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Keen Senses",
+					"entries": [
+						"You have proficiency in the Perception skill."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Researchers of Myllad",
+					"entries": [
+						"You have advantage on saving throws against exhaustion, and magic can’t put you to sleep."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Elvish Rest",
+					"entries": [
+						"When performing a long rest, elves don’t need to sleep. Instead, they can enter a meditative state for only 4 hours. The clear state of mind gained by meditating in this way grants you the ability to cast your Mortal Subtype's level 1 spell twice instead of once.",
+						"You can rest for the normal 8 hours, which grants you 1d10 temporary hit points instead."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Mortal Subtype",
+					"entries": [
+						"Four subtypes are available: Dark Elves, Imperial Elves, Light Elves and Night Elves."
+					]
+				}
+			],
+			"skillProficiencies": [
+				{
+					"perception": true
+				}
+			],
+			"darkvision": 60,
+			"fluff": {
+				"entries": [
+					"\"There are those who envy the elven lifespan and I admit to have been one of them for a long time. It is a shiny promise, that of a life so long it rivals empires, but it carries a putrid curse not many allow in their thoughts. Emperor Halwin Huddle rose, his empire, Briermol, grew, his son rose to power and then his granson and eventually his empire withered and fell and in all of that time one elf, born before Halwin, didn't even reach adulthood. For me, in my youth, the promise of living through many ages was exciting! Being able not only to know history, but to live it! I have yet to reach my old age, certainly, but these still many years of reading have taught me that the price they pay for such knowledge would be too much for me to bear. Seeing my friends age and die and rot, only for me to remain unscathed? I could not.\"",
+					"{@i - Sir Galio Nackel Piper, Tome of the Ages }",
+					"\"Far greater is the admiration I harbor for the elves than for any other type of mortal in this world of ours. Only the Gods could hope to stand in my way, had I been gifted with an elven body at birth. I admit to envy their natural link with magic, even if most misuse it. My own dear friend, the late Emperor Talahil, showed me what his kind was capable of when he partook in a tourney some time before his tragic end. I regret having no part in the ceremonies following his death, and even more not having been able to place him back on his throne yet. Soon. If all my research bears fruit, that crown will fall back into its rightful head.\"",
+					"{@i - Y. Mageshell, Manyhals of Death }",
+					"The tall and slender elves were born into magic. Many are the elves that adore the finer things in life, such as silk, silver and adornments that connect them with the life around them. Due to their long life they may come off as uncaring, stagnant or lazy, when in reality they just see the world in a completly different way than any other mortal could hope to. They have the rare luxury of both time and patience. Twenty elven years are the equivalent to four human years. When the whole world is burning, why prevent it when it will all blow over in no time? To others it might be years, an eternity, but for elves it's just another decade.",
+					{
+						"type": "entries",
+						"name": "Arcane Masters",
+						"entries": [
+							"It's said that of the three primary Kássian races, the elves were the last to emerge in Faleria, being created alongside humans and dwarves by Yivor, Myllad and Kássia as servants in their godly works. Elves were created for Myllad, God of knowledge, magic and libraries, to serve in his vast library. Through the years, elves organized and catalogued his many scrolls and tomes and, sometimes, even conducted field research, alongside humans. Due to these many tasks, they slowly absorved the pages' magic into their own bodies."
+						]
+					},
+					{
+						"type": "entries",
+						"name": "Broken People",
+						"entries": [
+							"Elves had already settled in Faleria for many generations once the Great Penury broke out. The large elven population in Scanduri was heavily affected by the demonic hordes' attacks. A local elf called Balágriel became a legendary figure during this period, recieving a silver greatmace from Yivor. Once the war ended, he rallied his fellow elves and some other allies into following him to conquer all of Faleria, starting with Zeiloryn. Frustrated by the seemingly worthless catastrophic losses they endured during the war, a huge number of elves followed him into his conquest, deeming all other elves, who refused the call, as traitors.",
+							"The Silvermace Empire was founded and quickly established itself as a military power that was impossible to ignore. As they gained more territory, they proclaimed themselves the capital of the world. Scanduri was still in ruins due to the Penury, Manyhal had not yet been united under Halwin, Nyjörsa was as it is today, a frozen tundra, and neither Raydis nor the Bysso Isles had been discovered, leaving the elven nation as the most powerful and dangerous nation in Faleria. As some elves tried to commune with nature and others tried to rebuild homes, the ancestors of the imperial elves razed fields and enlarged their new empire."
+						]
+					},
+					{
+						"type": "entries",
+						"name": "Elf Names",
+						"entries": [
+							"Elven names are full of voiced sounds, making it difficult to find and elf with an f, s, sh, p, t, c or k in their name. Furthermore, elven names tend to involve diphthongs, l's and r's. Examples of elven names are Hemcriel, Zavandriel and Emaria."
+						]
+					}
+				]
+			}
 		},
 		{
 			"name": "Flakanner",
