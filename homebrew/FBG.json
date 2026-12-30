@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798641163,
+		"dateLastModified": 1798643299,
 		"edition": "classic"
 	},
 	"race": [
@@ -308,10 +308,20 @@
 			"darkvision": 60,
 			"fluff": {
 				"entries": [
-					"\"There are those who envy the elven lifespan and I admit to have been one of them for a long time. It is a shiny promise, that of a life so long it rivals empires, but it carries a putrid curse not many allow in their thoughts. Emperor Halwin Huddle rose, his empire, Briermol, grew, his son rose to power and then his granson and eventually his empire withered and fell and in all of that time one elf, born before Halwin, didn't even reach adulthood. For me, in my youth, the promise of living through many ages was exciting! Being able not only to know history, but to live it! I have yet to reach my old age, certainly, but these still many years of reading have taught me that the price they pay for such knowledge would be too much for me to bear. Seeing my friends age and die and rot, only for me to remain unscathed? I could not.\"",
-					"{@i - Sir Galio Nackel Piper, Tome of the Ages }",
-					"\"Far greater is the admiration I harbor for the elves than for any other type of mortal in this world of ours. Only the Gods could hope to stand in my way, had I been gifted with an elven body at birth. I admit to envy their natural link with magic, even if most misuse it. My own dear friend, the late Emperor Talahil, showed me what his kind was capable of when he partook in a tourney some time before his tragic end. I regret having no part in the ceremonies following his death, and even more not having been able to place him back on his throne yet. Soon. If all my research bears fruit, that crown will fall back into its rightful head.\"",
-					"{@i - Y. Mageshell, Manyhals of Death }",
+					"{@i \"There are those who envy the elven lifespan and I admit to have been one of them for a long time. It is a shiny promise, that of a life so long it rivals empires, but it carries a putrid curse not many allow in their thoughts. Emperor Halwin Huddle rose, his empire, Briermol, grew, his son rose to power and then his granson and eventually his empire withered and fell and in all of that time one elf, born before Halwin, didn't even reach adulthood. For me, in my youth, the promise of living through many ages was exciting! Being able not only to know history, but to live it! I have yet to reach my old age, certainly, but these still many years of reading have taught me that the price they pay for such knowledge would be too much for me to bear. Seeing my friends age and die and rot, only for me to remain unscathed? I could not.\"",
+					{
+						"type": "list",
+						"items": [
+							"Sir Galio Nackel Piper, Tome of the Ages }"
+						]
+					},
+					"{@i \"Far greater is the admiration I harbor for the elves than for any other type of mortal in this world of ours. Only the Gods could hope to stand in my way, had I been gifted with an elven body at birth. I admit to envy their natural link with magic, even if most misuse it. My own dear friend, the late Emperor Talahil, showed me what his kind was capable of when he partook in a tourney some time before his tragic end. I regret having no part in the ceremonies following his death, and even more not having been able to place him back on his throne yet. Soon. If all my research bears fruit, that crown will fall back into its rightful head.\"",
+					{
+						"type": "list",
+						"items": [
+							"Y. Mageshell, Manyhals of Death }"
+						]
+					},
 					"The tall and slender elves were born into magic. Many are the elves that adore the finer things in life, such as silk, silver and adornments that connect them with the life around them. Due to their long life they may come off as uncaring, stagnant or lazy, when in reality they just see the world in a completly different way than any other mortal could hope to. They have the rare luxury of both time and patience. Twenty elven years are the equivalent to four human years. When the whole world is burning, why prevent it when it will all blow over in no time? To others it might be years, an eternity, but for elves it's just another decade.",
 					{
 						"type": "entries",
@@ -334,6 +344,15 @@
 						"entries": [
 							"Elven names are full of voiced sounds, making it difficult to find and elf with an f, s, sh, p, t, c or k in their name. Furthermore, elven names tend to involve diphthongs, l's and r's. Examples of elven names are Hemcriel, Zavandriel and Emaria."
 						]
+					}
+				],
+				"images": [
+					{
+						"type": "image",
+						"href": {
+							"type": "external",
+							"url": "homebrew/images/untitled-design-39.png"
+						}
 					}
 				]
 			}
@@ -498,6 +517,84 @@
 						}
 					]
 				}
+			}
+		},
+		{
+			"name": "Imperial",
+			"source": "FBG",
+			"raceName": "Elf",
+			"raceSource": "FBG",
+			"entries": [
+				{
+					"type": "entries",
+					"name": "Imperial Training",
+					"entries": [
+						"You have proficiency with the shortsword, mace, shortbow and longbow."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Highborn",
+					"entries": [
+						"You know the {@spell True Strike|FBG} cantrip. Starting at 3rd level, you can cast the {@spell Wrathful Smite} spell with this trait. Starting at 5th level, you can also cast the {@spell Crown of Madness} spell with this trait. Once you cast wrathful smite or crown of madness with this trait, you can't cast that spell with it again until you finish a long rest. You can also cast either of those spells using any spell slots you have of the appropriate level.",
+						"Intelligence, Wisdom, or Charisma is your spellcasting ability for these spells when you cast them with this trait (choose when you select this subtype)."
+					]
+				}
+			],
+			"fluff": {
+				"entries": [
+					{
+						"type": "entries",
+						"name": "Mortal Subtype",
+						"entries": [
+							"Imperial Elves are closely related to light elves, fracturing away from them rather recently. Over the centuries, they have been raised only to serve the empire. These elves have blonde or light brown hair, blue or green eyes and fair skin. Their ears are the longest of any elf, their length being a symbol of virtue, being adorned elegantly to show power or achievements."
+						]
+					}
+				],
+				"images": [
+					{
+						"type": "image",
+						"href": {
+							"type": "external",
+							"url": "homebrew/images/elf-imperial-portrait-1.png"
+						}
+					}
+				]
+			}
+		},
+		{
+			"name": "Night",
+			"source": "FBG",
+			"raceName": "Elf",
+			"raceSource": "FBG",
+			"entries": [
+				{
+					"type": "entries",
+					"name": "New trait",
+					"entries": [
+						"Describe the trait."
+					]
+				}
+			],
+			"fluff": {
+				"entries": [
+					{
+						"type": "entries",
+						"name": "Mortal Subtype",
+						"entries": [
+							"Night Elves were the first elves to set foot in Faleria. Their purpose is lost to time, but now they remain in Manyhal. Having spent millenea in this world, their magic has attuned with the very nature that surrounds them. Their bodies have adapted to nature and transformed to resemble it. Their hair comes in almost any colour, as long as nature presents it. Their eyes either have a humanlike iris or an iris that covers their whole eye and these can be orange, yellow, brown, green or blue. Their skin has become a variation of the colour of tree trunks, so in a range from spruce to dark oak."
+						]
+					}
+				],
+				"images": [
+					{
+						"type": "image",
+						"href": {
+							"type": "external",
+							"url": "homebrew/images/akr-patiently-waiting-copy-cop-portrait.png"
+						}
+					}
+				]
 			}
 		}
 	],
@@ -2867,6 +2964,168 @@
 					{
 						"name": "Tinkerer",
 						"source": "FBG"
+					}
+				]
+			}
+		},
+		{
+			"name": "True Strike",
+			"source": "FBG",
+			"level": 0,
+			"school": "D",
+			"time": [
+				{
+					"number": 1,
+					"unit": "bonus"
+				}
+			],
+			"range": {
+				"type": "point",
+				"distance": {
+					"type": "feet",
+					"amount": 30
+				}
+			},
+			"components": {
+				"s": true
+			},
+			"duration": [
+				{
+					"type": "timed",
+					"duration": {
+						"type": "minute",
+						"amount": 1
+					},
+					"concentration": true
+				}
+			],
+			"entries": [
+				"You extend your hand and point a finger at a target in range. Your magic grants you a brief insight into the target's defenses. Starting on your next turn, you gain advantage on your first attack roll against the target, provided that this spell hasn't ended. The spell ends once you try to attack the target, regardless of if you hit."
+			],
+			"miscTags": [
+				"ADV"
+			],
+			"areaTags": [
+				"ST"
+			],
+			"classes": {
+				"fromClassList": [
+					{
+						"name": "Bard",
+						"source": "PHB"
+					},
+					{
+						"name": "Sorcerer",
+						"source": "PHB"
+					},
+					{
+						"name": "Warlock",
+						"source": "PHB"
+					},
+					{
+						"name": "Wizard",
+						"source": "PHB"
+					}
+				],
+				"fromSubclass": [
+					{
+						"class": {
+							"name": "Bard",
+							"source": "XPHB"
+						},
+						"subclass": {
+							"name": "College of Lore",
+							"shortName": "Lore",
+							"source": "XPHB"
+						}
+					},
+					{
+						"class": {
+							"name": "Cleric",
+							"source": "XPHB"
+						},
+						"subclass": {
+							"name": "Arcana Domain",
+							"shortName": "Arcana",
+							"source": "AU"
+						}
+					},
+					{
+						"class": {
+							"name": "Fighter",
+							"source": "XPHB"
+						},
+						"subclass": {
+							"name": "Eldritch Knight",
+							"shortName": "Eldritch Knight",
+							"source": "XPHB"
+						}
+					},
+					{
+						"class": {
+							"name": "Monk",
+							"source": "XPHB"
+						},
+						"subclass": {
+							"name": "Warrior of the Mystic Arts",
+							"shortName": "Mystic Arts",
+							"source": "AU"
+						}
+					},
+					{
+						"class": {
+							"name": "Rogue",
+							"source": "XPHB"
+						},
+						"subclass": {
+							"name": "Arcane Trickster",
+							"shortName": "Arcane Trickster",
+							"source": "XPHB"
+						}
+					},
+					{
+						"class": {
+							"name": "Wizard",
+							"source": "XPHB"
+						},
+						"subclass": {
+							"name": "Diviner",
+							"shortName": "Diviner",
+							"source": "XPHB"
+						}
+					},
+					{
+						"class": {
+							"name": "Cleric",
+							"source": "PHB"
+						},
+						"subclass": {
+							"name": "Arcana Domain",
+							"shortName": "Arcana",
+							"source": "SCAG"
+						}
+					},
+					{
+						"class": {
+							"name": "Fighter",
+							"source": "PHB"
+						},
+						"subclass": {
+							"name": "Eldritch Knight",
+							"shortName": "Eldritch Knight",
+							"source": "PHB"
+						}
+					},
+					{
+						"class": {
+							"name": "Rogue",
+							"source": "PHB"
+						},
+						"subclass": {
+							"name": "Arcane Trickster",
+							"shortName": "Arcane Trickster",
+							"source": "PHB"
+						}
 					}
 				]
 			}

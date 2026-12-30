@@ -1999,6 +1999,11 @@
 			"name": "Tiefling"
 		},
 		{
+			"category": "spell",
+			"source": "PHB",
+			"name": "True Strike"
+		},
+		{
 			"category": "race",
 			"source": "PSD",
 			"name": "Human (Keldon)"
