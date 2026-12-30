@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798594838,
+		"dateLastModified": 1798596381,
 		"edition": "classic"
 	},
 	"race": [
@@ -728,6 +728,80 @@
 			"weight": 20,
 			"ac": 14,
 			"stealth": true
+		},
+		{
+			"name": "Double-Bladed Scimitar",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"An ornate double-bladed sword, usually reserved for  master swordsmen."
+			],
+			"type": "M",
+			"value": 10000,
+			"weight": 6,
+			"weaponCategory": "martial",
+			"dmg1": "2d4",
+			"dmgType": "S",
+			"property": [
+				"DB|FBG",
+				"2H"
+			]
+		},
+		{
+			"name": "Gauntlet",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"A metal gauntlet."
+			],
+			"type": "M",
+			"value": 200,
+			"weight": 0.25,
+			"weaponCategory": "simple",
+			"dmg1": "1d4",
+			"dmgType": "B",
+			"property": [
+				"DN|FBG",
+				"F",
+				"L"
+			]
+		},
+		{
+			"name": "Greatmace",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"A heavy long mace."
+			],
+			"type": "M",
+			"value": 1000,
+			"weight": 7.5,
+			"weaponCategory": "martial",
+			"dmg1": "1d10",
+			"dmgType": "B",
+			"property": [
+				"HV|FBG",
+				"R",
+				"2H"
+			]
+		},
+		{
+			"name": "Heavy Gauntlet",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"An enourmous metal gauntlet."
+			],
+			"type": "M",
+			"value": 1500,
+			"weight": 11,
+			"weaponCategory": "martial",
+			"dmg1": "2d6",
+			"dmgType": "B",
+			"property": [
+				"DN|FBG",
+				"OS|FBG"
+			]
 		}
 	],
 	"itemProperty": [
@@ -900,6 +974,22 @@
 						"A shield with this trait, due to its large nature, reduces your base movement speed by 5 feet. You can use your Reaction to move up to half your movement, go prone and use it as cover. You can leave it there as cover. If another creature is within 5 feet from you when you go prone, then that creature can also use its reaction to move up to half their movement speed and go prone behind you and benefit from the cover that the shield provides.",
 						"As a cover this shield provides half cover and advantage on Dexterity Saving throws against attacks or effects that originate in front of the shield. Only Medium or smaller creatures can benefit from this item acting as a cover. This cover ends if your prone condition is ended.",
 						"Additionally, when this shield is planted you can mount any crossbow on it, removing it's Heavy property."
+					]
+				}
+			]
+		},
+		{
+			"name": "Ammunition",
+			"source": "FBG",
+			"abbreviation": "AM",
+			"entries": [
+				{
+					"type": "entries",
+					"name": "Ammunition",
+					"entries": [
+						"You can use a weapon that has the ammunition property to make a ranged attack only if you have the specific ammunition to fire from the weapon. Each time you attack with the weapon, you expend one piece of ammunition. Drawing the ammunition from a quiver, case, or other container is part of the attack (you need a free hand to load a one-handed weapon). At the end of the battle, you can recover half your expended ammunition by taking a minute to search the battlefield.",
+						"If you use a weapon that has the ammunition property to make a melee attack, you treat the weapon as an improvised weapon. Slings must be loaded to deal damage in this way.",
+						"A weapon with this property must use Dexterity for its attack rolls and its damage modifier."
 					]
 				}
 			]
@@ -2284,6 +2374,144 @@
 					]
 				}
 			]
+		}
+	],
+	"baseitem": [
+		{
+			"name": "Glaive",
+			"source": "FBG",
+			"edition": "classic",
+			"type": "M",
+			"rarity": "none",
+			"weight": 6,
+			"value": 2000,
+			"weaponCategory": "martial",
+			"property": [
+				"HV|FBG",
+				"R",
+				"2H"
+			],
+			"dmg1": "1d10",
+			"dmgType": "S",
+			"polearm": true,
+			"weapon": true
+		},
+		{
+			"name": "Greataxe",
+			"source": "FBG",
+			"edition": "classic",
+			"type": "M",
+			"rarity": "none",
+			"weight": 7,
+			"value": 3000,
+			"weaponCategory": "martial",
+			"property": [
+				"HV|FBG",
+				"2H"
+			],
+			"dmg1": "1d12",
+			"dmgType": "S",
+			"axe": true,
+			"weapon": true
+		},
+		{
+			"name": "Greatsword",
+			"source": "FBG",
+			"edition": "classic",
+			"type": "M",
+			"rarity": "none",
+			"weight": 6,
+			"value": 5000,
+			"weaponCategory": "martial",
+			"property": [
+				"HV|FBG",
+				"2H"
+			],
+			"dmg1": "2d6",
+			"dmgType": "S",
+			"sword": true,
+			"weapon": true
+		},
+		{
+			"name": "Halberd",
+			"source": "FBG",
+			"edition": "classic",
+			"type": "M",
+			"rarity": "none",
+			"weight": 6,
+			"value": 2000,
+			"weaponCategory": "martial",
+			"property": [
+				"HV|FBG",
+				"R",
+				"2H"
+			],
+			"dmg1": "1d10",
+			"dmgType": "S",
+			"polearm": true,
+			"weapon": true
+		},
+		{
+			"name": "Hand Crossbow",
+			"source": "FBG",
+			"edition": "classic",
+			"type": "R",
+			"rarity": "none",
+			"weight": 3,
+			"value": 7500,
+			"weaponCategory": "martial",
+			"property": [
+				"AM|FBG",
+				"L",
+				"LD"
+			],
+			"range": "30/120",
+			"dmg1": "1d6",
+			"dmgType": "P",
+			"crossbow": true,
+			"weapon": true,
+			"ammoType": "crossbow bolt|phb"
+		},
+		{
+			"name": "Blowgun",
+			"source": "FBG",
+			"edition": "classic",
+			"type": "R",
+			"rarity": "none",
+			"weight": 1,
+			"value": 1000,
+			"weaponCategory": "martial",
+			"property": [
+				"AM|FBG",
+				"LD"
+			],
+			"range": "25/100",
+			"dmg1": "1",
+			"dmgType": "P",
+			"weapon": true,
+			"ammoType": "blowgun needle|phb"
+		},
+		{
+			"name": "Heavy Crossbow",
+			"source": "FBG",
+			"edition": "classic",
+			"type": "R",
+			"rarity": "none",
+			"weight": 18,
+			"value": 5000,
+			"weaponCategory": "martial",
+			"property": [
+				"AM|FBG",
+				"HV|FBG",
+				"LD",
+				"2H"
+			],
+			"range": "100/400",
+			"dmg1": "1d10",
+			"dmgType": "P",
+			"crossbow": true,
+			"weapon": true,
+			"ammoType": "crossbow bolt|phb"
 		}
 	]
 }

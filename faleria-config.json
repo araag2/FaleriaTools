@@ -438,7 +438,42 @@
 		{
 			"category": "baseitem",
 			"source": "PHB",
+			"name": "Blowgun"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
 			"name": "Flail"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Glaive"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Greataxe"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Greatsword"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Halberd"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Hand Crossbow"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Heavy Crossbow"
 		},
 		{
 			"category": "baseitem",
