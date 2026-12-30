@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798596381,
+		"dateLastModified": 1798598807,
 		"edition": "classic"
 	},
 	"race": [
@@ -311,7 +311,7 @@
 			],
 			"type": "M",
 			"value": 500,
-			"weight": 6.5,
+			"weight": 6.61,
 			"dmg1": "1d8",
 			"weaponCategory": "martial",
 			"dmgType": "S",
@@ -328,7 +328,7 @@
 				"A bear's hand that has been treated to be usable as a worn weapon. Its razor sharp claws are intact and as deadly as ever."
 			],
 			"type": "M",
-			"weight": 6.5,
+			"weight": 6.61,
 			"dmg1": "1d8",
 			"weaponCategory": "martial",
 			"dmgType": "S",
@@ -346,7 +346,7 @@
 				"A bear's hand that has been treated to be usable as a worn weapon. Its razor sharp claws are intact and as deadly as ever."
 			],
 			"type": "M",
-			"weight": 6.5,
+			"weight": 6.61,
 			"dmg1": "1d8",
 			"weaponCategory": "martial",
 			"dmgType": "S",
@@ -364,7 +364,7 @@
 				"A bear's hand that has been treated to be usable as a worn weapon. Its razor sharp claws are intact and as deadly as ever."
 			],
 			"type": "M",
-			"weight": 6.5,
+			"weight": 6.61,
 			"dmg1": "1d8",
 			"weaponCategory": "martial",
 			"dmgType": "S",
@@ -382,7 +382,7 @@
 			],
 			"type": "M",
 			"value": 1000,
-			"weight": 6,
+			"weight": 5.95,
 			"dmg1": "1d12",
 			"weaponCategory": "martial",
 			"dmgType": "P",
@@ -401,7 +401,7 @@
 				"A long lance made for war. Cavalry are known to use this on their initial charge to inflict as much damage as they can, though it seems unreliable when unmounted."
 			],
 			"type": "M",
-			"weight": 6,
+			"weight": 5.95,
 			"dmg1": "1d12",
 			"weaponCategory": "martial",
 			"dmgType": "P",
@@ -421,7 +421,7 @@
 				"A long lance made for war. Cavalry are known to use this on their initial charge to inflict as much damage as they can, though it seems unreliable when unmounted."
 			],
 			"type": "M",
-			"weight": 6,
+			"weight": 5.95,
 			"dmg1": "1d12",
 			"weaponCategory": "martial",
 			"dmgType": "P",
@@ -441,7 +441,7 @@
 				"A long lance made for war. Cavalry are known to use this on their initial charge to inflict as much damage as they can, though it seems unreliable when unmounted."
 			],
 			"type": "M",
-			"weight": 6,
+			"weight": 5.95,
 			"dmg1": "1d12",
 			"weaponCategory": "martial",
 			"dmgType": "P",
@@ -712,7 +712,7 @@
 			],
 			"type": "HA",
 			"value": 1000,
-			"weight": 23,
+			"weight": 22.05,
 			"ac": 17
 		},
 		{
@@ -725,7 +725,7 @@
 			],
 			"type": "MA",
 			"value": 40000,
-			"weight": 20,
+			"weight": 19.86,
 			"ac": 14,
 			"stealth": true
 		},
@@ -756,7 +756,7 @@
 			],
 			"type": "M",
 			"value": 200,
-			"weight": 0.25,
+			"weight": 0.2205,
 			"weaponCategory": "simple",
 			"dmg1": "1d4",
 			"dmgType": "B",
@@ -775,7 +775,7 @@
 			],
 			"type": "M",
 			"value": 1000,
-			"weight": 7.5,
+			"weight": 7.72,
 			"weaponCategory": "martial",
 			"dmg1": "1d10",
 			"dmgType": "B",
@@ -794,13 +794,253 @@
 			],
 			"type": "M",
 			"value": 1500,
-			"weight": 11,
+			"weight": 11.02,
 			"weaponCategory": "martial",
 			"dmg1": "2d6",
 			"dmgType": "B",
 			"property": [
 				"DN|FBG",
 				"OS|FBG"
+			]
+		},
+		{
+			"name": "Heavy Sling",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"Two leather grips connected by a piece of cloth, which can support heavy rocks."
+			],
+			"type": "R",
+			"value": 500,
+			"weight": 1.98,
+			"weaponCategory": "martial",
+			"dmg1": "1d8",
+			"dmgType": "B",
+			"range": "80/20",
+			"property": [
+				"AM|FBG",
+				"HV|FBG",
+				"SR|FBG",
+				"2H"
+			]
+		},
+		{
+			"name": "Hooked Shortspear",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"Similar to a normal spear, but with a metal hook."
+			],
+			"type": "M",
+			"value": 500,
+			"weight": 1.98,
+			"weaponCategory": "martial",
+			"dmg1": "1d4",
+			"dmgType": "P",
+			"property": [
+				"HK|FBG",
+				"L"
+			]
+		},
+		{
+			"name": "Hook Sword",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"The lack of edge or point might make this sword look harmless, but it will put you in the ground quickly."
+			],
+			"type": "M",
+			"value": 1500,
+			"weight": 1.98,
+			"weaponCategory": "martial",
+			"dmg1": "1d4",
+			"dmgType": "B",
+			"property": [
+				"F",
+				"HK|FBG",
+				"L"
+			]
+		},
+		{
+			"name": "Iron Temple",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"An iron casing for hooves, horns, teeth or claws."
+			],
+			"type": "M",
+			"value": 150,
+			"weight": 0.022,
+			"weaponCategory": "simple",
+			"property": [
+				"AD|FBG",
+				"DN|FBG"
+			]
+		},
+		{
+			"name": "Katar",
+			"source": "FBG",
+			"rarity": "none",
+			"type": "M",
+			"value": 1000,
+			"weight": 0.8818,
+			"weaponCategory": "martial",
+			"dmg1": "1d6",
+			"dmgType": "P",
+			"property": [
+				"DN|FBG",
+				"F",
+				"L"
+			]
+		},
+		{
+			"name": "Kwikwik",
+			"source": "FBG",
+			"rarity": "none",
+			"type": "M",
+			"value": 1500,
+			"weight": 2.98,
+			"weaponCategory": "martial",
+			"dmg1": "1d6",
+			"dmgType": "S",
+			"dmg2": "1d8",
+			"property": [
+				"F",
+				"L",
+				"V"
+			]
+		},
+		{
+			"name": "Meteor Hammer",
+			"source": "FBG",
+			"rarity": "none",
+			"type": "M",
+			"value": 300,
+			"weight": 3.31,
+			"weaponCategory": "martial",
+			"dmg1": "1d4",
+			"dmgType": "B",
+			"property": [
+				"F",
+				"R"
+			]
+		},
+		{
+			"name": "Oversized Longbow",
+			"source": "FBG",
+			"type": "R",
+			"rarity": "none",
+			"weight": 1.98,
+			"weaponCategory": "martial",
+			"property": [
+				"2H",
+				"AM|FBG",
+				"OS|FBG"
+			],
+			"range": "150/600",
+			"dmg1": "2d6",
+			"dmgType": "P",
+			"ammoType": "arrow|phb",
+			"value": 7000
+		},
+		{
+			"name": "Parrying Dagger",
+			"source": "FBG",
+			"rarity": "none",
+			"type": "M",
+			"value": 1500,
+			"weight": 0.9921,
+			"weaponCategory": "martial",
+			"dmg1": "1d4",
+			"dmgType": "P",
+			"property": [
+				"F",
+				"L",
+				"PR|FBG"
+			]
+		},
+		{
+			"name": "Pata",
+			"source": "FBG",
+			"rarity": "none",
+			"type": "M",
+			"value": 3000,
+			"weight": 1.1,
+			"weaponCategory": "martial",
+			"dmg1": "1d8",
+			"dmgType": "S",
+			"property": [
+				"DN|FBG",
+				"HV|FBG",
+				"PT|FBG"
+			]
+		},
+		{
+			"name": "Practice Bow",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"A simple small wooden bow used for practice."
+			],
+			"type": "R",
+			"value": 1000,
+			"weight": 0.9921,
+			"weaponCategory": "simple",
+			"dmg1": "1d4",
+			"dmgType": "B",
+			"range": "40/160",
+			"property": [
+				"AM|FBG",
+				"2H"
+			]
+		},
+		{
+			"name": "Practice Sword",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"A simple wooden sword."
+			],
+			"type": "M",
+			"value": 250,
+			"weight": 0.9921,
+			"weaponCategory": "simple",
+			"dmg1": "1d4",
+			"dmgType": "B",
+			"property": [
+				"L",
+				"F"
+			]
+		},
+		{
+			"name": "Rope Dart",
+			"source": "FBG",
+			"rarity": "none",
+			"type": "M",
+			"value": 300,
+			"weight": 3.09,
+			"weaponCategory": "martial",
+			"dmg1": "1d4",
+			"dmgType": "P",
+			"property": [
+				"F",
+				"R"
+			]
+		},
+		{
+			"name": "Wraps",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"Wraps for your hands, legs, feet or head."
+			],
+			"type": "M",
+			"value": 150,
+			"weight": 0.022,
+			"weaponCategory": "simple",
+			"property": [
+				"AD|FBG",
+				"DN|FBG"
 			]
 		}
 	],
@@ -2512,6 +2752,208 @@
 			"crossbow": true,
 			"weapon": true,
 			"ammoType": "crossbow bolt|phb"
+		},
+		{
+			"name": "Light Crossbow",
+			"source": "FBG",
+			"edition": "classic",
+			"type": "R",
+			"rarity": "none",
+			"weight": 5,
+			"value": 2500,
+			"weaponCategory": "simple",
+			"property": [
+				"LD",
+				"2H",
+				"AM|FBG"
+			],
+			"range": "80/320",
+			"dmg1": "1d8",
+			"dmgType": "P",
+			"crossbow": true,
+			"weapon": true,
+			"ammoType": "crossbow bolt|phb"
+		},
+		{
+			"name": "Longbow",
+			"source": "FBG",
+			"edition": "classic",
+			"type": "R",
+			"rarity": "none",
+			"weight": 2,
+			"value": 5000,
+			"weaponCategory": "martial",
+			"property": [
+				"2H",
+				"AM|FBG",
+				"HV|FBG"
+			],
+			"range": "150/600",
+			"dmg1": "1d8",
+			"dmgType": "P",
+			"bow": true,
+			"weapon": true,
+			"ammoType": "arrow|phb"
+		},
+		{
+			"name": "Mace",
+			"source": "FBG",
+			"edition": "classic",
+			"type": "M",
+			"rarity": "none",
+			"weight": 4,
+			"value": 500,
+			"weaponCategory": "simple",
+			"dmg1": "1d6",
+			"dmgType": "B",
+			"mace": true,
+			"weapon": true,
+			"dmg2": "1d8",
+			"property": [
+				"V"
+			]
+		},
+		{
+			"name": "Maul",
+			"source": "FBG",
+			"edition": "classic",
+			"type": "M",
+			"rarity": "none",
+			"weight": 10,
+			"value": 1000,
+			"weaponCategory": "martial",
+			"property": [
+				"2H",
+				"HV|FBG"
+			],
+			"dmg1": "2d6",
+			"dmgType": "B",
+			"hammer": true,
+			"weapon": true
+		},
+		{
+			"name": "Morningstar",
+			"source": "FBG",
+			"edition": "classic",
+			"type": "M",
+			"rarity": "none",
+			"weight": 4,
+			"value": 1500,
+			"weaponCategory": "martial",
+			"dmg1": "1d8",
+			"dmgType": "P",
+			"mace": true,
+			"weapon": true,
+			"dmg2": "1d10",
+			"property": [
+				"V"
+			]
+		},
+		{
+			"name": "Net",
+			"source": "FBG",
+			"edition": "classic",
+			"type": "R",
+			"rarity": "none",
+			"weight": 2.98,
+			"value": 100,
+			"weaponCategory": "martial",
+			"property": [
+				"T",
+				"RT|FBG"
+			],
+			"range": "10/15",
+			"net": true,
+			"weapon": true
+		},
+		{
+			"name": "Pike",
+			"source": "FBG",
+			"edition": "classic",
+			"type": "M",
+			"rarity": "none",
+			"weight": 18,
+			"value": 500,
+			"weaponCategory": "martial",
+			"property": [
+				"R",
+				"2H",
+				"HV|FBG"
+			],
+			"dmg1": "1d10",
+			"dmgType": "P",
+			"weapon": true
+		},
+		{
+			"name": "Shortbow",
+			"source": "FBG",
+			"edition": "classic",
+			"type": "R",
+			"rarity": "none",
+			"weight": 2,
+			"value": 2500,
+			"weaponCategory": "simple",
+			"property": [
+				"2H",
+				"AM|FBG"
+			],
+			"range": "80/320",
+			"dmg1": "1d6",
+			"dmgType": "P",
+			"bow": true,
+			"weapon": true,
+			"ammoType": "arrow|phb"
+		},
+		{
+			"name": "Sling",
+			"source": "FBG",
+			"edition": "classic",
+			"type": "R",
+			"rarity": "none",
+			"value": 10,
+			"weaponCategory": "simple",
+			"property": [
+				"AM|FBG",
+				"SR|FBG"
+			],
+			"range": "100/10",
+			"dmg1": "1d4",
+			"dmgType": "B",
+			"weapon": true,
+			"ammoType": "sling bullet|phb",
+			"weight": 0.0441
+		},
+		{
+			"name": "War Pick",
+			"source": "FBG",
+			"edition": "classic",
+			"type": "M",
+			"rarity": "none",
+			"weight": 2,
+			"value": 500,
+			"weaponCategory": "martial",
+			"dmg1": "1d8",
+			"dmgType": "P",
+			"weapon": true,
+			"property": [
+				"PT|FBG"
+			]
+		},
+		{
+			"name": "Yklwa",
+			"source": "FBG",
+			"type": "M",
+			"rarity": "none",
+			"weight": 2.98,
+			"value": 100,
+			"weaponCategory": "simple",
+			"property": [
+				"T"
+			],
+			"range": "10/30",
+			"dmg1": "1d8",
+			"dmgType": "P",
+			"weapon": true
 		}
 	]
 }

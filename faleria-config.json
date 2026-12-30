@@ -483,7 +483,57 @@
 		{
 			"category": "baseitem",
 			"source": "PHB",
+			"name": "Light Crossbow"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Longbow"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Mace"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Maul"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Morningstar"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Net"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Pike"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Shortbow"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Sling"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
 			"name": "Studded Leather Armor"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "War Pick"
 		},
 		{
 			"category": "class",
