@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798738289,
+		"dateLastModified": 1798739165,
 		"edition": "classic"
 	},
 	"race": [
@@ -1401,6 +1401,57 @@
 				"AD|FBG",
 				"DN|FBG"
 			]
+		},
+		{
+			"name": "+1 Wraps",
+			"source": "FBG",
+			"rarity": "uncommon",
+			"entries": [
+				"You have a +1 bonus to attack and damage rolls made with this magic weapon.",
+				"Wraps for your hands, legs, feet or head."
+			],
+			"type": "M",
+			"weight": 0.0222,
+			"weaponCategory": "simple",
+			"property": [
+				"AD|FBG",
+				"DN|FBG"
+			],
+			"bonusWeapon": "+1"
+		},
+		{
+			"name": "+2 Wraps",
+			"source": "FBG",
+			"rarity": "rare",
+			"entries": [
+				"You have a +2 bonus to attack and damage rolls made with this magic weapon.",
+				"Wraps for your hands, legs, feet or head."
+			],
+			"type": "M",
+			"weight": 0.0222,
+			"weaponCategory": "simple",
+			"property": [
+				"AD|FBG",
+				"DN|FBG"
+			],
+			"bonusWeapon": "+2"
+		},
+		{
+			"name": "+3 Wraps",
+			"source": "FBG",
+			"rarity": "very rare",
+			"entries": [
+				"You have a +3 bonus to attack and damage rolls made with this magic weapon.",
+				"Wraps for your hands, legs, feet or head."
+			],
+			"type": "M",
+			"weight": 0.0222,
+			"weaponCategory": "simple",
+			"property": [
+				"AD|FBG",
+				"DN|FBG"
+			],
+			"bonusWeapon": "+3"
 		},
 		{
 			"name": "Oversized Arrow",
