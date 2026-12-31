@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798643299,
+		"dateLastModified": 1798738289,
 		"edition": "classic"
 	},
 	"race": [
@@ -964,7 +964,12 @@
 			"weight": 8,
 			"ac": 12,
 			"type": "LA",
-			"dexterityMax": 0
+			"dexterityMax": 0,
+			"foundryFlags": {
+				"faleria": {
+					"armorCategory": "woven"
+				}
+			}
 		},
 		{
 			"name": "Brigandine Armor",
@@ -976,12 +981,17 @@
 			"type": "LA",
 			"value": 4500,
 			"weight": 13,
-			"ac": 12
+			"ac": 12,
+			"foundryFlags": {
+				"faleria": {
+					"armorCategory": "woven"
+				}
+			}
 		},
 		{
 			"name": "+1 Brigandine Armor",
 			"source": "FBG",
-			"rarity": "rare",
+			"rarity": "uncommon",
 			"entries": [
 				"You have a +1 bonus to AC while wearing this armor.",
 				"Made from tough but flexible leather, this leather is reinforced with close-set rivets or spikes."
@@ -989,12 +999,17 @@
 			"type": "LA",
 			"weight": 13,
 			"ac": 12,
+			"foundryFlags": {
+				"faleria": {
+					"armorCategory": "woven"
+				}
+			},
 			"bonusAc": "+1"
 		},
 		{
 			"name": "+2 Brigandine Armor",
 			"source": "FBG",
-			"rarity": "very rare",
+			"rarity": "rare",
 			"entries": [
 				"You have a +2 bonus to AC while wearing this armor.",
 				"Made from tough but flexible leather, this leather is reinforced with close-set rivets or spikes."
@@ -1002,12 +1017,17 @@
 			"type": "LA",
 			"weight": 13,
 			"ac": 12,
+			"foundryFlags": {
+				"faleria": {
+					"armorCategory": "woven"
+				}
+			},
 			"bonusAc": "+2"
 		},
 		{
 			"name": "+3 Brigandine Armor",
 			"source": "FBG",
-			"rarity": "legendary",
+			"rarity": "very rare",
 			"entries": [
 				"You have a +3 bonus to AC while wearing this armor.",
 				"Made from tough but flexible leather, this leather is reinforced with close-set rivets or spikes."
@@ -1015,6 +1035,11 @@
 			"type": "LA",
 			"weight": 13,
 			"ac": 12,
+			"foundryFlags": {
+				"faleria": {
+					"armorCategory": "woven"
+				}
+			},
 			"bonusAc": "+3"
 		},
 		{
@@ -1028,7 +1053,12 @@
 			"type": "HA",
 			"value": 1000,
 			"weight": 22.22,
-			"ac": 17
+			"ac": 17,
+			"foundryFlags": {
+				"faleria": {
+					"armorCategory": "plated"
+				}
+			}
 		},
 		{
 			"name": "Spiked Armor",
@@ -1042,7 +1072,12 @@
 			"value": 40000,
 			"weight": 20.02,
 			"ac": 14,
-			"stealth": true
+			"stealth": true,
+			"foundryFlags": {
+				"faleria": {
+					"armorCategory": "plated"
+				}
+			}
 		},
 		{
 			"name": "Double-Bladed Scimitar",
@@ -1137,7 +1172,8 @@
 				"HV|FBG",
 				"SR|FBG",
 				"2H"
-			]
+			],
+			"ammoType": "sling shot|fbg"
 		},
 		{
 			"name": "Hooked Shortspear",
@@ -1255,7 +1291,7 @@
 			"range": "150/600",
 			"dmg1": "2d6",
 			"dmgType": "P",
-			"ammoType": "arrow|phb",
+			"ammoType": "oversized arrow|fbg",
 			"value": 7000
 		},
 		{
@@ -1288,7 +1324,14 @@
 				"DN|FBG",
 				"HV|FBG",
 				"PT|FBG"
-			]
+			],
+			"foundryFlags": {
+				"faleria": {
+					"damageTypes": [
+						"P"
+					]
+				}
+			}
 		},
 		{
 			"name": "Practice Bow",
@@ -1307,7 +1350,8 @@
 			"property": [
 				"AM|FBG",
 				"2H"
-			]
+			],
+			"ammoType": "practice arrow|fbg"
 		},
 		{
 			"name": "Practice Sword",
@@ -1357,6 +1401,42 @@
 				"AD|FBG",
 				"DN|FBG"
 			]
+		},
+		{
+			"name": "Oversized Arrow",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"Oversized arrows are used with a weapon that has the ammunition property to make a ranged attack. Each time you attack with the weapon, you expend one piece of ammunition. Drawing the ammunition from a quiver, case, or other container is part of the attack (you need a free hand to load a one-handed weapon).",
+				"These arrows are typically stored in a Quiver (bought separately), but will take as much space in it as a javelin would."
+			],
+			"type": "A",
+			"value": 50,
+			"weight": 2
+		},
+		{
+			"name": "Sling Shot",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"Pebbles are used with a weapon that has the ammunition property to make a ranged attack. Each time you attack with the weapon, you expend one piece of ammunition. Drawing the ammunition from a quiver, case, or other container is part of the attack (you need a free hand to load a one-handed weapon). At the end of the battle, you can recover half your expended ammunition by taking a minute to search the battlefield.",
+				"Pebbles are typically stored in a Pouch (bought separately)."
+			],
+			"type": "A",
+			"value": 1,
+			"weight": 0.0444
+		},
+		{
+			"name": "Practice Arrow",
+			"source": "FBG",
+			"rarity": "none",
+			"entries": [
+				"Practice arrows are used with a practice bow to make a ranged attack. Each time you attack with the weapon, you expend one piece of ammunition. Drawing the ammunition from a quiver, case, or other container is part of the attack (you need a free hand to load a one-handed weapon).",
+				"Arrows are typically stored in a Quiver (bought separately)."
+			],
+			"type": "A",
+			"value": 1,
+			"weight": 0.0222
 		}
 	],
 	"itemProperty": [
@@ -2139,7 +2219,7 @@
 						{
 							"type": "item",
 							"name": "Equipment:",
-							"entry": "{@item common clothes|PHB}, 2 × {@item rations (1 day)|PHB}, {@item waterskin|PHB}, 10 gp, in addition to that of your background"
+							"entry": "{@item common clothes|PHB}, 2 × {@item rations (1 day)|PHB}, {@item waterskin|PHB}, {@item Holy Symbol|PHB}, 10 gp, in addition to that of your background"
 						}
 					]
 				},
@@ -2222,6 +2302,9 @@
 									},
 									{
 										"item": "waterskin|PHB"
+									},
+									{
+										"item": "Holy Symbol|PHB"
 									},
 									{
 										"value": 1000
@@ -2793,7 +2876,13 @@
 						"source": "PHB"
 					}
 				]
-			}
+			},
+			"conditionInflict": [
+				"dazed"
+			],
+			"savingThrow": [
+				"wisdom"
+			]
 		},
 		{
 			"name": "Radiant Strike",
@@ -3211,6 +3300,55 @@
 					]
 				}
 			]
+		},
+		{
+			"name": "Exhaustion",
+			"source": "FBG",
+			"entries": [
+				"You gain a point of exhaustion when you push yourself beyond your limits, like when you travel for a long period of time without resting, when you go unconscious in battle or when you don't eat or drink for days.",
+				"You can get multiple points os exhaustion, each one with a cumulative effect described in the following table:",
+				{
+					"type": "table",
+					"caption": "Exhaustion Table",
+					"colLabels": [
+						"Level",
+						"Effect"
+					],
+					"colStyles": [
+						"col-2 text-center",
+						"col-10"
+					],
+					"rows": [
+						[
+							"1",
+							"Disadvantage on Wisdom (Perception) checks"
+						],
+						[
+							"2",
+							"Carrying capacity halved"
+						],
+						[
+							"3",
+							"Disadvantage on all skill checks"
+						],
+						[
+							"4",
+							"Hit point maximum halved"
+						],
+						[
+							"5",
+							"Can't attack or cast spells"
+						],
+						[
+							"6",
+							"Death"
+						]
+					]
+				},
+				"Additionally, your d20 checks and save DCs, such as your spellcasting DC or your roguish tactics DC, have a -1 penalty for each point of exhaustion you sustain and your movement is reduced by 5 feet per exhaustion level.",
+				"Finishing a long rest reduces your exhaustion level by 1, if you have also ingested food and drink. Being raised from the dead will reduce your exhaustion level from 6 to 5.",
+				"Lowering a creature's exhaustion level to 0 ends the condition."
+			]
 		}
 	],
 	"baseitem": [
@@ -3517,7 +3655,7 @@
 			"dmg1": "1d4",
 			"dmgType": "B",
 			"weapon": true,
-			"ammoType": "sling bullet|phb",
+			"ammoType": "sling shot|fbg",
 			"weight": 0.0444
 		},
 		{
@@ -3534,7 +3672,14 @@
 			"weapon": true,
 			"property": [
 				"PT|FBG"
-			]
+			],
+			"foundryFlags": {
+				"faleria": {
+					"damageTypes": [
+						"B"
+					]
+				}
+			}
 		},
 		{
 			"name": "Yklwa",

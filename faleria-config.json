@@ -528,6 +528,11 @@
 		{
 			"category": "baseitem",
 			"source": "PHB",
+			"name": "Sling Bullets (20)"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
 			"name": "Studded Leather Armor"
 		},
 		{
@@ -1902,6 +1907,11 @@
 			"className": "Druid",
 			"classSource": "PHB",
 			"level": 8
+		},
+		{
+			"category": "condition",
+			"source": "PHB",
+			"name": "Exhaustion"
 		},
 		{
 			"category": "race",
