@@ -4,6 +4,7 @@ import {crOf} from "./model/creatures.js";
 import {DAMAGE_TYPES} from "./model/equipment.js";
 import {h} from "../tools/shared/dom.js";
 import {weightButton} from "./view.js";
+import {damageTypesOf} from "./model/item-kinds.js";
 
 /** The texts of the books as elements, and short facts about entries. Only this file and books.js use the site's own code. */
 
@@ -111,6 +112,7 @@ const FACTS = {
 		["Size", (ent.size ?? []).map(it => SIZES[it] ?? it).join(" or ")],
 		["Speed", Parser.getSpeedString(ent)],
 		["Darkvision", ent.darkvision && `${ent.darkvision} ft.`],
+		...(ent.foundryFlags?.faleria?.senses ?? []).flatMap(it => Object.entries(it)).map(([name, feet]) => [sentence(name), `${feet} ft.`]),
 	],
 	spell: ent => [
 		["Casting time", plainOf(Parser.spTimeListToFull(ent.time ?? [], ent.meta))],
@@ -127,10 +129,11 @@ const FACTS = {
 		["Challenge", ent.cr && `${crOf(ent)}`],
 	],
 	item: ent => [
-		["Damage", ent.dmg1 && `${ent.dmg1} ${Parser.dmgTypeToFull(ent.dmgType) ?? ""}`],
+		["Damage", ent.dmg1 && `${ent.dmg1} ${damageTypesOf(ent).map(it => Parser.dmgTypeToFull(it)).join(" or ")}`],
 		["Armor class", ent.ac && `${ent.ac}`],
 		["Properties", (ent.property ?? []).map(it => Renderer.item.getProperty(it.uid ?? it, {isIgnoreMissing: true})?.name).filter(Boolean).join(", ")],
 		["Range", ent.range && `${ent.range} ft.`],
+		["Ammunition", ent.ammoType && sentence(ent.ammoType.split("|")[0])],
 		["Weight", ent.weight && weightButton(ent.weight)],
 		["Value", ent.value && Parser.itemValueToFull(ent)],
 	],

@@ -287,7 +287,7 @@ test("aspiration: proficiencies with armor, weapons and tools, and the classes i
 
 	// A class or feat that gets another name
 	const pointers = getType("charoption").pointers(out);
-	assert.deepEqual(pointers.map(({prop, name, source}) => [prop, name, source]), [["class", "Fighter", "FBG"], ["class", "Ranger", "FBG"], ["feat", "Alert", "PHB"]]);
+	assert.deepEqual(pointers.map(({prop, name, source}) => [prop, name, source]), [["class", "Fighter", "FBG"], ["class", "Ranger", "FBG"], ["feat", "Alert", "PHB"], ["item", "longsword", "phb"], ["baseitem", "longsword", "phb"]]);
 	pointers[1].move("Warden", "LoV");
 	assert.deepEqual(aspiration.levelsUpTo, ["Fighter|FBG", "Warden|LoV"]);
 	assert.match(levelsUpTo(), /\{@class Warden\|LoV\}/);

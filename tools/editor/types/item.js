@@ -1,8 +1,9 @@
 import {CUSTOM, FormError, choice, combo, field, flag, group, hasOnly, integer, list, number, parseNumber, part, same, setKey, text} from "../fields.js";
 import {BONUSES, DAMAGE_TYPES, DICE} from "./options.js";
-import {effectsSection} from "./effects.js";
-import {conditionList, damageList, description, filter, loreSection, makeType, nameField, ownOptions, section, toOwn} from "./base.js";
+import {effectsSection, inRules} from "./effects.js";
+import {conditionList, damageList, description, filter, loreSection, makeType, nameField, ownArmorCategories, ownOptions, section, toOwn} from "./base.js";
 import * as versions from "./item-versions.js";
+import {ARMOR_CATEGORIES, TOOL_CATEGORIES} from "../../../characters/model/item-kinds.js";
 
 // ----- Types and properties: each edition of the rules has its own -----
 
@@ -29,6 +30,12 @@ const PROPERTIES = [
 ];
 const PROPERTY_OPTIONS = [...PROPERTIES, ...PROPERTIES.filter(([code]) => code !== "S").map(([code, name]) => [`${code}|XPHB`, `${name} (2024)`])];
 const MASTERIES = ["Cleave", "Graze", "Nick", "Push", "Sap", "Slow", "Topple", "Vex"].map(it => [`${it}|XPHB`, it]);
+/** What weapons shoot, by the item that is one piece of it. */
+const AMMUNITION = [
+	...["Arrow", "Blowgun Needle", "Crossbow Bolt", "Sling Bullet"].map(it => [`${it}|phb`.toLowerCase(), it]),
+	...["Energy Cell", "Modern Bullet", "Renaissance Bullet"].map(it => [it.toLowerCase(), it]),
+	...["Arrow", "Bolt", "Firearm Bullet", "Needle", "Sling Bullet"].map(it => [`${it}|xphb`.toLowerCase(), `${it} (XPHB)`]),
+];
 const DAMAGE_CODES = {acid: "A", bludgeoning: "B", cold: "C", fire: "F", force: "O", lightning: "L", necrotic: "N", piercing: "P", poison: "I", psychic: "Y", radiant: "R", slashing: "S", thunder: "T"};
 
 const RARITIES = [
@@ -99,6 +106,41 @@ const properties = field("property", "Properties", list(PROPERTY_OPTIONS, {mustP
 	moreOptions: ownOptions("itemProperty", ({ent, source}) => `${ent.abbreviation}|${source}`),
 });
 
+const DAMAGE_OPTIONS = DAMAGE_TYPES.map(([it, label]) => [DAMAGE_CODES[it], label]);
+
+/** Ammunition of the custom books goes by "Name (BOOK)", and any other text can be typed too. */
+const ammunition = field("ammoType", "Ammunition", combo(AMMUNITION, {
+	toText: val => {
+		const [name, source] = typeof val === "string" && val === val.toLowerCase() ? val.split("|") : [];
+		return name ? `${name[0].toUpperCase()}${name.slice(1)}${source ? ` (${source.toUpperCase()})` : ""}` : null;
+	},
+	fromText: txt => txt.replace(/\s*\(([a-z][\w-]+)\)$/i, "|$1").toLowerCase(),
+}), {
+	placeholder: "Pick or type: arrows, pellets...",
+	moreOptions: database => database.getOwnRows().filter(({type, ent}) => ["item", "baseitem"].includes(type.prop) && isAmmunitionType(ent) && (ent.rarity ?? "none") === "none").map(({ent, source}) => [`${ent.name}|${source}`.toLowerCase(), `${ent.name} (${source})`]),
+});
+const isAmmunitionType = ({type}) => ["A", "AF"].includes(`${type ?? ""}`.split("|")[0]);
+
+/** For a weapon that deals one of several types of damage, as the player likes. The first one is its `dmgType`, as in the books. */
+const otherDamage = inRules(field("damageTypes", "Or, by choice of the player", list(DAMAGE_OPTIONS, {mustPick: "Pick one from the list."}), {
+	symbols: "damage",
+	placeholder: "Another type of damage",
+	write: (out, val) => {
+		if (val.some(it => !DAMAGE_OPTIONS.some(([code]) => code === it))) throw new FormError("Damage type: pick one from the list.");
+		setKey(out, "damageTypes", val);
+	},
+}));
+
+/** Kinds of armor next to light, medium and heavy. A new one is made by typing its name, and is then offered everywhere. */
+const armorCategory = inRules(field("armorCategory", "Category", combo(ARMOR_CATEGORIES, {
+	toText: val => typeof val === "string" && val === val.toLowerCase() ? val.replace(/^./, it => it.toUpperCase()) : null,
+	fromText: txt => txt.toLowerCase(),
+}), {
+	placeholder: "Woven, Mail, Plated, or a new one",
+	moreOptions: database => ownArmorCategories(database).filter(([it]) => !ARMOR_CATEGORIES.some(([known]) => known === it)),
+}));
+const toolCategory = inRules(field("toolCategory", "Kind of tool", choice([[null, "Not said"], ...TOOL_CATEGORIES.map(([it, label]) => [it, `${label} tool`])])));
+
 const codeOf = values => String(values.kind === CUSTOM ? "" : values.kind).split("|")[0];
 
 /** How much of a Dexterity modifier the site adds to an armor that doesn't say: null is all of it, and 0 nothing. */
@@ -125,7 +167,10 @@ const isAmmunition = values => ["A", "AF"].includes(codeOf(values));
 const isFilled = val => val === CUSTOM || (Array.isArray(val) ? val.length > 0 : !!val);
 const hasAny = (values, ids) => ids.some(id => isFilled(values[id]));
 const isWeapon = values => ["M", "R"].includes(codeOf(values)) || hasAny(values, ["weaponCategory", "dmg1", "dmgType", "dmg2", "property", "mastery"]);
-const isArmor = values => ["LA", "MA", "HA", "S"].includes(codeOf(values)) || hasAny(values, ["ac", "strength", "stealth"]);
+const isArmor = values => ["LA", "MA", "HA", "S"].includes(codeOf(values)) || hasAny(values, ["ac", "strength", "stealth", "armorCategory"]);
+const isToolForm = values => ["T", "AT", "INS", "GS"].includes(codeOf(values)) || isFilled(values.toolCategory);
+/** Those that need it, also when the property is one of the custom books. */
+const usesAmmunition = values => isWeapon(values) && (codeOf(values) === "R" || isFilled(values.ammoType) || isFilled(values.range));
 
 const bonus = (id, label, opts) => field(id, label, combo(same(BONUSES)), {placeholder: "+0", ...opts});
 
@@ -144,19 +189,23 @@ const sections = [
 	section("Weapon", [
 		field("weaponCategory", "Category", choice([[null, "None"], ["simple", "Simple"], ["martial", "Martial"]]), {isShown: isWeapon}),
 		field("dmg1", "Damage", combo(same(DICE)), {isShown: isWeapon}),
-		field("dmgType", "Damage type", combo(DAMAGE_TYPES.map(([it, label]) => [DAMAGE_CODES[it], label]), {isStrict: true}), {symbols: "damage", isShown: isWeapon}),
+		field("dmgType", "Damage type", combo(DAMAGE_OPTIONS, {isStrict: true}), {symbols: "damage", isShown: isWeapon}),
+		{...otherDamage, isShown: values => isWeapon(values) && isFilled(values.dmgType)},
 		field("dmg2", "Damage with two hands", combo(same(DICE)), {placeholder: "If versatile", isShown: isWeapon}),
 		field("range", "Range", text, {hint: "80/320", placeholder: "If ranged or thrown: 80/320", isShown: isWeapon}),
+		{...ammunition, isShown: usesAmmunition},
 		bonus("bonusWeapon", "Bonus to attack and damage"),
 		{...properties, isShown: isWeapon},
 		field("mastery", "Mastery (2024 rules)", list(MASTERIES, {mustPick: "Pick one from the list."}), {isWide: true, isShown: isWeapon, describe: val => typeof val === "string" ? val.split("|")[0] : `${val.uid.split("|")[0]} (${val.note})`}),
 	], {isShown: values => isWeapon(values) || isAmmunition(values) || isFilled(values.bonusWeapon)}),
 	section("Armor", [
 		field("ac", "Armor Class", integer),
+		armorCategory,
 		dexterity,
 		field("strength", "Strength needed", text),
 		flag("stealth", "Disadvantage on Stealth"),
 	], {isShown: isArmor}),
+	section("Tool", [toolCategory], {isShown: isToolForm, hint: "Races, classes, feats and backgrounds can give a tool of choice of one kind."}),
 	section("Description", [description("", {isWide: true})]),
 	section("Bonuses and effects", [
 		bonus("bonusAc", "Bonus to AC"),
@@ -175,11 +224,17 @@ const sections = [
 
 const rarityOf = ent => ent.rarity && ent.rarity !== "none" ? ent.rarity : "";
 
-/** Items refer to the custom properties by their abbreviation and book. */
-const pointers = ent => (Array.isArray(ent.property) ? ent.property : []).flatMap((it, i) => {
-	const [name, source] = typeof it === "string" ? it.split("|") : [];
-	return source ? [{prop: "itemProperty", name, source, move: (...to) => { ent.property[i] = to.join("|"); }}] : [];
-});
+/** Items refer to the custom properties by their abbreviation and book, and to ammunition by its name and book. */
+const pointers = ent => {
+	const [ammunition, book] = typeof ent.ammoType === "string" ? ent.ammoType.split("|") : [];
+	return [
+		...(Array.isArray(ent.property) ? ent.property : []).flatMap((it, i) => {
+			const [name, source] = typeof it === "string" ? it.split("|") : [];
+			return source ? [{prop: "itemProperty", name, source, move: (...to) => { ent.property[i] = to.join("|"); }}] : [];
+		}),
+		...(book ? ["item", "baseitem"].map(prop => ({prop, name: ammunition, source: book, move: (...to) => { ent.ammoType = to.join("|").toLowerCase(); }})) : []),
+	];
+};
 
 export const item = makeType({
 	prop: "item",

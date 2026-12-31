@@ -30,10 +30,15 @@ globalThis.FaleriaUtil = class {
 	static _siteExcludes = null;
 
 	static _KEY_WEIGHT_UNIT = "faleria-weight-unit"; // as in `tools/shared/weight.js`
-	static _KG_PER_LB = 0.45359237;
+	static _KG_PER_LB = 0.45; // as Faleria counts, instead of the exact 0.4536
 	static _weightUnit = null;
 	static _weightCells = new Map();
 	static _weightFilter = null;
+
+	static _KEY_DISTANCE_UNIT = "faleria-distance-unit";
+	static _distanceUnit = null;
+	static _distanceTexts = new WeakMap();
+	static _distanceObserver = null;
 
 	static _PAGE_ASPIRATIONS = "aspirations.html";
 	static _CAT_ID_ASPIRATION = 1001; // of the search; far from upstream's own, which count up from 1
@@ -239,6 +244,167 @@ globalThis.FaleriaUtil = class {
 	}
 	// endregion
 
+	// region Distances: the data has them in feet, miles, inches and gallons. As picked on this device, texts show them as they are, in the metric system, or in both
+	static _DISTANCE_UNITS = [["ft", "ft", "Feet"], ["m", "m", "Meters"], ["both", "ft + m", "Feet + m"]];
+	/** As Faleria counts: 1 square is 5 feet is 1.5 m, 1 inch is 2.5 cm, 1 mile is 1.5 km, 1 gallon is 4 liters. */
+	static _METRIC = [
+		{test: /^f/i, factor: 0.3, short: "m", long: "meter"},
+		{test: /^i/i, factor: 2.5, short: "cm", long: "centimeter"},
+		{test: /^m/i, factor: 1.5, short: "km", long: "kilometer"},
+		{test: /^g/i, factor: 4, short: "L", long: "liter"},
+	];
+	static _FRACTIONS = {"\u00BD": 1 / 2, "\u00BC": 1 / 4, "\u00BE": 3 / 4, "\u2153": 1 / 3, "\u2154": 2 / 3, "\u215B": 1 / 8, "\u215C": 3 / 8, "\u215D": 5 / 8, "\u215E": 7 / 8};
+	static _RE_NUMBER = /(?:\d[\d,]*(?:\.\d+)?)?[\u00BC-\u00BE\u2153\u2154\u215B-\u215E]|\d(?:[\d,]*\d)?(?:\.\d+)?/;
+	/** "30 feet", "80/320 ft.", "10- to 30-foot", "5, 10, or 15 feet", "20-foot-radius" */
+	static _RE_DISTANCE = (() => {
+		const num = `(?:${this._RE_NUMBER.source})`;
+		const before = `(?:${num}, )+(?:or|and) |${num} or |${num}-?\\s?(?:/|to|by|\u00D7|x|\u2013|\u2014)\\s?`;
+		const units = "feet|foot|ft\\.?|inch(?:es)?|miles?|mi\\.|gallons?";
+		const shape = "radius|diameter|long|wide|high|tall|deep|thick|square|cube|cone|line|sphere|cylinder|emanation";
+		return new RegExp(`(?<![\\w.,/])(${before})?(${num})([-\\s]?)(${units})(?![a-z])((?:-(?:${shape})\\b)*)`, "gi");
+	})();
+	static _SEL_NO_DISTANCES = "script, style, textarea, input, select, pre, code, .ace_editor, [contenteditable], [data-faleria-distance]";
+
+	static getDistanceUnit () {
+		if (this._distanceUnit) return this._distanceUnit;
+		try { this._distanceUnit = localStorage.getItem(this._KEY_DISTANCE_UNIT); } catch (e) { /* not remembered then */ }
+		return (this._distanceUnit = this._DISTANCE_UNITS.some(([id]) => id === this._distanceUnit) ? this._distanceUnit : "ft");
+	}
+
+	/** A text with its distances in a unit: "Range 30 ft." is "Range 9 m", or "Range 30 ft. (9 m)" with "both". */
+	static getDistanceText (text, unit = this.getDistanceUnit()) {
+		if (unit === "ft" || !/f(?:ee|oo)?t|inch|mi(?:les?|\.)|gallon/i.test(text)) return text;
+		return text.replace(this._RE_DISTANCE, (all, before = "", num, gap, word, shape, at) => {
+			const {factor, short, long} = this._METRIC.find(it => it.test.test(word));
+			const toMetric = txt => txt.replace(new RegExp(this._RE_NUMBER, "g"), it => this._getMetric(it, factor));
+			const amount = toMetric(num);
+			// The full stop of "ft." can end the sentence too
+			const end = word.endsWith(".") && /^\s+["\u201C(]?[A-Z]/.test(text.slice(at + all.length)) ? "." : "";
+			if (unit === "both") return `${all} (${toMetric(before).replace(/-(?=\s)/g, "")}${amount} ${short})${end}`;
+			const isShort = /^(?:ft|mi)\.?$/i.test(word);
+			return `${toMetric(before)}${amount}${gap}${isShort ? short : `${long}${gap === "-" || amount === "1" ? "" : "s"}`}${shape}${end}`;
+		});
+	}
+
+	static _getMetric (num, factor) {
+		const fraction = this._FRACTIONS[num.slice(-1)] ?? 0;
+		const whole = Number((fraction ? num.slice(0, -1) : num).replace(/,/g, "") || 0);
+		return Number(((whole + fraction) * factor).toFixed(2)).toLocaleString("en-US");
+	}
+
+	static setDistanceUnit (unit, {isStored = false} = {}) {
+		this._distanceUnit = unit;
+		if (!isStored) try { localStorage.setItem(this._KEY_DISTANCE_UNIT, unit); } catch (e) { /* works until the page is closed */ }
+		document.querySelectorAll("[data-faleria-distance]").forEach(ele => this._drawDistanceSwitch(ele));
+		this._showDistances(document.body);
+		// From the first time on, also what comes later. Rows that a filter took off the page are done when they return.
+		if (this._distanceObserver || unit === "ft") return;
+		this._distanceObserver = new MutationObserver(all => all.forEach(({target, addedNodes}) => target.nodeType === Node.TEXT_NODE ? this._showDistances(target) : addedNodes.forEach(it => this._showDistances(it))));
+		this._distanceObserver.observe(document.body, {subtree: true, childList: true, characterData: true});
+	}
+
+	static _showDistances (node) {
+		const isText = node.nodeType === Node.TEXT_NODE;
+		if (!isText && node.nodeType !== Node.ELEMENT_NODE) return;
+		const walker = isText ? null : document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+		for (let it = isText ? node : walker.nextNode(); it; it = isText ? null : walker.nextNode()) {
+			const known = this._distanceTexts.get(it);
+			const text = known && known.shown === it.data ? known.text : it.data;
+			const shown = this.getDistanceText(text);
+			if (shown === it.data || it.parentElement?.closest(this._SEL_NO_DISTANCES)) continue;
+			this._distanceTexts.set(it, {text, shown});
+			it.data = shown;
+		}
+	}
+
+	/** "Distances: ft" */
+	static getDistanceLabel () { return `Distances: ${this._DISTANCE_UNITS.find(([id]) => id === this.getDistanceUnit())[1]}`; }
+	/** From feet to meters to both. */
+	static pickNextDistanceUnit () {
+		const ids = this._DISTANCE_UNITS.map(([id]) => id);
+		this.setDistanceUnit(ids[(ids.indexOf(this.getDistanceUnit()) + 1) % ids.length]);
+	}
+
+	/** The switch in the menu of the site, at the end of its list of links and looking like them. It shows "Feet", "Meters" or "Feet + m". */
+	static addDistanceSwitch (list) {
+		const li = document.createElement("li");
+		li.setAttribute("role", "presentation");
+		li.classList.add("page__nav-hidden-mobile", "page__btn-nav-root");
+		const ele = document.createElement("a");
+		ele.classList.add("nav__link", "ve-clickable");
+		ele.role = "button";
+		ele.tabIndex = 0;
+		ele.title = "Show distances in feet, in meters, or both";
+		ele.dataset.faleriaDistance = "";
+		ele.addEventListener("click", () => this.pickNextDistanceUnit());
+		ele.addEventListener("keydown", evt => { if (evt.key === "Enter") ele.click(); });
+		this._drawDistanceSwitch(ele);
+		li.append(ele);
+		list.append(li);
+	}
+
+	static _drawDistanceSwitch (ele) { ele.textContent = this._DISTANCE_UNITS.find(([id]) => id === this.getDistanceUnit())[2]; }
+
+	static initDistances () {
+		const start = () => { if (this.getDistanceUnit() !== "ft") this.setDistanceUnit(this.getDistanceUnit(), {isStored: true}); };
+		if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+		else start();
+		// Picked in another window, or around this one
+		window.addEventListener("storage", ({key, newValue}) => { if (key === this._KEY_DISTANCE_UNIT) this.setDistanceUnit(newValue || "ft", {isStored: true}); });
+	}
+	// endregion
+
+	// region Items and races: what the format of the books has no place for. The Faleria Editor stores it in `foundryFlags.faleria` (`characters/model/item-kinds.js`)
+	static _getRules (ent) { return ent?.foundryFlags?.faleria ?? {}; }
+
+	/** The types of damage of a weapon: some let the player choose between several. */
+	static getDamageTypes (item) { return [...new Set([item.dmgType, ...this._getRules(item).damageTypes ?? []])].filter(Boolean); }
+
+	/** "slashing or bludgeoning" */
+	static getDamageTypesText (item) { return this.getDamageTypes(item).map(it => Parser.dmgTypeToFull(it)).join(" or "); }
+
+	/** The properties of a weapon of a custom book, with what it shoots. */
+	static withAmmunition (text, item, renderer) {
+		if (!item.ammoType || !globalThis.BrewUtil2?.hasSourceJson(item.source)) return text;
+		return [text, `uses ${item.ammoType.includes("|") ? renderer.render(`{@item ${item.ammoType}}`) : item.ammoType}`].filter(Boolean).join(", ");
+	}
+
+	// As in `characters/model/item-kinds.js`: artisan's tools are for crafting, and all others for activities
+	static _TOOLS_CRAFTING = ["poisoner's kit"];
+	static _TOOLS_HARVESTING = ["herbalism kit"];
+
+	/** "woven armor" or "crafting tool", or null. */
+	static getItemCategory (item) {
+		const {armorCategory, toolCategory} = this._getRules(item);
+		if (armorCategory) return `${armorCategory} armor`;
+		const type = `${item.type || ""}`.split("|")[0];
+		if (!["T", "AT", "INS", "GS"].includes(type)) return null;
+		const name = `${item.name}`.toLowerCase();
+		return `${toolCategory ?? (this._TOOLS_HARVESTING.includes(name) ? "harvesting" : type === "AT" || this._TOOLS_CRAFTING.includes(name) ? "crafting" : "activity")} tool`;
+	}
+
+	/** Shown next to the type of an item, and a type in the filter. */
+	static addItemCategory (item) {
+		const category = this.getItemCategory(item);
+		if (!category || item._textTypes.includes(category)) return;
+		item._textTypes.push(category);
+		item._entrySubType = [item._entrySubType, category].filter(Boolean).join(", ");
+	}
+
+	/** What a race allows instead of its usual ability scores: "; or instead, +3 to Constitution or Strength" */
+	static getStatBonusText (ent) {
+		const all = [...ent._faleriaBaseRules?.statBonuses ?? [], ...this._getRules(ent).statBonuses ?? []].flatMap(it => Object.entries(it));
+		const amounts = [...new Set(all.map(([, amount]) => amount))];
+		return amounts.map(amount => `; or instead, +${amount} to ${[...new Set(all.filter(it => it[1] === amount).map(([ab]) => Parser.attAbvToFull(ab)))].join(" or ")}`).join("");
+	}
+
+	/** Before a subrace takes the place of what its race has: keep the rules of both, and allow it to have other ways to raise ability scores. */
+	static prepareSubrace (race, subrace) {
+		if (race.foundryFlags && subrace.foundryFlags) race._faleriaBaseRules = this._getRules(race);
+		if (race.ability && subrace.ability && race.ability.length !== subrace.ability.length) race.ability = subrace.ability.map(() => ({}));
+	}
+	// endregion
+
 	// region Aspirations: stored as character creation options, with a page of their own (`js/aspirations.js`)
 	static isAspiration (ent) { return [ent?.optionType].flat().includes("Aspiration"); }
 
@@ -308,4 +474,5 @@ if (typeof window !== "undefined") {
 	// Start loading immediately, so the config is (almost always) ready before any filters are built
 	globalThis.FaleriaUtil.pInit().then(null);
 	globalThis.FaleriaUtil.initWeights();
+	globalThis.FaleriaUtil.initDistances();
 }

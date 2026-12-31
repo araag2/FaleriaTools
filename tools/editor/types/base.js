@@ -1,6 +1,7 @@
 import {CONDITIONS, DAMAGE_TYPES} from "./options.js";
 import {CUSTOM, FormError, blocks, clone, entries, field, hasOnly, isObject, list, setKey, text} from "../fields.js";
 import {entriesToText, textToEntries} from "../../shared/text.js";
+import {armorCategoryOf, isToolKind, isWeaponKind} from "../../../characters/model/item-kinds.js";
 
 /**
  * Headings of a form. `isFolded` ones start closed, unless they hold something. `isShown(values)` hides one that isn't of use,
@@ -18,6 +19,15 @@ export const nameField = field("name", "Name", text, {
 
 /** The custom books' entries of a type as options for a list: `toValue(row)` is what to store for one. */
 export const ownOptions = (prop, toValue) => database => database.getOwnRows().filter(it => it.type.prop === prop).map(row => [toValue(row), `${row.name} (${row.source})`]);
+
+/** The weapons and tools of the custom books that a character can be proficient with. `toValue(row, name)` is what to store, "bear claw|fbg" if left out. */
+const ownKinds = isLike => (toValue = (row, name) => `${name}|${row.source}`.toLowerCase()) => database => database.getOwnRows()
+	.filter(({type, ent}) => ["item", "baseitem"].includes(type.prop) && isLike(ent))
+	.map(row => [toValue(row, row.ent.name), `${row.ent.name} (${row.source})`]);
+export const ownWeapons = ownKinds(isWeaponKind);
+export const ownTools = ownKinds(isToolKind);
+/** The categories of armor that the custom books use, as options: ["woven", "Woven"] */
+export const ownArmorCategories = database => [...new Set(database.getOwnRows().map(it => armorCategoryOf(it.ent)).filter(Boolean))].sort().map(it => [it, it.replace(/^./, first => first.toUpperCase())]);
 
 /** Types of damage, or conditions, such as those that something is immune to. */
 export const damageList = (id, label) => field(id, label, list(DAMAGE_TYPES), {symbols: "damage", isWide: true});

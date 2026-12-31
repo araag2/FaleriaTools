@@ -96,7 +96,7 @@ export const same = list => list.map(it => [it, it]);
 
 /**
  * A list of values, shown as chips. `options` are the suggestions: texts, or [value, label] pairs. Values that aren't text are shown and kept.
- * Its field can also have `describe(value)`, the text for one that isn't an option.
+ * Its field can also have `describe(value)`, the text for one that isn't an option, and `moreOptions(database)`, those that the custom books add.
  * Where the site can't do anything with text of your own, `mustPick` says how to add something: only options and references ("name|book") can be entered.
  */
 export const list = (options = [], {mustPick = null} = {}) => ({

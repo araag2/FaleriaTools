@@ -1,7 +1,7 @@
 // Entries (the site's nested text format) <-> the plain text shown in the editor:
 // paragraphs separated by a blank line, "- item" lines for a bullet list, "- **Name:** text" lines for a list of facts,
-// "## Name" for a named section, which goes on until the next one or a line with "---", "![caption](url)" for a picture. A paragraph lines up with the one above it, unless it
-// starts with a tab or a few spaces: that is stored as an em space, which every page shows as an indent.
+// "## Name" for a named section, which goes on until the next one or a line with "---", "![caption](url)" for a picture, and lines that start with "|" for a table (see below).
+// A paragraph lines up with the one above it, unless it starts with a tab or a few spaces: that is stored as an em space, which every page shows as an indent.
 
 /** Ends a named section: what follows belongs to the text around it again. */
 export const SECTION_END = "---";
@@ -11,7 +11,7 @@ const IMAGE_LINE = /^!\[([^\]\n]*)\]\(([^()\s]+)\)$/;
 
 export const hasOnly = (obj, keys) => Object.keys(obj).every(k => keys.includes(k));
 export const isObject = val => typeof val === "object" && val !== null && !Array.isArray(val);
-const isPlainText = val => typeof val === "string" && val !== "" && val === val.trim() && !val.includes("\n") && !/^(- |## |!\[|-{3,}$)/.test(val);
+const isPlainText = val => typeof val === "string" && val !== "" && val === val.trim() && !val.includes("\n") && !/^(- |## |!\[|\||-{3,}$)/.test(val);
 
 export const pictureEntry = (url, title = "") => ({type: "image", href: {type: "external", url}, ...(title ? {title} : {})});
 
@@ -34,6 +34,84 @@ const FACT_LINE = /^\*\*([^*]+:)\*\* (.+)$/;
 const isFacts = ent => ent.style === FACTS_STYLE && hasOnly(ent, ["type", "style", "items"]) && ent.items?.length
 	&& ent.items.every(it => isObject(it) && hasOnly(it, ["type", "name", "entry"]) && it.type === "item" && isPlainText(it.entry) && FACT_LINE.test(`**${it.name}** ${it.entry}`));
 
+// ----- Tables -----
+//
+//   Table: Exhaustion             the caption, which can be left out
+//   | Level | Effect |
+//   |:-1-:|-11-|                  the columns, only if they aren't as they would be by themselves: "-" is on the left, ":-:" centered, "-:" on the right,
+//   | 1 | Speed halved |          with a width in twelfths of the page
+
+const CAPTION_LINE = /^Table: *(.+)$/;
+const COLUMN_CELL = /^(:?)-+(\d+(?:\.\d+)?)?-*(:?)$/;
+/** Tables stand on their own: a blank line around them isn't needed. */
+const TABLES = /^(?:Table:[^\n]*\n)?(?:[^\S\n]*\|[^\n]*(?:\n|$))+/gm;
+const isTable = lines => lines[CAPTION_LINE.test(lines[0]) ? 1 : 0]?.startsWith("|");
+
+/** The cells of a line. A "|" inside {@...} belongs to the tag. */
+function splitCells (line) {
+	const out = [""];
+	let depth = 0;
+	for (const char of line.replace(/^\|/, "").replace(/\|\s*$/, "")) {
+		depth = Math.max(0, depth + (char === "{") - (char === "}"));
+		if (char === "|" && !depth) out.push("");
+		else out[out.length - 1] += char;
+	}
+	return out.map(it => it.trim());
+}
+
+/** Columns that only have something short, such as a number or a die, are narrow and centered. The others share the rest. */
+function usualColumns (width, rows) {
+	const isNarrow = Array.from({length: width}, (_, i) => width > 1 && rows.length > 0 && rows.every(it => withoutTags(it[i]).length <= 6));
+	const narrow = isNarrow.filter(Boolean).length;
+	const wide = width - narrow;
+	const each = wide ? narrow * 2 + wide * 3 <= 12 ? 2 : 1 : 0; // the width of a narrow one
+	const share = (all, count, i) => Math.max(1, Math.floor(all / count) + (i >= count - all % count ? 1 : 0));
+	let [atNarrow, atWide] = [0, 0];
+	return isNarrow.map(it => ({width: `${it ? wide ? each : share(12, narrow, atNarrow++) : share(12 - narrow * each, wide, atWide++)}`, align: it ? "center" : ""}));
+}
+const toStyle = ({width, align}) => `col-${width.replace(".", "-")}${align ? ` text-${align}` : ""}`;
+const fromStyle = style => {
+	const [, width, align = ""] = /^col-(\d+(?:-\d+)?)(?: text-(center|right))?$/.exec(style) ?? [];
+	return width ? {width: width.replace("-", "."), align} : null;
+};
+const toColumnCell = ({width, align}) => `${align === "center" ? ":" : ""}-${width}-${align ? ":" : ""}`;
+
+function linesToTable (lines) {
+	const caption = CAPTION_LINE.exec(lines[0])?.[1];
+	const [colLabels, ...rows] = lines.slice(caption ? 1 : 0).map(splitCells);
+	const cells = rows[0]?.map(it => COLUMN_CELL.exec(it));
+	const columns = cells?.every(Boolean) ? cells : null;
+	if (columns) rows.shift();
+	const width = Math.max(colLabels.length, ...rows.map(it => it.length));
+	const fill = row => [...row, ...Array(width - row.length).fill("")];
+	const filled = rows.map(fill);
+	const styles = usualColumns(width, filled).map((usual, i) => {
+		if (!columns?.[i]) return toStyle(usual);
+		const [, left, own, right] = columns[i];
+		return toStyle({width: own ?? usual.width, align: left && right ? "center" : right ? "right" : ""});
+	});
+	return {type: "table", ...(caption ? {caption} : {}), colLabels: fill(colLabels), colStyles: styles, rows: filled};
+}
+
+/** A table as text, or null if it has more than that, such as cells to roll on. */
+function tableToText (ent) {
+	const {caption, colLabels, colStyles, rows} = ent;
+	const isCell = it => typeof it === "string" && it === it.trim() && !it.includes("\n");
+	const isRow = it => Array.isArray(it) && it.length === colLabels.length && it.every(isCell);
+	if (!hasOnly(ent, ["type", "caption", "colLabels", "colStyles", "rows"]) || !Array.isArray(colLabels) || !colLabels.length || !Array.isArray(colStyles) || !Array.isArray(rows) || ![colLabels, ...rows].every(isRow)) return null;
+	if (caption !== undefined && !(isCell(caption) && caption)) return null;
+	const columns = colStyles.map(it => typeof it === "string" ? fromStyle(it) : null);
+	if (columns.includes(null)) return null;
+	const isUsual = usualColumns(colLabels.length, rows).map(toStyle).join() === colStyles.join();
+	const toLine = cells => `| ${cells.join(" | ")} |`;
+	const lines = [...(caption ? [`Table: ${caption}`] : []), toLine(colLabels), ...(isUsual ? [] : [`|${columns.map(toColumnCell).join("|")}|`]), ...rows.map(toLine)];
+	// It has to come back the same: a cell could have a "|" of its own, or look like something else
+	const again = linesToTable(lines);
+	return ["caption", "colLabels", "colStyles", "rows"].every(k => JSON.stringify(again[k]) === JSON.stringify(ent[k])) ? lines.join("\n") : null;
+}
+
+// ----- Paragraphs, lists and sections -----
+
 export const INDENT = "\u2003";
 const INDENTED = /^(?: {2,}|\t|\u2003)/;
 
@@ -42,6 +120,7 @@ function blockToText (ent) {
 	if (isPlainText(typeof ent === "string" && ent.startsWith(INDENT) ? ent.slice(1) : ent)) return ent;
 	if (!isObject(ent)) return null;
 	if (ent.type === "list" && hasOnly(ent, ["type", "items"]) && ent.items?.length && ent.items.every(isPlainText)) return ent.items.map(it => `- ${it}`).join("\n");
+	if (ent.type === "table") return tableToText(ent);
 	if (ent.type === "list" && isFacts(ent)) return ent.items.map(it => `- **${it.name}** ${it.entry}`).join("\n");
 	return pictureToLine(ent);
 }
@@ -66,7 +145,7 @@ export function entriesToText (entries) {
 export function textToEntries (text) {
 	const out = [];
 	let target = out;
-	for (const block of text.replace(SECTION_END_LINES, `\n${SECTION_END}\n`).split(/\n\s*\n/)) {
+	for (const block of text.replace(/\r\n/g, "\n").replace(SECTION_END_LINES, `\n${SECTION_END}\n`).replace(TABLES, "\n$&\n").split(/\n\s*\n/)) {
 		const rawLines = block.split(/\r?\n/).filter(line => line.trim());
 		let lines = rawLines.map(line => line.trim());
 		if (lines[0] === SECTION_END) {
@@ -83,6 +162,7 @@ export function textToEntries (text) {
 
 		const picture = lines.length === 1 && IMAGE_LINE.exec(lines[0]);
 		if (picture) target.push(pictureEntry(picture[2], picture[1]));
+		else if (isTable(lines)) target.push(linesToTable(lines));
 		else if (lines[0].startsWith("- ")) {
 			const items = [];
 			for (const line of lines) {

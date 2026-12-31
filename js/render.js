@@ -9098,7 +9098,7 @@ Renderer.race = class {
 		styleHint ||= VetoolsConfig.get("styleSwitcher", "style");
 
 		const entsAttributes = [
-			ent.abilityEntry || (ent.ability ? {type: "item", name: "Ability Scores:", entry: Renderer.getAbilityData(ent.ability).asText} : null),
+			ent.abilityEntry || (ent.ability ? {type: "item", name: "Ability Scores:", entry: `${Renderer.getAbilityData(ent.ability).asText}${globalThis.FaleriaUtil?.getStatBonusText(ent) ?? ""}`} : null), // FaleriaTools
 			ent.creatureTypesEntry || (this._getRaceRenderableEntriesMeta_creatureType({ent, styleHint})),
 			ent.sizeEntry || (ent.size ? {type: "item", name: "Size:", entry: Renderer.utils.getRenderedSize(ent.size || [Parser.SZ_VARIES])} : null),
 			ent.speedEntry || (ent.speed != null ? {type: "item", name: "Speed:", entry: Parser.getSpeedString(ent, {isLongForm: true})} : null),
@@ -9407,6 +9407,7 @@ Renderer.race = class {
 		delete cpy.reprintedAs;
 		delete cpySr.__prop;
 
+		globalThis.FaleriaUtil?.prepareSubrace(cpy, cpySr); // FaleriaTools
 		// merge names, abilities, entries, tags
 		if (cpySr.name) {
 			cpy._subraceName = cpySr.name;
@@ -12616,7 +12617,7 @@ Renderer.item = class {
 			damageParts.push(
 				[
 					Renderer.item._renderDamage(item.dmg1, {renderer}),
-					item.dmgType ? Parser.dmgTypeToFull(item.dmgType) : "",
+					globalThis.FaleriaUtil?.getDamageTypesText(item) ?? (item.dmgType ? Parser.dmgTypeToFull(item.dmgType) : ""), // FaleriaTools
 				]
 					.filter(Boolean)
 					.join(" "),
@@ -12670,7 +12671,7 @@ Renderer.item = class {
 		}
 
 		const ptDamage = damageParts.join(", ");
-		const ptProperties = Renderer.item._getPropertiesText(item, {renderer});
+		const ptProperties = globalThis.FaleriaUtil?.withAmmunition(Renderer.item._getPropertiesText(item, {renderer}), item, renderer) ?? Renderer.item._getPropertiesText(item, {renderer}); // FaleriaTools
 
 		return [ptDamage, ptProperties];
 	}
@@ -13809,6 +13810,7 @@ Renderer.item = class {
 
 		// bake in types
 		({textTypes: item._textTypes, entryType: item._entryType, entrySubType: item._entrySubType} = Renderer.item.getRenderableTypeEntriesMeta(item, {styleHint}));
+		globalThis.FaleriaUtil?.addItemCategory(item); // FaleriaTools
 
 		// bake in attunement
 		const {attunementCategory, attunement} = Renderer.item.getAttunementHtmlMeta(item, {styleHint});

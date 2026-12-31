@@ -1,6 +1,8 @@
 import {CUSTOM, choice, combo, field, flag, group, integer, isObject, list, parseNumber, part, same, setKey, text} from "../fields.js";
 import {ABILITY_NAMES, ALIGNMENTS, SIZES} from "./options.js";
-import {abilityBonuses, armors, languages, skills, tools, weapons} from "./grants.js";
+import {abilityBonuses, armors, grantPointers, languages, skills, tools, weapons} from "./grants.js";
+import {grantedSpellPointers, grantedSpells} from "./granted-spells.js";
+import {otherSenses, pickPointers, picks} from "./picks.js";
 import {effectsSection} from "./effects.js";
 import {conditionList, damageList, description, filter, introField, loreSection, makeType, nameField, namedBlocks, section} from "./base.js";
 
@@ -20,6 +22,9 @@ const simple = ({fields = [], more = [], text: txt = [description("", {isWide: t
 const labelOf = (options, val) => options.find(([it]) => it === val)?.[1] ?? "";
 
 // ----- Characters -----
+
+const spellSection = () => section("Spells", [grantedSpells()], {isFolded: true, hint: "Describe them in the text too."});
+const getPointers = ent => [...grantPointers(ent), ...pickPointers(ent), ...grantedSpellPointers(ent)];
 
 const FEAT_CATEGORIES = [[null, "None (2014 rules)"], ["O", "Origin"], ["G", "General"], ["FS", "Fighting style"], ["FS:P", "Fighting style replacement (paladin)"], ["FS:R", "Fighting style replacement (ranger)"], ["EB", "Epic boon"], ["D", "Dragonmark"], ["DG", "Dark gift"]];
 
@@ -48,9 +53,11 @@ export const feat = simple({
 	plural: "Feats",
 	fields: [field("category", "Category", choice(FEAT_CATEGORIES)), prerequisite, flag("repeatable", "Can be taken more than once")],
 	more: [
-		section("What it gives", [abilityBonuses(), skills(), languages(), tools(), weapons(), armors(), damageList("resist", "Resistances")], {isFolded: true, hint: FILTER_HINT}),
+		section("What it gives", [abilityBonuses(), skills(), languages(), tools(), weapons(), armors(), damageList("resist", "Resistances"), otherSenses(), picks()], {isFolded: true, hint: FILTER_HINT}),
+		spellSection(),
 		effectsSection(),
 	],
+	pointers: getPointers,
 	info: ent => labelOf(FEAT_CATEGORIES.slice(1), ent.category),
 });
 
@@ -60,7 +67,8 @@ export const background = simple({
 	plural: "Backgrounds",
 	blockTypes: ["background"],
 	text: [introField("Description", {isWide: true, hint: "\"- **Languages:** Two of your choice\" makes a list like that of the official backgrounds."}), namedBlocks("Features", "feature", {isWide: true})],
-	more: [section("What it gives", [skills(), languages(), tools(), abilityBonuses()], {isFolded: true, hint: FILTER_HINT})],
+	more: [section("What it gives", [skills(), languages(), tools(), abilityBonuses(), picks()], {isFolded: true, hint: FILTER_HINT}), spellSection()],
+	pointers: getPointers,
 	template: {
 		skillProficiencies: [{insight: true, religion: true}],
 		entries: [
@@ -85,7 +93,8 @@ export const optionalFeature = simple({
 	label: "Optional feature",
 	plural: "Optional features",
 	fields: [field("featureType", "Kind", list(FEATURE_TYPES), {isWide: true}), prerequisite],
-	more: [effectsSection()],
+	more: [section("What it gives", [picks()], {isFolded: true, hint: FILTER_HINT}), spellSection(), effectsSection()],
+	pointers: getPointers,
 	filters: [filter("Kind", ent => ent.featureType, FEATURE_TYPES)],
 	isLike: ent => !!ent.featureType,
 	template: {featureType: ["OTH"], entries: ["Describe the feature."]},

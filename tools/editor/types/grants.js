@@ -1,5 +1,8 @@
 import {CUSTOM, FormError, choice, clone, combo, field, group, integer, isObject, isSame, list, parseNumber, part, same, setKey} from "../fields.js";
 import {ABILITIES, ABILITY_NAMES, ARMORS, LANGUAGES, SKILL_OPTIONS, TOOLS, WEAPONS, titled} from "./options.js";
+import {TOOL_CATEGORIES, anyToolKey} from "../../../characters/model/item-kinds.js";
+import {inRules, readRules, setRule} from "./effects.js";
+import {ownArmorCategories, ownOptions, ownTools, ownWeapons} from "./base.js";
 
 /** What races, classes, feats and backgrounds give a character: ability score bonuses, proficiencies, languages and speeds. */
 
@@ -67,6 +70,29 @@ export const abilityBonuses = () => group("ability", "Ability score bonuses", [
 	write: (out, val) => setKey(out, "ability", writeBonuses(val)),
 });
 
+/**
+ * What players can do instead of the usual +2/+1 or +1/+1/+1: a larger bonus to one stat, out of some. The character app offers it, and the site adds it to the text.
+ * In the rules, it is {"statBonuses": [{"con": 3}, {"str": 3}]}.
+ */
+export const statBonuses = () => inRules(group("statBonuses", "Or instead of those", [
+	part("amount", "Or instead of those, players can give", integer, {isShort: true, placeholder: "e.g. 3"}),
+	{id: "to", label: "to one of", widget: "checks", options: ABILITY_NAMES, blank: [], isShown: ({amount}) => !!amount.trim()},
+], {
+	isWide: true,
+	read: ({statBonuses: val}) => {
+		if (val == null) return {amount: "", to: []};
+		const pairs = val.map(it => Object.entries(it));
+		const [[[, amount]]] = pairs;
+		const to = ABILITIES.filter(ab => pairs.some(([[it]]) => it === ab));
+		return Number.isInteger(amount) && isSame(val, to.map(ab => ({[ab]: amount}))) ? {amount: String(amount), to} : CUSTOM;
+	},
+	write: (out, {amount, to}) => {
+		const num = parseNumber(amount, "The bonus instead", {isInteger: true});
+		if (num && !to.length) throw new FormError("Ability scores: tick the stats that can get the bonus instead.");
+		setKey(out, "statBonuses", num ? ABILITIES.filter(ab => to.includes(ab)).map(ab => ({[ab]: num})) : null);
+	},
+}));
+
 // ----- Proficiencies: [{"common": true, "anyStandard": 1, "choose": {"from": [...], "count": 2}}] -----
 
 const nameOf = key => titled([key.split("|")[0]])[0][1];
@@ -82,8 +108,8 @@ const readGrants = val => {
 	return Array.isArray(val) && val.length === 1 && isObject(val[0]) ? Object.entries(val[0]).map(([k, v]) => v === true ? k : {[k]: clone(v)}) : CUSTOM;
 };
 
-/** The names and "any" choices of one kind, as chips. `any` are [key, singular, plural] of what can be left to the player. */
-const grants = (id, label, options, any = []) => {
+/** The names and "any" choices of one kind, as chips. `any` are [key, singular, plural] of what can be left to the player, and `opts` more for the field. */
+const grants = (id, label, options, any = [], opts = {}) => {
 	const names = options.map(([key]) => key);
 	return field(id, label, list([
 		...options,
@@ -101,24 +127,55 @@ const grants = (id, label, options, any = []) => {
 				return {[known.includes(key) || key.includes("|") || !out.source ? key : `${key}|${out.source}`]: true};
 			}))] : null);
 		},
+		...opts,
 	});
 };
 
+/** Tools of choice from a category of Faleria. The format of the books doesn't know them, so they are in the rules. */
+const FALERIA_TOOLS = TOOL_CATEGORIES.map(([id]) => [anyToolKey(id), `${id} tool`, `${id} tools`]);
 /** What can be left to the player, as [key, singular, plural]. */
 export const ANY_TOOLS = [
 	["any", "tool", "tools"],
+	...FALERIA_TOOLS,
 	["anyArtisansTool", "artisan's tool", "artisan's tools"],
 	["anyMusicalInstrument", "musical instrument", "musical instruments"],
 	["anyGamingSet", "gaming set", "gaming sets"],
 ];
+const isOfFaleria = val => typeof val !== "string" && FALERIA_TOOLS.some(([key]) => key in val);
 
 export const languages = () => grants("languageProficiencies", "Languages", [...LANGUAGES, ["other", "One other language"]], [
 	["anyStandard", "standard language", "standard languages"],
 	["any", "language", "languages"],
-]);
-export const tools = () => grants("toolProficiencies", "Tools", [...TOOLS, ["musical instrument", "Musical instrument"], ["gaming set", "Gaming set"]], ANY_TOOLS);
-export const weapons = () => grants("weaponProficiencies", "Weapons", WEAPONS);
-export const armors = () => grants("armorProficiencies", "Armor", ARMORS);
+], {moreOptions: ownOptions("language", ({ent, source}) => `${ent.name}|${source}`.toLowerCase())});
+const toolGrants = () => grants("toolProficiencies", "Tools", [...TOOLS, ["musical instrument", "Musical instrument"], ["gaming set", "Gaming set"]], ANY_TOOLS, {moreOptions: ownTools()});
+export const tools = () => {
+	const spec = toolGrants();
+	return {
+		...spec,
+		keys: [spec.id, "foundryFlags"],
+		read: ent => {
+			const [usual, own] = [spec.read(ent), spec.read(readRules(ent))];
+			return usual === CUSTOM || own === CUSTOM || !own.every(isOfFaleria) ? CUSTOM : [...usual, ...own];
+		},
+		write: (out, val, orig) => {
+			spec.write(out, val.filter(it => !isOfFaleria(it)), orig);
+			const own = {};
+			spec.write(own, val.filter(isOfFaleria), {});
+			setRule(out, spec.id, own[spec.id]);
+		},
+	};
+};
+/** Where all of them are in the rules anyway. */
+export const toolsInRules = toolGrants;
+export const weapons = () => grants("weaponProficiencies", "Weapons", WEAPONS, [], {moreOptions: ownWeapons()});
+export const armors = () => grants("armorProficiencies", "Armor", ARMORS, [], {moreOptions: database => ownArmorCategories(database).filter(([it]) => !ARMORS.some(([known]) => known === it)).map(([it, label]) => [it, `${label} armor`])});
+
+/** The weapons, tools and languages of custom books that an entry gives proficiency with ("bear claw|fbg"), see `pointers` in base.js. */
+export const grantPointers = ent => [["weaponProficiencies", ["item", "baseitem"]], ["toolProficiencies", ["item", "baseitem"]], ["languageProficiencies", ["language"]]].flatMap(([key, props]) => (Array.isArray(ent[key]) ? ent[key] : []).flatMap((given, i) => Object.keys(given).filter(it => it.includes("|")).flatMap(ref => {
+	const [name, source] = ref.split("|");
+	const move = (...to) => { ent[key][i] = Object.fromEntries(Object.entries(ent[key][i]).map(([k, v]) => [k === ref ? to.join("|").toLowerCase() : k, v])); };
+	return props.map(prop => ({prop, name, source, move}));
+})));
 
 /** Skills: always these, plus a number of choice, from some or from any. `read` and `store` say where they are kept. */
 export function skillChoices (id, {read, store, isFixed = true, ...opts}) {

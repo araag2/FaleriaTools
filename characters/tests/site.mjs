@@ -1,4 +1,5 @@
 import {FEATS, YOUNG_ADVENTURER} from "./aspiration.mjs";
+import {ITEMS, RACES, SENSES, SUBRACES} from "./custom.mjs";
 import {readJson, site} from "../../tools/tests/site.mjs";
 import fs from "node:fs";
 
@@ -14,7 +15,7 @@ const files = readJson("homebrew/index.json").toImport.map(it => `homebrew/${it}
 site.BrewUtil2._storage = {pGet: async () => null, syncGet: () => null, pSet: async () => {}, syncSet: () => {}};
 site.BrewUtil2._cache_brewsLocal = [
 	...files.map(url => toBook(readJson(url), url)),
-	toBook({_meta: {sources: [{json: "TEST", full: "Test"}]}, charoption: [YOUNG_ADVENTURER], feat: FEATS}, "homebrew/test.json"),
+	toBook({_meta: {sources: [{json: "TEST", full: "Test"}]}, charoption: [YOUNG_ADVENTURER], feat: FEATS, item: ITEMS, sense: SENSES, race: RACES, subrace: SUBRACES}, "homebrew/test.json"),
 ];
 site.BrewUtil2._cache_brews = site.BrewUtil2._cache_brewsLocal;
 site.BrewUtil2.pInit = () => BrewDocContentMigrator.pInit();
@@ -30,5 +31,5 @@ site.ExcludeUtil.pInitialise = async () => { site.ExcludeUtil.isInitialised = tr
 
 const {Books} = await import("../books.js");
 /** All content, loaded. */
-export const books = await new Books().pLoad("class", "subclass", "race", "background", "feat", "optionalfeature", "aspiration", "language", "condition", "spell", "item");
+export const books = await new Books().pLoad("class", "subclass", "race", "background", "feat", "optionalfeature", "aspiration", "language", "condition", "sense", "spell", "item");
 export {site};

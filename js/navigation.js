@@ -273,6 +273,7 @@ class NavBar {
 		);
 
 		this._addElement_li({page: "https://wiki.tercept.net/en/5eTools", aText: "Help", isExternal: true});
+		globalThis.FaleriaUtil?.addDistanceSwitch(this._tree.getNode({keyPath: null}).getBodyElement()); // FaleriaTools
 	}
 
 	/**

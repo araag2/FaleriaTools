@@ -4,6 +4,7 @@
  */
 import {CONDITIONS} from "./model/rules.js";
 import {subclassRef} from "./model/character.js";
+import {isKind, isTool} from "./model/item-kinds.js";
 
 const {BrewUtil2, DataUtil, ExcludeUtil, Renderer, SourceUtil, UrlUtil} = globalThis;
 
@@ -30,11 +31,17 @@ const LOADERS = {
 		return [...await DataUtil.spell.pLoadAll(), ...brew.spell ?? []];
 	},
 	// Of the groups, those without magic are things to carry themselves, such as a holy symbol of any shape
-	item: async () => (await pLoadProp("item")).filter(it => !it._isItemGroup || it.rarity === "none"),
+	item: async () => {
+		const all = (await pLoadProp("item")).filter(it => !it._isItemGroup || it.rarity === "none");
+		// Longswords and the like are marked by the site, but the kinds of weapons and tools that a custom book adds aren't
+		for (const it of all) it._isKind = it._isBaseItem || (BrewUtil2.hasSourceJson(it.source) && isKind(it));
+		return all;
+	},
+	sense: async () => (await BrewUtil2.pGetBrewProcessed()).sense ?? [], // the official ones are in rules.js
 	condition: async () => (await BrewUtil2.pGetBrewProcessed()).condition ?? [], // the official ones are in rules.js
 };
 /** What most of the app needs. Spells and items are larger, and load when they are first needed. */
-const BASICS = ["class", "subclass", "race", "background", "feat", "optionalfeature", "aspiration", "language", "action", "condition"];
+const BASICS = ["class", "subclass", "race", "background", "feat", "optionalfeature", "aspiration", "language", "action", "condition", "sense"];
 
 /** The books that spells mean when they name a creature or a kind of them, for the older and the newer ones. */
 const MANUALS = {classic: "MM", modern: "XMM"};
@@ -107,6 +114,15 @@ export class Books {
 
 	/** The names of all conditions without levels, the official ones first. */
 	conditions () { return [...new Set([...CONDITIONS, ...this.list("condition").map(it => lower(it.name))])]; }
+
+	/** Senses that the custom books add. */
+	ownSenses () { return this.list("sense").map(it => lower(it.name)); }
+
+	/** The kinds of weapons there are, such as longswords, with those of the custom books. */
+	weaponKinds () { return this.list("item").filter(it => it._isKind && it.weaponCategory); }
+
+	/** The tools that the custom books add. */
+	ownTools () { return this.list("item").filter(it => it._isKind && isTool(it)); }
 
 	#makeLookup (kind) {
 		return new Map(this.#lists[kind].flatMap(it => [it.name, ...(it.alias ?? [])].map(name => [lower(`${name}|${it.source}`), it])).reverse());

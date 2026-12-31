@@ -19,8 +19,8 @@ test("what is typed in kg comes back as the same kg", () => {
 
 test("a weight in lb that is typed as the kg it shows is still the same", () => {
 	for (const lbs of [1, 1.5, 2, 3, 6, 6.5, 10, 18, 65, 100]) assert.ok(Math.abs(toPounds(toKg(lbs)) - lbs) < 0.02, `${lbs} lb.`);
-	assert.equal(toKg(3), 1.36);
-	assert.equal(toPounds(1.36), 3);
+	assert.equal(toKg(3), 1.35);
+	assert.equal(toPounds(1.35), 3);
 });
 
 test("the site shows every item in lb or kg, never in oz", () => {
@@ -34,7 +34,7 @@ test("the site shows every item in lb or kg, never in oz", () => {
 	assert.equal(Parser.itemWeightToFull({weight: 0.0625}), "0.063 lb.");
 	FaleriaUtil._weightUnit = "kg";
 	for (const item of items) assert.equal(Parser.itemWeightToFull({weight: item.weight}).replace(",", ""), `${toKg(item.weight)} kg`);
-	assert.equal(Parser.itemWeightToFull({weight: 5, weightNote: "(full)"}), "2.27 kg (full)");
+	assert.equal(Parser.itemWeightToFull({weight: 5, weightNote: "(full)"}), "2.25 kg (full)");
 	assert.equal(Parser.itemWeightToFull({}), "");
 	assert.equal(Parser.itemWeightToFull({weightMult: 2}, true), "×2");
 	FaleriaUtil._weightUnit = null;

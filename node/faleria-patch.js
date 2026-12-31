@@ -211,6 +211,75 @@ const HOOKS = [
 	},
 	// endregion
 
+	// region Items and races: what our editor adds to them
+	{
+		name: "Weapons: several types of damage",
+		files: ["js/render.js"],
+		anchor: `\t\t\t\t\titem.dmgType ? Parser.dmgTypeToFull(item.dmgType) : "",\n`,
+		position: "replace",
+		text: `\t\t\t\t\tglobalThis.FaleriaUtil?.getDamageTypesText(item) ?? (item.dmgType ? Parser.dmgTypeToFull(item.dmgType) : ""), // FaleriaTools\n`,
+	},
+	{
+		name: "Weapons: several types of damage in the filter",
+		files: ["js/filter-items.js"],
+		anchor: `this._damageTypeFilter.addItem(item.dmgType);`,
+		position: "replace",
+		text: `this._damageTypeFilter.addItem(globalThis.FaleriaUtil?.getDamageTypes(item) ?? item.dmgType); // FaleriaTools`,
+	},
+	{
+		name: "Weapons: filtered by any of their types of damage (equipment)",
+		files: ["js/filter-items.js"],
+		anchor: `\t\t\tit._fProperties,\n\t\t\tit._category,\n\t\t\tit._fCost,\n\t\t\tit.weight,\n\t\t\tit._fFocus,\n\t\t\tit.dmgType,\n`,
+		position: "replace",
+		text: `\t\t\tit._fProperties,\n\t\t\tit._category,\n\t\t\tit._fCost,\n\t\t\tit.weight,\n\t\t\tit._fFocus,\n\t\t\tglobalThis.FaleriaUtil?.getDamageTypes(it) ?? it.dmgType, // FaleriaTools\n`,
+	},
+	{
+		name: "Weapons: filtered by any of their types of damage (items)",
+		files: ["js/filter-items.js"],
+		anchor: `\t\t\tit._fAttunement,\n\t\t\tit._category,\n\t\t\tit._fCost,\n\t\t\tit.weight,\n\t\t\tit._fFocus,\n\t\t\tit.dmgType,\n`,
+		position: "replace",
+		text: `\t\t\tit._fAttunement,\n\t\t\tit._category,\n\t\t\tit._fCost,\n\t\t\tit.weight,\n\t\t\tit._fFocus,\n\t\t\tglobalThis.FaleriaUtil?.getDamageTypes(it) ?? it.dmgType, // FaleriaTools\n`,
+	},
+	{
+		name: "Weapons: ammunition",
+		files: ["js/render.js"],
+		anchor: `\t\tconst ptProperties = Renderer.item._getPropertiesText(item, {renderer});\n`,
+		position: "replace",
+		text: `\t\tconst ptProperties = globalThis.FaleriaUtil?.withAmmunition(Renderer.item._getPropertiesText(item, {renderer}), item, renderer) ?? Renderer.item._getPropertiesText(item, {renderer}); // FaleriaTools\n`,
+	},
+	{
+		name: "Armor and tools: categories",
+		files: ["js/render.js"],
+		anchor: `entrySubType: item._entrySubType} = Renderer.item.getRenderableTypeEntriesMeta(item, {styleHint}));\n`,
+		position: "after",
+		text: `\t\tglobalThis.FaleriaUtil?.addItemCategory(item); // FaleriaTools\n`,
+	},
+	{
+		name: "Races: a larger bonus instead of the usual ones",
+		files: ["js/render.js"],
+		anchor: `entry: Renderer.getAbilityData(ent.ability).asText} : null),`,
+		position: "replace",
+		text: `entry: \`\${Renderer.getAbilityData(ent.ability).asText}\${globalThis.FaleriaUtil?.getStatBonusText(ent) ?? ""}\`} : null), // FaleriaTools`,
+	},
+	{
+		name: "Races: subraces with ability scores of their own",
+		files: ["js/render.js"],
+		anchor: `\t\t// merge names, abilities, entries, tags\n\t\tif (cpySr.name) {\n`,
+		position: "before",
+		text: `\t\tglobalThis.FaleriaUtil?.prepareSubrace(cpy, cpySr); // FaleriaTools\n`,
+	},
+	// endregion
+
+	// region Distances in feet, in meters, or both
+	{
+		name: "Distances: switch in the menu",
+		files: ["js/navigation.js"],
+		anchor: `\t\tthis._addElement_li({page: "https://wiki.tercept.net/en/5eTools", aText: "Help", isExternal: true});\n`,
+		position: "after",
+		text: `\t\tglobalThis.FaleriaUtil?.addDistanceSwitch(this._tree.getNode({keyPath: null}).getBodyElement()); // FaleriaTools\n`,
+	},
+	// endregion
+
 	// region Conditions
 	{
 		name: "Conditions: links to those of the custom books",

@@ -1,5 +1,5 @@
 import {ABILITY_NAMES, ARMORS, WEAPONS} from "./options.js";
-import {ANY_TOOLS, armors, skillChoices, tools, weapons} from "./grants.js";
+import {ANY_TOOLS, armors, grantPointers, skillChoices, toolsInRules, weapons} from "./grants.js";
 import {CUSTOM, choice, clone, entries, field, group, integer, list, parseNumber, part, setKey} from "../fields.js";
 import {description, filter, loreSection, makeType, nameField, section} from "./base.js";
 import {effectsSection, readRules, setRule} from "./effects.js";
@@ -55,7 +55,7 @@ function writeText (out) {
 		["Hit Dice", `1d${faces}`],
 		["Hit Points at Level 0", `${faces} + your Constitution modifier`],
 		["Proficiency Bonus", `+${data.proficiencyBonus ?? 1}`],
-		...(data.armorProficiencies ? [["Armor", describeGrants(data.armorProficiencies, nameFrom(ARMORS))]] : []),
+		...(data.armorProficiencies ? [["Armor", describeGrants(data.armorProficiencies, key => ARMORS.some(([it]) => it === key) ? nameFrom(ARMORS)(key) : `${nameFrom([])(key)} armor`)]] : []),
 		...(data.weaponProficiencies ? [["Weapons", describeGrants(data.weaponProficiencies, nameFrom(WEAPONS))]] : []),
 		...(data.toolProficiencies ? [["Tools", describeGrants(data.toolProficiencies, nameFrom([]), ANY_TOOLS)]] : []),
 		["Saving Throws", describeGrants(data.savingThrowProficiencies, nameOf)],
@@ -194,7 +194,7 @@ export const aspiration = makeType({
 			about,
 			{...plainText, read: ent => isAspiration(ent) ? "" : entries.read(ent.entries), write: (out, val) => { if (!isAspiration(out)) setKey(out, "entries", textToEntries(val)); }},
 		]),
-		section("At level 0", [basics, stored(armors()), stored(weapons()), stored(tools()), saves, skills, equipment, blocksOf("features", "Features, only at level 0", {name: "New feature", entries: ["Describe the feature."]})], {
+		section("At level 0", [basics, stored(armors()), stored(weapons()), stored(toolsInRules()), saves, skills, equipment, blocksOf("features", "Features, only at level 0", {name: "New feature", entries: ["Describe the feature."]})], {
 			isShown: isAspirationForm,
 			hint: "The text on the website is written from these.",
 		}),
@@ -221,5 +221,5 @@ export const aspiration = makeType({
 	info: ent => KINDS.find(([id]) => [ent.optionType].flat().includes(id))?.[1].replace(/ \(.*/, "") ?? "",
 	filters: [filter("Kind", ent => ent.optionType, KINDS)],
 	isLike: ent => !!ent.optionType,
-	pointers: ent => [...pointersIn(ent, "levelsUpTo", "class"), ...pointersIn(ent, "feats", "feat")],
+	pointers: ent => [...pointersIn(ent, "levelsUpTo", "class"), ...pointersIn(ent, "feats", "feat"), ...grantPointers(readData(ent)).map(it => ({...it, move: (...to) => { it.move(...to); writeText(ent); }}))],
 });

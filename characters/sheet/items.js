@@ -17,6 +17,7 @@ import {markButtons, marksOf} from "./weapons.js";
 import {sentence} from "../model/rules.js";
 import {showBrowser} from "../browse.js";
 import {weightIn, weightText} from "../../tools/shared/weight.js";
+import {ARMOR_CATEGORIES, TOOL_CATEGORIES, damageTypesOf, isTool, toolCategoryOf} from "../model/item-kinds.js";
 
 /** The inventory: what is carried, coins, and adding, changing and making items. What is worn is in equipment.js. */
 
@@ -174,6 +175,9 @@ const PROPERTIES = [["F", "Finesse"], ["L", "Light"], ["H", "Heavy"], ["2H", "Tw
 const DEXTERITY = [[0, "Not added"], [null, "Added"], ...[1, 2, 3, 4, 5].map(it => [it, `Added, up to +${it}`])];
 const RECHARGES = [["dawn", "At dawn"], ["restShort", "After a short rest"], ["restLong", "After a long rest"], [undefined, "Never by itself"]];
 
+/** With one that a custom book made up. */
+const withOwn = (options, val) => !val || options.some(([id]) => id === val) ? options : [...options, [val, sentence(val)]];
+
 function drawForm (session, item) {
 	const {id} = item;
 	/** The first change makes the items the character's own. */
@@ -181,6 +185,7 @@ function drawForm (session, item) {
 	const put = key => set((it, val) => { if (val || val === 0) it[key] = val; else delete it[key]; });
 	const type = typeOf(item);
 	const letterOf = it => (it.uid ?? it).split("|")[0];
+	const others = damageTypesOf(item).slice(1);
 	const text = (key, label, opts) => textField(session, `item/${key}`, label, item[key], put(key), opts);
 	const bonus = Number(`${item.bonusWeapon ?? item.bonusAc ?? 0}`);
 	return h("div", {class: "fields"},
@@ -197,12 +202,16 @@ function drawForm (session, item) {
 		isWeapon(item) && [
 			text("dmg1", "Damage", {placeholder: "1d8"}),
 			selectField(session, "item/dmgType", "Damage type", Object.entries(DAMAGE_TYPES).map(([letter, name]) => [letter, sentence(name)]), item.dmgType, put("dmgType")),
+			selectField(session, "item/damageTypes", "Or, as you choose", [["", "Always that"], ...others.length > 1 ? [["more", others.map(it => sentence(DAMAGE_TYPES[it] ?? it)).join(" or ")]] : [], ...Object.entries(DAMAGE_TYPES).map(([letter, name]) => [letter, sentence(name)])], others.length > 1 ? "more" : others[0] ?? "", set((it, val) => { if (val && val !== "more") it.damageTypes = [val]; else if (!val) delete it.damageTypes; })),
+			textField(session, "item/ammoType", "Ammunition", item.ammoType?.split("|")[0], put("ammoType"), {placeholder: "Arrow"}),
 			selectField(session, "item/weaponCategory", "Proficiency", [["simple", "Simple weapons"], ["martial", "Martial weapons"]], item.weaponCategory, put("weaponCategory")),
 			text("range", "Range (ft.)", {placeholder: "20/60"}),
 			h("div", {class: "field is-wide checks"}, PROPERTIES.map(([letter, label]) => checkField(session, `item/property/${letter}`, label, (item.property ?? []).some(it => letterOf(it) === letter), set((it, isOn) => { it.property = isOn ? [...it.property ?? [], letter] : it.property.filter(other => letterOf(other) !== letter); })))),
 			item.property?.some(it => letterOf(it) === "V") && text("dmg2", "Damage with two hands", {placeholder: "1d10"}),
 		],
 		(isArmor(item) || isShield(item)) && text("ac", "Armor class", {number: true}),
+		isArmor(item) && selectField(session, "item/armorCategory", "Category", [["", "None"], ...withOwn(ARMOR_CATEGORIES, item.armorCategory)], item.armorCategory ?? "", put("armorCategory")),
+		isTool(item) && selectField(session, "item/toolCategory", "Category", TOOL_CATEGORIES, toolCategoryOf(item), put("toolCategory")),
 		isArmor(item) && selectField(session, "item/dexterityMax", "Dexterity modifier", DEXTERITY, Number.isFinite(dexterityLimit(item)) ? dexterityLimit(item) : null, set((it, val) => { it.dexterityMax = val; })),
 		(isWeapon(item) || isArmor(item) || isShield(item)) && selectField(session, "item/bonus", "Magic bonus", [0, 1, 2, 3].map(it => [it, it ? `+${it}` : "None"]), bonus, set((it, val) => {
 			const key = isWeapon(it) ? "bonusWeapon" : "bonusAc";

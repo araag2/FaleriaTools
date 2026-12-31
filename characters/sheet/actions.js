@@ -16,6 +16,9 @@ import {useMark} from "../marks.js";
 
 /* ----- Attacks ----- */
 
+/** "slashing or bludgeoning": some weapons let the player choose. */
+const typesOf = ({damageType, otherTypes = []}) => [damageType, ...otherTypes].join(" or ");
+
 export function showAttack (session, {id, name}) {
 	const part = (title, total) => h("section", {class: "attack-part"}, h("h3", {}, title), partList([...total.parts.map(([from, val]) => [from, signed(val)]), ...total.dice, ...total.modes]));
 	const get = () => session.sheet.attacks.find(it => it.id === id);
@@ -23,7 +26,7 @@ export function showAttack (session, {id, name}) {
 		draw: () => {
 			const now = get();
 			return now && [
-				h("div", {class: "attack-parts"}, part(`${signed(now.hit.value)} to hit`, now.hit), part(`${now.dice} ${now.damageType}`, now.damage)),
+				h("div", {class: "attack-parts"}, part(`${signed(now.hit.value)} to hit`, now.hit), part(`${now.dice} ${typesOf(now)}`, now.damage)),
 				!!now.from && h("p", {class: "hint"}, `From ${now.from}`),
 				!!now.asBonus && h("p", {}, useMark("bonus"), ` ${now.asBonus}`),
 				!!now.entries && toText(now.entries),
@@ -35,8 +38,8 @@ export function showAttack (session, {id, name}) {
 		}});
 }
 
-export const describeAttack = (session, {range, mastery, twoHanded, needsBothHands, times, critical, item}) => [
-	times > 1 && `${times} attacks`, range, mastery, needsBothHands && "both hands", twoHanded && `${twoHanded} with two hands`, critical.from < 20 && `critical from ${critical.from}`, ...marksOf(session, item).map(it => it.toLowerCase()),
+export const describeAttack = (session, {range, mastery, twoHanded, needsBothHands, times, critical, item, otherTypes}) => [
+	times > 1 && `${times} attacks`, range, !!otherTypes?.length && `or ${otherTypes.join(" or ")}`, mastery, needsBothHands && "both hands", twoHanded && `${twoHanded} with two hands`, critical.from < 20 && `critical from ${critical.from}`, ...marksOf(session, item).map(it => it.toLowerCase()),
 ].filter(Boolean).join(" · ");
 
 /** Those of an action, or that can also be made with a bonus action. */

@@ -1,7 +1,7 @@
 import {h} from "../../tools/shared/dom.js";
 import {showNumber} from "../details.js";
 import {ABILITIES} from "../model/rules.js";
-import {portrait, signed} from "../view.js";
+import {feetText, portrait, signed} from "../view.js";
 import {openCount} from "./steps.js";
 import {showGuide} from "../guide.js";
 import {startTour} from "../tour.js";
@@ -9,7 +9,7 @@ import {startTour} from "../tour.js";
 /** What the character is like so far, next to the steps. */
 export function drawSummary (session, {open, steps}) {
 	const {character, sheet} = session;
-	const tile = (label, get, opts) => h("button", {type: "button", class: "tile", onclick: () => showNumber(session, label, get, opts)}, h("b", {}, opts?.isPlain ? get(sheet).value : signed(get(sheet).value)), h("span", {}, label));
+	const tile = (label, get, opts) => h("button", {type: "button", class: "tile", onclick: () => showNumber(session, label, get, opts)}, h("b", {}, opts?.toText ? opts.toText(get(sheet).value) : opts?.isPlain ? get(sheet).value : signed(get(sheet).value)), h("span", {}, label));
 	const left = steps.map(it => ({...it, count: openCount(it, session)})).filter(it => it.count);
 	const warnings = sheet.warnings.filter(it => !it.isOpen);
 	return [
@@ -21,7 +21,7 @@ export function drawSummary (session, {open, steps}) {
 			tile("Hit points", it => it.hp, {isPlain: true}),
 			tile("Armor class", it => it.ac, {isPlain: true}),
 			tile("Initiative", it => it.initiative),
-			tile("Speed", it => it.speeds.walk, {isPlain: true}),
+			tile("Speed", it => it.speeds.walk, {isPlain: true, toText: feetText}),
 		),
 		h("div", {class: "mini-stats"}, ABILITIES.map(([id]) => h("div", {}, h("span", {}, id.toUpperCase()), h("b", {}, signed(sheet.abilities[id].mod)), h("small", {}, sheet.abilities[id].score)))),
 		left.length

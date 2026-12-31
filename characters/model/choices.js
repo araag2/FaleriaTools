@@ -2,6 +2,7 @@ import {classesOf, refOf, subclassRef} from "./character.js";
 import {matchesWeapon} from "./equipment.js";
 import {featureRules, rulesAt} from "./feature-rules.js";
 import {ABILITIES, ABILITY_NAMES, DEFENSES, SENSES, SKILLS, TOOLS, atLevel, firstLevel, sentence} from "./rules.js";
+import {TOOL_CATEGORIES, TOOL_CHOICES, anyToolKey, isToolFor} from "./item-kinds.js";
 
 /**
  * Reads what a character is made of: the features it has, what those give, and every choice there is to make.
@@ -23,8 +24,10 @@ const isRef = val => val.includes("|");
 
 /** The keys with which races, backgrounds, feats and rules give proficiencies, and what they are for. */
 const PROFICIENCIES = {skillProficiencies: "skill", toolProficiencies: "tool", languageProficiencies: "language", armorProficiencies: "armor", weaponProficiencies: "weapon", savingThrowProficiencies: "save"};
-const KIND_LABELS = {skill: "Skills", tool: "Tools", language: "Languages", armor: "Armor", weapon: "Weapons", save: "Saving throws", expertise: "Expertise"};
-const ANY_LABELS = {anyArtisansTool: "Artisan's tools", anyGamingSet: "Gaming set", anyMusicalInstrument: "Musical instrument", anyProficientSkill: "Expertise", anyProficientTool: "Expertise"};
+const KIND_LABELS = {skill: "Skills", tool: "Tools", language: "Languages", armor: "Armor", weapon: "Weapons", save: "Saving throws", expertise: "Expertise", pick: "Your choice"};
+const ANY_LABELS = {anyArtisansTool: "Artisan's tools", anyGamingSet: "Gaming set", anyMusicalInstrument: "Musical instrument", anyProficientSkill: "Expertise", anyProficientTool: "Expertise", ...Object.fromEntries(TOOL_CATEGORIES.map(([id, label]) => [anyToolKey(id), `${label} tool`]))};
+/** What a name such as "light" is in full, where different kinds are together. */
+const FULL_LABELS = {armor: name => name === "shield" ? "Shields" : `${sentence(name)} armor`, weapon: name => ["simple", "martial"].includes(name) ? `${sentence(name)} weapons` : sentence(name)};
 
 /** The rules of a feature that the rest of the app reads from it (see feature-rules.js). */
 const KEPT_RULES = ["bonuses", "uses", "weapons", "unarmed", "isSwitch", "lasts", "group", "isOffHandFull", "pool", "roll", "attacks", "bonusAttack", "marks", "infusion", "infuses", "infusesMore", "gives", "recover", "freeCast", "asBonus", "masters", "form", "formMore", "isReliable", "asks", "again", "atInitiative", "extendsDarkvision", "swapsFreely"];
@@ -120,9 +123,10 @@ export class Reader {
 		const base = ent._baseName ? this.books.get("race", `${ent._baseName}|${ent._baseSource}`) : null;
 		const [own, inherited] = [getOwnRules(ent), getOwnRules(base)];
 		const isSame = JSON.stringify(own) === JSON.stringify(inherited);
-		for (const [i, rules] of (isSame ? [own] : [inherited, own]).entries()) {
-			this.#readGrants(rules, source);
-			this.#addBonuses(rules, {...source, id: i ? "race/sub" : "race"});
+		for (const [i, rules] of (!base || isSame ? [own] : [inherited, own]).entries()) {
+			const from = {...source, id: i ? "race/sub" : "race"};
+			this.#readGrants(rules, from);
+			this.#addBonuses(rules, from);
 			this.statBonuses.push(...rules?.statBonuses ?? []);
 		}
 		// What it does was read above, for the mortal type as a whole
@@ -150,7 +154,10 @@ export class Reader {
 		this.classes.push(cls);
 
 		this.#readClassProficiencies(isFirst ? ent.startingProficiencies : ent.multiclassing?.proficienciesGained, source);
-		if (isFirst) for (const ability of ent.proficiency ?? []) this.#grant("save", ability, ent.name);
+		if (isFirst) {
+			for (const ability of ent.proficiency ?? []) this.#grant("save", ability, ent.name);
+			this.#readGrants(getOwnRules(ent), source);
+		}
 
 		const features = ent.classFeatures.slice(0, level).flat();
 		const subclassLevel = ent.classFeatures.findIndex(it => it.some(feature => feature.gainSubclassFeature)) + 1;
@@ -197,15 +204,23 @@ export class Reader {
 		}
 		if (optional.length) this.#chooseOptionalFeatures(optional, source, {...featureRules.class[ref], ...all});
 		this.#readSpells(ent.additionalSpells, source);
+		this.#readGrants(getOwnRules(ent), source);
 	}
 
 	/** The proficiencies of a class: lists of names and links, sometimes with a structured version next to them. */
 	#readClassProficiencies (given, source) {
 		if (!given) return;
-		const nameOf = it => typeof it === "string" ? /\{@item ([^|}]+)/.exec(it)?.[1] ?? it : it.optional ? null : it.proficiency;
+		// A custom class only has the text of what players choose
+		const toolChoice = txt => TOOL_CHOICES.find(([it]) => it === txt)?.[1];
+		const nameOf = it => toolChoice(it) ? it : typeof it === "string" ? /\{@item ([^|}]+)/.exec(it)?.[1] ?? it : it.optional ? null : it.proficiency;
 		for (const [key, plural, kind] of [["armorProficiencies", "armor", "armor"], ["weaponProficiencies", "weapons", "weapon"], ["toolProficiencies", "tools", "tool"]]) {
 			if (given[key]) this.#readProficiencies(kind, given[key], source, key);
-			else for (const name of (given[plural] ?? []).map(nameOf).filter(Boolean)) this.#grant(kind, name, source.label);
+			else {
+				const texts = (given[plural] ?? []).map(nameOf).filter(Boolean);
+				for (const name of texts.filter(it => !toolChoice(it))) this.#grant(kind, kind === "armor" ? name.replace(/ armor$/, "") : name, source.label);
+				const chosen = Object.assign({}, ...texts.map(toolChoice));
+				if (Object.keys(chosen).length) this.#readProficiencies(kind, [chosen], source, key);
+			}
 		}
 		this.#readProficiencies("skill", given.skills, source, "skills");
 	}
@@ -379,7 +394,7 @@ export class Reader {
 			(this.weaponKinds[kinds.mark] ??= []).push(...picked.map(it => it.slice(it.indexOf("/") + 1)));
 		}
 		if (!masteries) return;
-		const options = () => [...new Set(this.books.list("item").filter(it => it._isBaseItem && it.mastery).map(it => it.name))].map(name => ({value: lower(name), label: name}));
+		const options = () => [...new Set(this.books.list("item").filter(it => it._isKind && it.mastery).map(it => it.name))].map(name => ({value: lower(name), label: name}));
 		for (const name of this.choose({id: `${source.id}/mastery`, label: "Weapon masteries", kind: "proficiency", count: masteries, options}, source)) this.#grant("mastery", name, source.label);
 	}
 
@@ -416,7 +431,9 @@ export class Reader {
 		this.#readProficiencies("any", ent.skillToolLanguageProficiencies, source, "proficiencies");
 		this.#readProficiencies("expertise", ent.expertise, source, "expertise");
 		for (const kind of DEFENSES) this.#readDefenses(kind, ent[kind], source);
-		for (const senses of [ent, ...ent.senses ?? []]) for (const kind of SENSES) if (typeof senses[kind] === "number") this.grants.push({kind, name: `${senses[kind]}`, from: source.label});
+		for (const kind of SENSES) if (typeof ent[kind] === "number") this.#addSense(kind, ent[kind], source);
+		for (const senses of ent.senses ?? []) for (const [kind, feet] of Object.entries(senses)) if (typeof feet === "number") this.#addSense(lower(kind), feet, source); // also those of custom books
+		for (const [i, {count = 1, from}] of (ent.picks ?? []).entries()) this.#chooseProficiencies({kind: "pick", from, count, id: `${source.id}/picks${i || ""}`}, source);
 		for (const [i, feats] of (ent.feats ?? []).entries()) {
 			const {any, anyFromCategory, ...given} = feats;
 			for (const ref of Object.keys(given)) this.#readFeat(ref, source);
@@ -424,6 +441,8 @@ export class Reader {
 		}
 		this.#readSpells(ent.additionalSpells, source);
 	}
+
+	#addSense (kind, feet, source) { this.grants.push({kind, name: `${feet}`, from: source.label}); }
 
 	#readDefenses (kind, list, source) {
 		for (const it of list ?? []) {
@@ -456,8 +475,13 @@ export class Reader {
 
 	/** The picks are "skill/stealth" and the like, as some choices are between a skill and a tool. */
 	#chooseProficiencies ({kind, from, filter, count, id, label = null}, source) {
-		const options = () => filter ? this.books.list("item").filter(it => it._isBaseItem && it.weaponCategory && matchesWeapon(it, filter)).map(it => ({value: `weapon/${lower(it.name)}`, label: it.name})) : from.flatMap(it => this.#proficiencyOptions(kind, it));
-		label ??= ANY_LABELS[from?.[0]] ?? (from?.length > 1 && from.every(it => it.startsWith("any")) ? "Skills or tools" : KIND_LABELS[kind] ?? "Proficiencies");
+		const options = () => filter ? this.books.weaponKinds().filter(it => matchesWeapon(it, filter)).map(it => ({value: `weapon/${lower(it.name)}`, label: it.name})) : withoutDoubles(from.flatMap(it => this.#proficiencyOptions(kind, it)));
+		// "tool/any" and the like: a list that is all of one kind goes by that
+		const isPick = kind === "pick";
+		const kinds = isPick ? [...new Set(from.map(it => it.split("/")[0]))] : [kind];
+		if (kinds.length === 1) [kind] = kinds;
+		const [first] = isPick && from.length > 1 ? [] : from ?? [];
+		label ??= ANY_LABELS[first?.split("/").at(-1)] ?? (from?.length > 1 && from.every(it => it.startsWith("any")) ? "Skills or tools" : KIND_LABELS[kind] ?? "Proficiencies");
 		const picked = this.choose({id, label, kind: "proficiency", count, options, allowsOther: kind === "language" || kind === "tool" ? kind : null}, source);
 		for (const it of picked) {
 			const at = it.indexOf("/");
@@ -467,11 +491,17 @@ export class Reader {
 	}
 
 	#proficiencyOptions (kind, name) {
+		if (kind === "pick" || name.includes("/")) {
+			const [type, own] = name.split(/\/(.*)/s);
+			return this.#proficiencyOptions(type, own.split("|")[0]).map(it => ({...it, label: FULL_LABELS[type]?.(own.split("|")[0]) ?? it.label}));
+		}
 		const as = (type, names) => names.map(it => ({value: `${type}/${it}`, label: sentence(it)}));
+		const allTools = key => [...TOOLS[key], ...this.books.ownTools().filter(it => isToolFor(it, key)).map(it => lower(it.name))];
+		if (name === "any" && kind === "weapon") return as("weapon", this.books.weaponKinds().map(it => lower(it.name)));
 		if (name === "anyProficientSkill") return as("skill", [...new Set(this.grants.filter(it => it.kind === "skill").map(it => it.name))].sort());
 		if (name === "anyProficientTool") return as("tool", [...new Set(this.grants.filter(it => it.kind === "tool").map(it => it.name))].sort());
 		if (name === "anySkill" || (name === "any" && kind === "skill")) return as("skill", Object.keys(SKILLS));
-		if (TOOLS[name] || (name === "any" && kind === "tool")) return as("tool", TOOLS[name] ?? TOOLS.anyTool);
+		if (TOOLS[name] || (name === "any" && kind === "tool")) return as("tool", allTools(TOOLS[name] ? name : "anyTool"));
 		if (kind === "language" || name === "anyLanguage") {
 			if (name === "other") return [];
 			const type = {anyStandard: ["standard"], anyExotic: ["exotic", "rare"], anyRare: ["rare"]}[name];
@@ -548,6 +578,8 @@ function splitParts (entries, names, out) {
 		return items.length ? [{...it, items}] : [];
 	});
 }
+
+const withoutDoubles = options => options.filter((it, i) => options.findIndex(({value}) => value === it.value) === i);
 
 /** The rules that the Faleria Editor stores with an entry of a custom book. */
 export const getOwnRules = ent => ent?.foundryFlags?.faleria;

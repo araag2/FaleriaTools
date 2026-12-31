@@ -3,7 +3,8 @@
  * The site does the same in `js/faleria.js`, which can't load modules, and shares what is picked.
  */
 
-const KG_PER_LB = 0.45359237;
+/** As Faleria counts, instead of the exact 0.4536: 2 lb. is 0.9 kg. */
+const KG_PER_LB = 0.45;
 const KEY = "faleria-weight-unit";
 /** The event on the window after another unit was picked. */
 export const UNIT_PICKED = "faleria-unit-picked";

@@ -20,6 +20,18 @@ export function setRule (out, key, val) {
 	setKey(out, "foundryFlags", flags);
 }
 
+/** A field that is kept in the rules, instead of under a key of the entry. */
+export const inRules = spec => ({
+	...spec,
+	keys: ["foundryFlags"],
+	read: ent => spec.read(readRules(ent)),
+	write: (out, val, orig) => {
+		const rules = {...readRules(out)};
+		spec.write(rules, val, readRules(orig));
+		setRule(out, spec.id, rules[spec.id]);
+	},
+});
+
 const TARGET_OPTIONS = [
 	...TARGETS,
 	...ABILITIES.flatMap(([id, name]) => [[id, `${name} score`, "Ability scores"], [`${id}.max`, `Highest ${name} score`, "Ability scores"]]),

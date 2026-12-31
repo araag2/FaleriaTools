@@ -34,3 +34,18 @@ test("only paragraphs are indented", () => {
 	assert.equal(entriesToText([`${INDENT} One.`]), null, "anything else in front of a text is kept as it is");
 	assert.equal(entriesToText([INDENT]), null);
 });
+
+test("tables", () => {
+	const table = {type: "table", caption: "Exhaustion", colLabels: ["Level", "Effect"], colStyles: ["col-2 text-center", "col-10"], rows: [["1", "Disadvantage on {@skill Stealth|PHB|stealthy} checks"], ["2", "Speed halved"]]};
+	const txt = "Table: Exhaustion\n| Level | Effect |\n| 1 | Disadvantage on {@skill Stealth|PHB|stealthy} checks |\n| 2 | Speed halved |";
+	assert.equal(entriesToText([table]), txt);
+	assert.deepEqual(textToEntries(txt), [table], "a | inside a link doesn't end the cell, and a short first column is the usual");
+	const wide = {...table, colStyles: ["col-4", "col-8 text-right"]};
+	assert.match(entriesToText([wide]), /^\|-4-\|-8-:\|$/m);
+	assert.deepEqual(textToEntries(entriesToText([wide])), [wide]);
+	assert.deepEqual(textToEntries("Before.\n| A | B |\n| 1 | 2 |\nAfter.").map(it => it.type ?? it), ["Before.", "table", "After."], "it needs no blank lines around it");
+	isKept("One.\n\n| A | B |\n| 1 | 2 |\n\nTwo.");
+	const [{rows}] = textToEntries("| A | B |\n| 1 |  |");
+	assert.deepEqual(rows, [["1", ""]]);
+	assert.equal(entriesToText([{type: "table", colLabels: ["A"], rows: [[{type: "cell", roll: {exact: 1}}]]}]), null, "one with more than text is kept as it is");
+});

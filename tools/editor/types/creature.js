@@ -3,6 +3,7 @@ import {
 } from "../fields.js";
 import {ABILITIES, ALIGNMENTS, CREATURE_TYPES, DAMAGE_TYPES, SIZES, SKILLS, SKILL_OPTIONS, titled} from "./options.js";
 import {conditionList, damageList, filter, loreSection, makeType, nameField, section, toOwn} from "./base.js";
+import {ownSenses} from "./picks.js";
 
 const TYPE_TAGS = [
 	"any race", "human", "elf", "dwarf", "halfling", "gnome", "half-elf", "half-orc", "orc", "tiefling", "dragonborn", "goblinoid", "gnoll", "kobold", "lizardfolk", "yuan-ti", "gith",
@@ -311,7 +312,7 @@ export const creature = makeType({
 		section("Abilities", [...scores, save], {layout: "abilities", hint: "Fill in a save only if the creature is proficient in it."}),
 		section("Skills and senses", [
 			{...skill, isWide: true},
-			field("senses", "Senses", list(SENSES), {used: ent => ent.senses, isWide: true}),
+			field("senses", "Senses", list(SENSES), {moreOptions: ownSenses, used: ent => ent.senses, isWide: true}),
 			field("languages", "Languages", list(LANGUAGES), {used: ent => ent.languages, isWide: true}),
 			field("passive", "Passive Perception", integer, {isShort: true}),
 		]),

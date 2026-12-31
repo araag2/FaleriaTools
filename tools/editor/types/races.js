@@ -1,6 +1,8 @@
 import {CUSTOM, choice, combo, field, group, integer, isObject, list, part, reference, setKey, text} from "../fields.js";
 import {CREATURE_TYPES, SIZES} from "./options.js";
-import {abilityBonuses, armors, languages, skills, speeds, tools, weapons} from "./grants.js";
+import {abilityBonuses, armors, grantPointers, languages, skills, speeds, statBonuses, tools, weapons} from "./grants.js";
+import {grantedSpellPointers, grantedSpells} from "./granted-spells.js";
+import {otherSenses, pickPointers, picks} from "./picks.js";
 import {effectsSection} from "./effects.js";
 import {conditionList, damageList, introField, loreSection, makeType, nameField, namedBlocks, section} from "./base.js";
 
@@ -58,16 +60,20 @@ const gives = [
 	tools(),
 	weapons(),
 	armors(),
+	picks(),
 ];
+const getPointers = ent => [...grantPointers(ent), ...pickPointers(ent), ...grantedSpellPointers(ent)];
 const defenses = [
 	distance("darkvision", "Darkvision"),
 	distance("blindsight", "Blindsight"),
+	otherSenses(),
 	damageList("resist", "Resistances"),
 	damageList("immune", "Immunities"),
 	damageList("vulnerable", "Vulnerabilities"),
 	conditionList("conditionImmune", "Condition immunities"),
 ];
 const TEXT_HINT = "The site doesn't add these to the text by itself: it only shows the ability scores, creature type, size and speed. The rest is for its search filters, so describe it as traits too.";
+const SPELL_HINT = "Describe them as a trait too: the site doesn't add them to the text.";
 const body = section("Body", [age, heightAndWeight], {isFolded: true});
 
 export const race = makeType({
@@ -83,10 +89,12 @@ export const race = makeType({
 			field("creatureTypes", "Creature type", list(CREATURE_TYPES), {symbols: "creature", placeholder: "Humanoid"}),
 			speeds(),
 			abilityBonuses(),
+			statBonuses(),
 		]),
 		section("Description and traits", traits),
 		section("Proficiencies and languages", gives, {isFolded: true, hint: TEXT_HINT}),
 		section("Senses and defenses", defenses, {isFolded: true, hint: TEXT_HINT}),
+		section("Spells", [grantedSpells({hint: "Those of a subrace take the place of its race's."})], {isFolded: true, hint: SPELL_HINT}),
 		body,
 		effectsSection(),
 		loreSection,
@@ -94,6 +102,7 @@ export const race = makeType({
 	template: {size: ["M"], speed: 30, entries: ["Describe the race."]},
 	infoLabel: "Size",
 	followers: "subrace",
+	pointers: getPointers,
 	info: ent => (ent.size ?? []).length === 1 ? RACE_SIZES.find(([[it]]) => it === ent.size[0])?.[1] ?? "" : "",
 });
 
@@ -126,10 +135,12 @@ export const subrace = makeType({
 			}),
 			speeds(),
 			abilityBonuses(),
+			statBonuses(),
 		]),
 		section("Description and traits", traits),
 		section("Proficiencies and languages", gives, {isFolded: true, hint: TEXT_HINT}),
 		section("Senses and defenses", defenses, {isFolded: true, hint: TEXT_HINT}),
+		section("Spells", [grantedSpells({hint: "They take the place of the race's, so add those too."})], {isFolded: true, hint: SPELL_HINT}),
 		body,
 		effectsSection(),
 		loreSection,
@@ -150,5 +161,8 @@ export const subrace = makeType({
 	displayName: ent => ent.name || `${ent.raceName ?? ""} (no name)`.trim(),
 	infoLabel: "Race",
 	info: ent => ent.raceName ?? "",
-	pointers: ent => ent.raceName ? [{prop: "race", name: ent.raceName, source: ent.raceSource, move: (raceName, raceSource) => Object.assign(ent, {raceName, raceSource})}] : [],
+	pointers: ent => [
+		...(ent.raceName ? [{prop: "race", name: ent.raceName, source: ent.raceSource, move: (raceName, raceSource) => Object.assign(ent, {raceName, raceSource})}] : []),
+		...getPointers(ent),
+	],
 });

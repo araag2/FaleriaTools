@@ -2,7 +2,7 @@ import {HERO_DIE, applyDeathSave, gainTemporary, heal, hitPointsOf, setDeathSave
 import {buffChips, setMaximum, showBuffs} from "./buffs.js";
 import {checkButton, rollAmount, rollCheck, rollTotal} from "../rolls.js";
 import {colored, symbol} from "../../tools/shared/symbols.js";
-import {glyph, portrait, signed} from "../view.js";
+import {feetText, glyph, portrait, signed} from "../view.js";
 import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js";
 import {DAMAGE, HEAL, drawHitPointBar, pAskAmount} from "../hit-points.js";
 import {showCondition, showEntry, showNumber} from "../details.js";
@@ -20,16 +20,16 @@ import {showSummons} from "./summons.js";
 export function drawHead (session, {go, id}) {
 	const {character, sheet} = session;
 	const left = sheet.choices.filter(it => it.missing).length;
-	const tile = (sign, label, get, {key, isPlain = false}) => h("div", {class: "tile"},
+	const tile = (sign, label, get, {key, isPlain = false, toText = it => it}) => h("div", {class: "tile"},
 		h("button", {type: "button", class: "tile-label", title: "Where it comes from", onclick: () => showNumber(session, label, get, {isPlain, key})}, glyph(sign), label),
-		isPlain ? h("b", {}, get(sheet).value) : checkButton(session, label, get, {key}),
+		isPlain ? h("b", {}, toText(get(sheet).value)) : checkButton(session, label, get, {key}),
 	);
 	/** Of the character, or of the mount it rides: how it moves now. */
 	const drawSpeed = () => {
 		const mount = riddenBy(character);
 		const way = wayToMove(character, speedsNow(character, sheet));
 		const label = mount ? "Riding" : way === "walk" ? "Speed" : WAYS[way][0];
-		return tile(mount ? "horse" : "person-running", label, it => speedsNow(session.character, it)[way], {isPlain: true, key: mount || way !== "walk" ? null : "speed"});
+		return tile(mount ? "horse" : "person-running", label, it => speedsNow(session.character, it)[way], {isPlain: true, toText: feetText, key: mount || way !== "walk" ? null : "speed"});
 	};
 	return [
 		h("div", {class: "who"},

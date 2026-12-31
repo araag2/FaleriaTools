@@ -30,8 +30,9 @@ const attackOf = ({sheet}, id) => sheet.attacks.find(it => it.id === id);
 
 /** The damage of an attack, and what can come on top of it: Sneak Attack and the like. A versatile weapon can also be held with both hands. */
 export function rollDamage (session, id, {isCritical = false, isBoth = false} = {}) {
-	const {name, dice, twoHanded, damageType, extras, critical} = attackOf(session, id);
+	const {name, dice, twoHanded, damageType, otherTypes, extras, critical} = attackOf(session, id);
 	rollAmount(session, name, isBoth ? twoHanded : dice, {type: damageType,
+		otherTypes,
 		isCritical,
 		more: isCritical ? critical.dice : null,
 		actions: [

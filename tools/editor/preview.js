@@ -51,6 +51,8 @@ window.show = (prop, json, properties) => {
 		prop = "race";
 	}
 	Renderer[prop]?.initParsed?.(ent);
+	// Its kind, category and what its properties do
+	if (["item", "baseitem", "itemGroup"].includes(prop)) Renderer.item.enhanceItem(ent);
 	table.innerHTML = getRender(prop)(ent, {isCompact: false});
 	if (prop === "class" && VetoolsConfig.get("styleSwitcher", "style") === "classic") drawClassBasics(ent);
 	// The site draws the token next to the stat block, not in it

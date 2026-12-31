@@ -10,7 +10,8 @@ export class Preview {
 	constructor () {
 		this._frame = h("iframe", {class: "preview-frame", title: "Preview", src: new URL("preview.html", import.meta.url).href});
 		this._note = h("span", {class: "hint"});
-		this.el = h("aside", {class: "preview", ariaLabel: "Preview"}, h("div", {class: "preview-head"}, h("span", {class: "label"}, "On the site"), this._note), this._frame);
+		const distances = h("button", {type: "button", class: "text-button", title: "Show distances in feet, in meters, or both", hidden: true});
+		this.el = h("aside", {class: "preview", ariaLabel: "Preview"}, h("div", {class: "preview-head"}, h("span", {class: "label"}, "On the site"), this._note, distances), this._frame);
 		/** The frame's window with the site's code, once that has loaded. */
 		this.pWindow = new Promise(resolve => {
 			this._frame.onload = async () => {
@@ -21,6 +22,13 @@ export class Preview {
 			};
 		});
 		this.setTheme();
+		// The site's code changes its texts by itself
+		this.pWindow.then(({FaleriaUtil}) => {
+			const draw = () => { distances.textContent = FaleriaUtil.getDistanceLabel(); };
+			distances.onclick = () => { FaleriaUtil.pickNextDistanceUnit(); draw(); };
+			distances.hidden = false;
+			draw();
+		});
 	}
 
 	/** Light or dark, like the editor. */

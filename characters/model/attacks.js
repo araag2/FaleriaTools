@@ -2,11 +2,12 @@ import {DAMAGE_TYPES, hasProperty, isProficientWith, isWeapon, kindOf, matchesWe
 import {ABILITY_NAMES} from "./rules.js";
 import {Total} from "./bonuses.js";
 import {isTwoHanded} from "./slots.js";
+import {damageTypesOf} from "./item-kinds.js";
 
 /**
  * What the character can attack with: the weapons at hand, those that a feature brings, and its fists. An attack:
- *   {id, name, item, kind, unit, isProficient, hit, damage, dice, twoHanded, damageType, mastery, range, times, asBonus, extras, critical}
- * `hit` and `damage` are totals. `times` is how many go with one action, and `asBonus` when it can also be a bonus action, in words.
+ *   {id, name, item, kind, unit, isProficient, hit, damage, dice, twoHanded, damageType, otherTypes, mastery, range, times, asBonus, extras, critical}
+ * `hit` and `damage` are totals. `otherTypes` are what the player can choose instead of its `damageType`. `times` is how many go with one action, and `asBonus` when it can also be a bonus action, in words.
  * `extras` are the ids of the features whose dice can come on top of a hit. `critical` is {from, dice}: from which number on the d20, and what it adds.
  *
  * `context` has the sheet so far and the functions of build.js:
@@ -76,6 +77,7 @@ function getAttack (item, context) {
 		twoHanded: item.dmg2 && hasProperty(item, "V") && !isOffHand ? diceWith(die(item.dmg2), damage) : null,
 		needsBothHands: isTwoHanded(item),
 		damageType: DAMAGE_TYPES[item.dmgType] ?? item.dmgType ?? "",
+		otherTypes: damageTypesOf(item).slice(1).map(it => DAMAGE_TYPES[it] ?? it),
 		mastery,
 		range: item.range ? `${item.range} ft.` : hasProperty(item, "R") ? "10 ft." : "5 ft.",
 		times: isOffHand ? 1 : most("attacks", item, 1),

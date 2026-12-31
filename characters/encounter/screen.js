@@ -1,7 +1,7 @@
 import {closeRoll, drawResult, endPicking, isPicking, rollText, togglePicking} from "./result.js";
 import {endFight, reset} from "./end.js";
 import {isTouched, nextTurn, previousTurn, upNext} from "../model/encounter/turns.js";
-import {fill, glyph, keepPlace, nameInput} from "../view.js";
+import {distanceItem, fill, glyph, keepPlace, nameInput} from "../view.js";
 import {h, icon, iconButton, menuButton, toast} from "../../tools/shared/dom.js";
 import {isLogOpen, layout, makeHandle, openLog, phone, setLayout, usual, wide} from "./layout.js";
 import {pAddParty, showParty} from "./party.js";
@@ -111,6 +111,7 @@ export function showEncounter (root, session, {go: goTo}) {
 				!!session.encounter.combat && ["End the fight", () => endFight(session)],
 				isTouched(session.encounter) && ["Reset the fight", () => reset(session)],
 				["Share with players", () => showSharing(session)],
+				distanceItem(),
 				["Export as a file", () => session.store.pExport(session.encounter.id)],
 				["How it works, and keys", showEncounterGuide],
 			], {class: "icon-button", title: "More", ariaLabel: "More"}),

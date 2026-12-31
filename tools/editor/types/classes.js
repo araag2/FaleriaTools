@@ -1,8 +1,11 @@
 import {CUSTOM, FormError, blocks, choice, clone, field, group, isObject, isSame, list, part, reference, setKey, text} from "../fields.js";
 import {CLASS_PARTS, SUBCLASS_PARTS, getSubclassLevels} from "./features.js";
 import {ABILITY_NAMES, ARMORS, TOOLS, WEAPONS, titled} from "./options.js";
-import {loreSection, makeType, nameField, section, toOwn} from "./base.js";
+import {loreSection, makeType, nameField, ownArmorCategories, ownTools, ownWeapons, section, toOwn} from "./base.js";
 import {skillChoices} from "./grants.js";
+import {grantedSpellPointers, grantedSpells} from "./granted-spells.js";
+import {pickPointers, picks} from "./picks.js";
+import {ARMOR_CATEGORIES, TOOL_CHOICES} from "../../../characters/model/item-kinds.js";
 
 const INDEX = "data/class/index.json";
 const nameOfUid = uid => titled([uid.split("|")[0]])[0][1];
@@ -76,10 +79,18 @@ const getSpellPointers = (spells = []) => spells.map((it, i) => {
 	return {prop: "spell", name, source, move: (...to) => { spells[i] = to.join("|").toLowerCase(); }};
 });
 
+/** The weapons and tools of custom books in its proficiencies: "{@item bear claw|FBG|bear claws}" */
+const getItemPointers = ({startingProficiencies: all}) => ["weapons", "tools"].flatMap(key => (all?.[key] ?? []).flatMap((it, i) => {
+	const [, name, source, shown] = typeof it === "string" ? /^\{@item ([^|}]+)\|([^|}]+)(?:\|([^|}]+))?\}$/.exec(it) ?? [] : [];
+	const move = (newName, newSource) => { all[key][i] = `{@item ${newName.toLowerCase()}|${newSource}${shown ? `|${newName.toLowerCase()}s` : ""}}`; };
+	return name ? ["item", "baseitem"].map(prop => ({prop, name, source, move})) : [];
+}));
+
 // ----- Proficiencies -----
 
 /** One of the lists in "startingProficiencies". For their search filters, official classes repeat some in another format. */
-const proficiency = (id, label, options, repeated) => field(id, label, list(options), {
+const proficiency = (id, label, options, repeated, moreOptions) => field(id, label, list(options), {
+	moreOptions,
 	isWide: true,
 	keys: ["startingProficiencies"],
 	describe: val => isObject(val) ? `${val.full ?? val.proficiency}${val.optional ? " (optional)" : ""}` : null,
@@ -92,12 +103,12 @@ const proficiency = (id, label, options, repeated) => field(id, label, list(opti
 	},
 });
 
-const TOOL_CHOICES = [
-	"one type of {@item artisan's tools|PHB} of your choice",
-	"one {@item musical instrument|PHB} of your choice",
-	"three {@item musical instrument|PHB|musical instruments} of your choice",
-	"one type of {@item gaming set|PHB} of your choice",
-].map(it => [it, it.replace(/\{@item ([^|}]*)(?:\|[^|}]*)?(?:\|([^|}]*))?\}/g, (_, name, shown) => shown ?? name).replace(/^./, it => it.toUpperCase())]);
+// These lists hold what the site shows: a text, which can have links
+const isOwnCategory = name => !ARMORS.some(([it]) => it === name) || ARMOR_CATEGORIES.some(([it]) => it === name);
+const CLASS_ARMORS = ARMORS.map(([it, label]) => isOwnCategory(it) ? [`${it} armor`, label] : [it, label]);
+const ownClassArmors = database => ownArmorCategories(database).map(([it, label]) => [`${it} armor`, `${label} armor`]).filter(([it]) => !CLASS_ARMORS.some(([known]) => known === it));
+const toLink = isMany => ({source}, name) => `{@item ${name.toLowerCase()}|${source}${isMany ? `|${name.toLowerCase()}s` : ""}}`;
+const TOOL_OPTIONS = TOOL_CHOICES.map(([it]) => [it, it.replace(/\{@item ([^|}]*)(?:\|[^|}]*)?(?:\|([^|}]*))?\}/g, (_, name, shown) => shown ?? name).replace(/^./, it => it.toUpperCase())]);
 
 const saves = {
 	...field("proficiency", "Saving throws", {widget: "checks", options: ABILITY_NAMES, blank: []}),
@@ -135,6 +146,8 @@ const toOwnWith = parts => (ent, source) => ({...toOwn(ent, source), ...(ent._fe
 
 // ----- The types -----
 
+const givenSpells = () => section("Spells it gives", [grantedSpells({hint: "They don't count towards the spells that the character knows or prepares."})], {isFolded: true, hint: "Such as a domain's spells. Describe them in a feature too."});
+
 const HIT_DICE = [[null, "None"], ...[6, 8, 10, 12].map(faces => [{number: 1, faces}, `d${faces}`])];
 const castsSpells = ent => !!(ent.casterProgression || ent.spellcastingAbility);
 
@@ -153,9 +166,9 @@ export const cls = makeType({
 			saves,
 		]),
 		section("Proficiencies", [
-			proficiency("armor", "Armor", ARMORS, "armorProficiencies"),
-			proficiency("weapons", "Weapons", WEAPONS.map(([it, label]) => [it.includes("|") ? `{@item ${it}|${it.split("|")[0]}s}` : it, label]), "weaponProficiencies"),
-			proficiency("tools", "Tools", [...TOOLS, ...TOOL_CHOICES], "toolProficiencies"),
+			proficiency("armor", "Armor", CLASS_ARMORS, "armorProficiencies", ownClassArmors),
+			proficiency("weapons", "Weapons", WEAPONS.map(([it, label]) => [it.includes("|") ? `{@item ${it}|${it.split("|")[0]}s}` : it, label]), "weaponProficiencies", ownWeapons(toLink(true))),
+			proficiency("tools", "Tools", [...TOOLS, ...TOOL_OPTIONS], "toolProficiencies", ownTools(toLink(false))),
 			skillChoices("skills", {
 				isFixed: false,
 				keys: ["startingProficiencies"],
@@ -167,7 +180,9 @@ export const cls = makeType({
 				},
 			}),
 		]),
+		section("What players can pick", [picks()], {isFolded: true, hint: "Only for characters that start in this class, next to the proficiencies above."}),
 		section("Spellcasting", [casting("classTableGroups"), spellList("classSpells")]),
+		givenSpells(),
 		section("Features", [features(CLASS_PARTS, "classFeatures", {gainLabel: "Players choose their subclass, or get its next feature, at this level"})], {
 			hint: "Mark the levels at which players get something from their subclass.",
 		}),
@@ -186,7 +201,7 @@ export const cls = makeType({
 	infoLabel: "Hit die",
 	info: ent => ent.hd?.faces ? `d${ent.hd.faces}` : "",
 	isLike: ent => !!(ent.hd || ent.classFeatures),
-	pointers: ent => getSpellPointers(ent.classSpells),
+	pointers: ent => [...getSpellPointers(ent.classSpells), ...getItemPointers(ent), ...pickPointers(ent), ...grantedSpellPointers(ent)],
 	toOwn: toOwnWith(CLASS_PARTS),
 	/** The site keeps the spell lists of the official classes with the spells, by the name of the class. */
 	pComplete: async ent => {
@@ -244,6 +259,8 @@ export const subclass = makeType({
 			newBlock: values => ({name: "New feature", level: values._features.at(-1)?.level ?? 3, entries: ["Describe the feature."]}),
 		})]),
 		section("Spellcasting", [casting("subclassTableGroups"), {...spellList("subclassSpells"), label: "Extra spells on its spell list"}], {isFolded: true, hint: "Only for a subclass that casts spells when its class doesn't, or that adds to its class's list."}),
+		givenSpells(),
+		section("What players can pick", [picks()], {isFolded: true, hint: "Describe it in a feature too."}),
 		loreSection,
 	],
 	template: async (book, database) => {
@@ -265,6 +282,8 @@ export const subclass = makeType({
 			move: (className, classSource) => Object.assign(ent, {className, classSource}), // its features follow when they are stored
 		}] : []),
 		...getSpellPointers(ent.subclassSpells),
+		...pickPointers(ent),
+		...grantedSpellPointers(ent),
 	],
 	toOwn: toOwnWith(SUBCLASS_PARTS),
 });

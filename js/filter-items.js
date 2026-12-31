@@ -188,7 +188,7 @@ class PageFilterEquipment extends PageFilterBase {
 		this._sourceFilter.addItem(item._fSources);
 		this._typeFilter.addItem(item._textTypes);
 		this._propertyFilter.addItem(item._fProperties);
-		this._damageTypeFilter.addItem(item.dmgType);
+		this._damageTypeFilter.addItem(globalThis.FaleriaUtil?.getDamageTypes(item) ?? item.dmgType); // FaleriaTools
 		this._damageDiceFilter.addItem(item._fDamageDice);
 		this._acFilter.addItem(item._fAc);
 		this._rangeFilterNormal.addItem(item._fRangeNormal);
@@ -227,7 +227,7 @@ class PageFilterEquipment extends PageFilterBase {
 			it._fCost,
 			it.weight,
 			it._fFocus,
-			it.dmgType,
+			globalThis.FaleriaUtil?.getDamageTypes(it) ?? it.dmgType, // FaleriaTools
 			it._fDamageDice,
 			it._fAc,
 			[
@@ -534,7 +534,7 @@ class PageFilterItems extends PageFilterEquipment {
 			it._fCost,
 			it.weight,
 			it._fFocus,
-			it.dmgType,
+			globalThis.FaleriaUtil?.getDamageTypes(it) ?? it.dmgType, // FaleriaTools
 			it._fDamageDice,
 			it._fAc,
 			[

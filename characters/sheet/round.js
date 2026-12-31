@@ -267,9 +267,9 @@ function drawMovement (session) {
 	const moved = Math.min(max, combatOf(session)?.moved ?? 0);
 	const move = feet => session.change(it => { enterCombat(it, sheet); setMoved(it, sheet, moved + feet); });
 	return h("div", {class: "movement"},
-		h("div", {class: "movement-head"}, wayMenu(session), h("span", {}, h("b", {}, `${max - moved}`), ` of ${max} ft. left`)),
+		h("div", {class: "movement-head"}, wayMenu(session), h("span", {}, h("b", {}, `${max - moved} ft.`), ` of ${max} ft. left`)),
 		drawBar(max ? (max - moved) / max : 0),
-		h("div", {class: "buttons"}, [[-5, "Back 5"], [5, "Move 5"], [10, "10"], [max - moved, "All"]].map(([feet, label]) => h("button", {"type": "button", "class": "button", "disabled": feet < 0 ? !moved : !(max - moved), "data-key": `move/${label}`, "onclick": () => move(feet)}, label))),
+		h("div", {class: "buttons"}, [[-5, "Back 5 ft."], [5, "Move 5 ft."], [10, "10 ft."], [max - moved, "All"]].map(([feet, label]) => h("button", {"type": "button", "class": "button", "disabled": feet < 0 ? !moved : !(max - moved), "data-key": `move/${label}`, "onclick": () => move(feet)}, label))),
 	);
 }
 export const turnFree = {

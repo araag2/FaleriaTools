@@ -1,3 +1,5 @@
+import {TOOL_CATEGORIES, anyToolKey, usualToolCategory} from "./item-kinds.js";
+
 /** The numbers of the game that don't come from a book, and the Faleria rules for ability scores. */
 
 export const sentence = txt => txt ? txt[0].toUpperCase() + txt.slice(1) : txt;
@@ -35,8 +37,10 @@ const ARTISAN = ["alchemist's supplies", "brewer's supplies", "calligrapher's su
 const GAMES = ["dice set", "dragonchess set", "playing card set", "three-dragon ante set"];
 const INSTRUMENTS = ["bagpipes", "drum", "dulcimer", "flute", "horn", "lute", "lyre", "pan flute", "shawm", "viol"];
 const KITS = ["disguise kit", "forgery kit", "herbalism kit", "navigator's tools", "poisoner's kit", "thieves' tools", "vehicles (land)", "vehicles (water)"];
-/** What "any tool" and the like can be. The keys are the books' own. */
-export const TOOLS = {anyArtisansTool: ARTISAN, anyGamingSet: GAMES, anyMusicalInstrument: INSTRUMENTS, anyTool: [...ARTISAN, ...GAMES, ...INSTRUMENTS, ...KITS].sort()};
+const EVERY_TOOL = [...ARTISAN, ...GAMES, ...INSTRUMENTS, ...KITS].sort();
+const ofCategory = category => EVERY_TOOL.filter(it => usualToolCategory(it, ARTISAN.includes(it)) === category);
+/** What "any tool" and the like can be. The keys are the books' own, and those of the categories of Faleria. */
+export const TOOLS = {anyArtisansTool: ARTISAN, anyGamingSet: GAMES, anyMusicalInstrument: INSTRUMENTS, anyTool: EVERY_TOOL, ...Object.fromEntries(TOOL_CATEGORIES.map(([id]) => [anyToolKey(id), ofCategory(id)]))};
 
 export const POINTS = 27;
 const COSTS = {8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9};

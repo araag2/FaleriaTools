@@ -35,8 +35,9 @@ export const recipe = makeType({
 
 - Everything a type can define is listed above `makeType` in `types/base.js`. Where a type differs, it overrides a function there. Don't add `if (prop === "...")` elsewhere.
 - `types/simple.js` has a shorter way for types with a name, a description and a few fields.
-- `types/grants.js` has what races, feats, classes and backgrounds share: **ability score bonuses**, skills, languages, tools, weapons, armor, speeds. `types/options.js` has the dropdown lists, and `types/base.js` the lists of damage types and conditions (`damageList`, `conditionList`).
-- `types/effects.js` is the section "In the character app": bonuses, uses and unarmed strikes, which the character app (`characters/`) counts with. They are stored in `foundryFlags.faleria`, which the format of the books leaves free and the site ignores.
+- `types/grants.js` has what races, feats, classes and backgrounds share: **ability score bonuses**, skills, languages, tools, weapons, armor, speeds. `types/picks.js` has "What players can pick" (any mix of proficiencies, or words of one's own) and senses of custom books, and `types/granted-spells.js` the spells that something gives, with levels and uses (`additionalSpells`). `types/options.js` has the dropdown lists, and `types/base.js` the lists of damage types and conditions (`damageList`, `conditionList`).
+- `types/effects.js` is the section "In the character app": bonuses, uses and unarmed strikes, which the character app (`characters/`) counts with. They are stored in `foundryFlags.faleria`, which the format of the books leaves free and the site ignores. `inRules(field)` stores any field there: use it for what the format has no place for. Which keys there are is in the main `CLAUDE.md` (for the site) and in `characters/CLAUDE.md`.
+- What a custom book adds is offered everywhere by itself: `ownWeapons`, `ownTools`, `ownArmorCategories` (`types/base.js`), `ownSenses` (`types/picks.js`), languages and conditions. Give a list `moreOptions`, which is asked for each time it opens, so a new weapon is there at once. The categories of armor and tools are in `../characters/model/item-kinds.js`, as the character app may only use its own files for its rules.
 - `types/aspiration.js` stores a level 0 Aspiration as a character creation option (`charoption`) of the kind "Aspiration". Its data is in `foundryFlags.faleria.aspiration`, and its text is written from that at each change. Its proficiencies have the format that classes and backgrounds use, and `levelsUpTo` is a list of class refs ("Fighter|FBG").
 - `tests/forms.test.mjs` tests every type by itself: each official and custom entry must go through the form unchanged. Add a test for what is special about yours.
 
@@ -46,7 +47,7 @@ export const recipe = makeType({
 - `write` throws a `FormError` with a message for the user if something isn't valid.
 - Prefer `combo` and `list` with options over plain `text`: users want a dropdown that also takes their own values.
 
-A new kind of input is one function in `widgets` in `widgets.js`. A section that needs a drawing of its own has a `layout` there.
+A new kind of input is one function in `widgets` in `widgets.js`. `rows` is for a list of lines with several inputs each, such as the spells and "What players can pick". A section that needs a drawing of its own has a `layout` there.
 
 ## What is where
 
@@ -74,6 +75,7 @@ A new kind of input is one function in `widgets` in `widgets.js`. A section that
 - Files are written with tabs, LF and a newline at the end, like the site's own, so that a diff shows only what changed.
 - Class and subclass features are separate entries in the files, linked by reference texts. `types/features.js` puts them together for editing (`_features`) and takes them apart again. Every official class comes back unchanged.
 - To the site, a subrace is a race named "Race (Subrace)", which is also how it is hidden (`toHideRow`). One without a name is the race itself, such as Human.
+- **Tables** are written as `| a | b |`, with `Table: Name` above them (`../shared/text.js`). A row such as `|:-1-:|-11-|` sets the widths and alignment of the columns, and is only shown for a table that differs from the usual. What can't be written like this stays as it is.
 - Item properties can't be hidden. Mundane items (`baseitem`), item groups and templates (`magicvariant`) are listed under Items.
 - An official creature's `hasToken` must not be copied: the site would look for a token that doesn't exist. Copies show the original's with `token: {name, source}`. `toOwn` of each type takes care of such things.
 - Check a book with `volta run --node 24 node node_modules/5etools-utils/bin/test-json-brew.js <file>` (a copy in a folder without `&` in its path). Book IDs under 6 characters and `homebrew/images/` addresses always fail it, which is harmless. Other messages are real: for example, it refuses `"weapon": true` on an `item`.

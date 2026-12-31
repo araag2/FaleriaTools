@@ -1,3 +1,5 @@
+import {ARMOR_CATEGORIES} from "../../../characters/model/item-kinds.js";
+
 /** What dropdowns suggest, shared by the types. Options are [value, label] pairs, or texts that are both. */
 
 export const titled = list => list.map(it => [it, it[0].toUpperCase() + it.slice(1)]);
@@ -58,7 +60,7 @@ export const WEAPONS = [
 		"lance", "light crossbow", "light hammer", "longbow", "longsword", "mace", "maul", "morningstar", "net", "pike", "quarterstaff", "rapier", "scimitar", "shortbow", "shortsword", "sickle",
 		"sling", "spear", "trident", "war pick", "warhammer", "whip"]).map(([name, label]) => [`${name}|phb`, label]),
 ];
-export const ARMORS = [["light", "Light armor"], ["medium", "Medium armor"], ["heavy", "Heavy armor"], ["shield", "Shields"]];
+export const ARMORS = [["light", "Light armor"], ["medium", "Medium armor"], ["heavy", "Heavy armor"], ["shield", "Shields"], ...ARMOR_CATEGORIES.map(([it, label]) => [it, `${label} armor`])];
 
 export const DICE = ["1", "1d4", "1d6", "1d8", "1d10", "1d12", "2d4", "2d6", "2d8"];
 export const BONUSES = ["+1", "+2", "+3"];

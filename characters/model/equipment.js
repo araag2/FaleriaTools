@@ -1,5 +1,6 @@
 import {refOf} from "./character.js";
 import {TOOLS, sentence} from "./rules.js";
+import {damageTypesOf} from "./item-kinds.js";
 
 /**
  * Items. A character has copies of them, so that players can change anything: {id, ref, count, isWorn, isAttuned, ...the item as in the books}.
@@ -9,13 +10,16 @@ import {TOOLS, sentence} from "./rules.js";
 /** What an item needs in play. The rest is about the books and the website. */
 const KEPT = ["name", "source", "type", "rarity", "weight", "value", "weaponCategory", "property", "range", "reload", "dmg1", "dmg2", "dmgType", "ac", "strength", "stealth", "dexterityMax", "reqAttune", "reqAttuneTags",
 	"bonusWeapon", "bonusWeaponAttack", "bonusWeaponDamage", "bonusAc", "bonusSavingThrow", "bonusSpellAttack", "bonusSpellSaveDc", "bonusAbilityCheck", "bonusProficiencyBonus", "ability", "charges", "recharge", "rechargeAmount", "attachedSpells", "resist", "immune", "conditionImmune", "modifySpeed", "mastery", "baseItem", "wondrous", "staff", "poison", "curse", "ammoType", "entries"];
+/** What the Faleria Editor stores with an item, see `getOwnRules`. */
+const KEPT_RULES = ["bonuses", "uses", "damageTypes", "armorCategory", "toolCategory"];
 
 export function copyItem (ent, {count = 1, name} = {}) {
 	const out = {id: crypto.randomUUID(), ref: refOf(ent), count, isWorn: false, isAttuned: false};
 	for (const key of KEPT) if (ent[key] !== undefined) out[key] = ent[key];
 	if (ent._fullEntries?.length) out.entries = ent._fullEntries.filter(it => it.data?.item__mergedEntryTag !== "property");
-	const {bonuses, uses} = ent.foundryFlags?.faleria ?? {};
-	Object.assign(out, bonuses && {bonuses}, uses && {uses}, name && {name});
+	const rules = ent.foundryFlags?.faleria ?? {};
+	for (const key of KEPT_RULES) if (rules[key]) out[key] = rules[key];
+	if (name) out.name = name;
 	return structuredClone(out);
 }
 
@@ -79,11 +83,11 @@ const isFocus = scfType => it => it.scfType === scfType && !it._isItemGroup;
 const inTools = key => it => TOOLS[key].includes(it.name.toLowerCase());
 /** The books' names for "a weapon of your choice" and the like. */
 const CATEGORIES = {
-	weapon: ["weapon", it => it._isBaseItem && it.weaponCategory],
-	weaponSimple: ["simple weapon", it => it._isBaseItem && it.weaponCategory === "simple"],
-	weaponMartial: ["martial weapon", it => it._isBaseItem && it.weaponCategory === "martial"],
-	weaponSimpleMelee: ["simple melee weapon", it => it._isBaseItem && it.weaponCategory === "simple" && typeOf(it) === "M"],
-	weaponMartialMelee: ["martial melee weapon", it => it._isBaseItem && it.weaponCategory === "martial" && typeOf(it) === "M"],
+	weapon: ["weapon", it => it._isKind && it.weaponCategory],
+	weaponSimple: ["simple weapon", it => it._isKind && it.weaponCategory === "simple"],
+	weaponMartial: ["martial weapon", it => it._isKind && it.weaponCategory === "martial"],
+	weaponSimpleMelee: ["simple melee weapon", it => it._isKind && it.weaponCategory === "simple" && typeOf(it) === "M"],
+	weaponMartialMelee: ["martial melee weapon", it => it._isKind && it.weaponCategory === "martial" && typeOf(it) === "M"],
 	instrumentMusical: ["musical instrument", inTools("anyMusicalInstrument")],
 	toolArtisan: ["artisan's tools", inTools("anyArtisansTool")],
 	setGaming: ["gaming set", inTools("anyGamingSet")],
@@ -192,7 +196,7 @@ function wearFirst (items) {
 export const DAMAGE_TYPES = {A: "acid", B: "bludgeoning", C: "cold", F: "fire", O: "force", L: "lightning", N: "necrotic", P: "piercing", I: "poison", Y: "psychic", R: "radiant", S: "slashing", T: "thunder"};
 
 /** The kind of weapon that a magic one is: "Flame Tongue Longsword" is a longsword. */
-export const kindOf = (weapon, books) => (weapon.baseItem?.split("|")[0] ?? books.get("item", weapon.ref)?._baseName ?? weapon.name).toLowerCase();
+export const kindOf = (weapon, books) => (weapon.baseItem?.split("|")[0] ?? books.get("item", weapon.ref)?._baseName ?? weapon.name).toLowerCase().replace(/^\+\d+ /, "");
 
 /** Whether the proficiencies include a weapon, by its category, its name, or its properties ("Martial weapons that are light"). */
 export function isProficientWith (weapon, grants, books) {
@@ -218,7 +222,7 @@ export function matchesWeapon (weapon, filter) {
 			switch (key) {
 				case "type": return it === `${weapon.weaponCategory} weapon` || it === `${typeOf(weapon) === "R" ? "ranged" : "melee"} weapon`;
 				case "property": return hasProperty(weapon, PROPERTY_LETTERS[it]);
-				case "damage type": return it === DAMAGE_TYPES[weapon.dmgType];
+				case "damage type": return damageTypesOf(weapon).some(type => it === DAMAGE_TYPES[type]);
 				case "mark": return !!weapon.marks?.includes(it);
 				case "miscellaneous": return it === "magic" ? isMagic(weapon) : it === "bonus" ? !!weapon.bonusWeapon : true;
 				case "name": return it === (weapon.baseItem?.split("|")[0] ?? weapon.name).toLowerCase();

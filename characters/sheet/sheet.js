@@ -1,7 +1,7 @@
 import {drawArrange, dragTab} from "./arrange.js";
 import {drawCards, tabsFor} from "./cards.js";
 import {drawHead, pChangeHitPoints} from "./head.js";
-import {glyph, redraw} from "../view.js";
+import {distanceItem, glyph, redraw} from "../view.js";
 import {h, icon, iconButton, menuButton} from "../../tools/shared/dom.js";
 import {addSpells} from "./spells.js";
 import {offerTour, startTour} from "../tour.js";
@@ -65,6 +65,7 @@ export function showSheet (root, session, {go, id}) {
 			!!session.character.levels.length && [`Take back level ${session.character.levels.length}`, () => takeLevelBack(session)],
 			!session.sheet.spellcasting.sources.length && ["Add a spell", () => addSpells(session)],
 			[session.isRollOff ? "Roll dice by tapping numbers" : "Don't roll dice in the app", () => session.look(view => { view.isRollOff = !view.isRollOff; })],
+			distanceItem(),
 			["Export as a file", () => session.store.pExport(id)],
 			["How it works", () => showGuide([["Tour of the sheet", () => tourOf("main", "sheet")], ["Tour of combat", () => tourOf("round", "combat")]])],
 		], {"class": "icon-button", "title": "More", "ariaLabel": "More", "data-tour": "more"}),

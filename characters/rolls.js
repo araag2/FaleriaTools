@@ -107,20 +107,30 @@ export function rollCheck (label, bonus, {next = null, plusDice = "", mode: usua
 /** Roll a number of the sheet (a Total), with the dice and the advantage that come with it. */
 export const rollTotal = (session, label, total, opts = {}) => rollCheck(label, total.value, {session, plusDice: total.plusDice, mode: total.mode, least: total.least, onTotal: hit => session.record(label, {hit}), ...opts});
 
-/** Roll damage, healing or any other dice. `actions` are what can follow, as [label, fn(total)], and `more` are dice that a critical hit doesn't double. */
-export function rollAmount (session, label, dice, {type = null, isCritical = false, more = null, actions = []} = {}) {
+/** Roll damage, healing or any other dice. `actions` are what can follow, as [label, fn(total)], and `more` are dice that a critical hit doesn't double.
+ * `otherTypes` are kinds of damage that it can be instead, for the same roll. */
+export function rollAmount (session, label, dice, {type = null, otherTypes = [], isCritical = false, more = null, actions = []} = {}) {
 	const {total: sum, rolls, plus} = rollDice(dice, {isCritical});
 	const added = rollDice(more ?? "");
 	const total = Math.max(0, sum + added.total);
-	show({
-		label: isCritical ? `${label}, critical` : label,
-		total,
-		rolls: [...rolls, ...added.rolls],
-		plus,
-		type,
-		actions: [...actions.map(([txt, fn]) => [txt, () => { close(); fn(total); }]), ["Again", () => rollAmount(session, label, dice, {type, isCritical, more, actions})]],
-	});
-	session?.record(label, {damage: total, type});
+	const types = [type, ...otherTypes];
+	const draw = (shown, isAgain) => {
+		show({
+			label: isCritical ? `${label}, critical` : label,
+			total,
+			rolls: [...rolls, ...added.rolls],
+			plus,
+			type: shown,
+			isAgain,
+			actions: [
+				...types.filter(it => it !== shown).map(it => [`As ${it}`, () => draw(it, true)]),
+				...actions.map(([txt, fn]) => [txt, () => { close(); fn(total); }]),
+				["Again", () => rollAmount(session, label, dice, {type: shown, otherTypes: types.filter(it => it !== shown), isCritical, more, actions})],
+			],
+		});
+		session?.record(label, {damage: total, type: shown});
+	};
+	draw(type, false);
 	return total;
 }
 

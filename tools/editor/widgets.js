@@ -31,6 +31,7 @@ const FORMATS = [
 	["Bold", "{@b text}"],
 	["Italic", "{@i text}"],
 	["Bullet list", "\n- First item\n- Second item\n"],
+	["Table", "\n\nTable: Name of the table\n| Level | Effect |\n| 1 | First effect |\n| 2 | Second effect |\n\n"],
 	["Heading", "\n## Heading\n"],
 	["End of a heading's text", `\n\n${SECTION_END}\n\n`],
 	["Indented paragraph", `\n\n${INDENT}`],
@@ -112,14 +113,15 @@ const widgets = {
 	},
 
 	/** Text that can be picked from a list too. */
-	combo: (spec, value, set) => {
+	combo: (spec, value, set, ctx) => {
+		const options = [...spec.moreOptions?.(ctx.database) ?? [], ...spec.options];
 		const front = h("span", {class: "combo-symbol"});
 		const input = textInput({placeholder: "Pick or type", ...spec}, value, val => change(val), {class: "has-options"});
 		const change = val => {
 			set(val);
 			front.replaceChildren(symbol(spec.symbols, val) ?? "");
 		};
-		suggest(input, typed => matching(spec.options, typed).map(([, label]) => ({
+		suggest(input, typed => matching(options, typed).map(([, label]) => ({
 			content: [symbol(spec.symbols, label), label],
 			pick: () => { input.value = label; change(label); },
 		})));
@@ -263,7 +265,7 @@ const widgets = {
 		return h("div", {class: "entries"},
 			area,
 			h("div", {class: "entries-bar"},
-				h("span", {class: "hint"}, "Blank line: new paragraph · Spaces: indented · \"- \": bullet · \"## \": heading, until \"---\""),
+				h("span", {class: "hint"}, "Blank line: new paragraph · Spaces: indented · \"- \": bullet · \"| \": table · \"## \": heading, until \"---\""),
 				menuButton([icon("link"), "Link"], () => LINKS.map(([label, props]) => [`To ${label}...`, () => pLink(props)]), {class: "text-button"}),
 				menuButton(["Insert", icon("down")], () => [
 					...toItems(SNIPPETS),
@@ -340,7 +342,7 @@ const widgets = {
 				shown.update(value);
 			}, ctx);
 			const part = it.widget === "check" ? input
-				: h(["list", "checks"].includes(it.widget) ? "div" : "label", {class: `part${it.isWide || it.widget === "checks" ? " is-full" : ""}${it.isGrow ? " is-grow" : ""}${it.isShort ? " is-short" : ""}`}, it.label && h("span", {class: "label"}, it.label), input);
+				: h(["list", "checks", "rows"].includes(it.widget) ? "div" : "label", {class: `part${it.isWide || it.widget === "checks" ? " is-full" : ""}${it.isGrow ? " is-grow" : ""}${it.isShort ? " is-short" : ""}`}, it.label && h("span", {class: "label"}, it.label), input);
 			return shown.add(part, it);
 		}));
 		shown.update(value);
@@ -377,6 +379,25 @@ const widgets = {
 			ctx.addSpellList && h("button", {type: "button", class: "text-button", onclick: () => ctx.addSpellList(spec.id)}, icon("sparkle"), "Spell list..."),
 		],
 	}),
+
+	/** Any number of lines with the same inputs, which are drawn like those of a group. */
+	rows: (spec, value, set, ctx) => {
+		const el = h("div", {class: "lines"});
+		const change = list => {
+			value = list;
+			set(value);
+			drawRows();
+		};
+		const drawRows = () => el.replaceChildren(
+			...value.map((it, i) => h("div", {class: "line"},
+				widgets.group({parts: spec.parts}, it, val => { value = value.with(i, val); set(value); }, ctx),
+				iconButton("remove", "Remove", () => change(value.toSpliced(i, 1))),
+			)),
+			h("button", {type: "button", class: "text-button", onclick: () => { change([...value, clone(spec.newRow)]); el.querySelector(".line:last-of-type :is(input, select)").focus(); }}, icon("add"), spec.addLabel),
+		);
+		drawRows();
+		return el;
+	},
 
 	/** What changes a character in the character app: [{to, value, when}], each with a target, a value and a condition. */
 	bonuses: (spec, value, set) => {
@@ -545,7 +566,7 @@ export function drawForm (ctx, onChange) {
 		return shown.add(h(tag, {class: `field${it.isWide || it.widget === "entries" ? " is-wide" : ""}`},
 			hasLabel && h("span", {class: "label"}, it.label),
 			input,
-			it.hint && ["group", "picture", "entries"].includes(it.widget) && h("span", {class: "hint"}, it.hint),
+			it.hint && ["group", "picture", "entries", "rows"].includes(it.widget) && h("span", {class: "hint"}, it.hint),
 			it.pNote && drawNote(it),
 		), it);
 	};

@@ -1,5 +1,5 @@
 import {h, icon} from "../tools/shared/dom.js";
-import {UNITS, getUnit, pickUnit, weightText} from "../tools/shared/weight.js";
+import {UNITS, UNIT_PICKED, getUnit, pickUnit, weightText} from "../tools/shared/weight.js";
 
 /** Small parts that the list, the creator and the sheet share. */
 
@@ -95,6 +95,19 @@ export function weightButton (lbs) {
 	const el = h("button", {type: "button", class: "weight", title: "Switch between lb and kg", onclick: toggle}, weightText(lbs));
 	return el;
 }
+
+/* Distances in feet, in meters, or both. `js/faleria.js` changes them in every text on the page. */
+const {FaleriaUtil} = globalThis;
+const distanceUnit = () => FaleriaUtil?.getDistanceUnit() ?? "ft";
+/** Goes to the next one, as an item of a menu. */
+export const distanceItem = () => !!FaleriaUtil && [FaleriaUtil.getDistanceLabel(), () => {
+	FaleriaUtil.pickNextDistanceUnit();
+	dispatchEvent(new Event(UNIT_PICKED));
+}];
+/** A number of feet without its unit, where that is clear: "30", "9 m" or "30 (9 m)" */
+export const feetText = feet => distanceUnit() === "ft" ? `${feet}` : FaleriaUtil.getDistanceText(`${feet} ft.`).replace(" ft.", "");
+/** "30, fly 60 ft.", as long as they are only in feet. */
+export const shortSpeeds = txt => distanceUnit() === "ft" ? txt.replace(/ ft\.,/g, ",") : txt;
 
 /** The name of what is open, to change it in place. */
 export const nameInput = (session, placeholder) => h("input", {type: "text", class: "name-input", placeholder, ariaLabel: "Name", value: session.file.name, maxLength: 80, oninput: evt => session.change(it => { it.name = evt.target.value; }, {key: "name"})});

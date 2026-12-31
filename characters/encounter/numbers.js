@@ -1,5 +1,5 @@
 import {colored, symbol} from "../../tools/shared/symbols.js";
-import {glyph, signed} from "../view.js";
+import {glyph, shortSpeeds, signed} from "../view.js";
 import {abilityRows} from "../model/creatures.js";
 import {askAmount} from "./amount.js";
 import {drawHitPointBar} from "../hit-points.js";
@@ -17,7 +17,7 @@ export const drawVitals = (session, {id, ac, hp, left, temp, speed, isDown, isMi
 		drawHitPointBar(left, hp, marksOf({phases})),
 	),
 	h("div", {class: "vital", title: "Armor class"}, glyph("shield-halved"), h("b", {}, ac)),
-	!!speed && h("div", {class: "vital is-speed", title: "Speed"}, glyph("person-running"), h("span", {}, speed.replace(/ ft\.,/g, ","))),
+	!!speed && h("div", {class: "vital is-speed", title: "Speed"}, glyph("person-running"), h("span", {}, shortSpeeds(speed))),
 );
 
 /** The six abilities: the score, what it adds to a check, and to a save. */

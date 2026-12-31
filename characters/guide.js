@@ -11,11 +11,13 @@ const PARTS = [
 	]],
 	["Play", [
 		"Tap a number to roll it, and a name to read about it. The die at the top has your last rolls. To use your own dice, turn rolling off in the ···\u00a0menu.",
+		"Distances are in feet, in meters, or both: switch in the ···\u00a0menu.",
 		"Use − and + next to your hit points for damage and healing. The rests give back everything that they should.",
 		"The arrow at the top takes back your last change, as often as you like.",
 	]],
 	["Combat", [
 		"The Combat tab shows what you can do with your action, bonus action and reaction, and marks what you used. \"Next round\" makes everything ready again and counts down your buffs.",
+		"Some weapons can deal another type of damage: after rolling it, tap \"As bludgeoning\" or what else it can be.",
 		"Buffs, conditions and creatures that you summon are added below your hit points.",
 	]],
 	["Items", [
