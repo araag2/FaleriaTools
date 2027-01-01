@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798739165,
+		"dateLastModified": 1798830198,
 		"edition": "classic"
 	},
 	"race": [
@@ -2495,36 +2495,300 @@
 				"faces": 6
 			},
 			"proficiency": [
-				"str",
-				"con"
+				"int",
+				"wis"
 			],
 			"startingProficiencies": {
-				"armor": [
-					"light"
-				],
 				"weapons": [
-					"simple"
+					"{@item dagger|phb|daggers}",
+					"{@item dart|phb|darts}",
+					"{@item sling|FBG|slings}",
+					"{@item quarterstaff|phb|quarterstaffs}",
+					"{@item practice bow|FBG|practice bows}",
+					"{@item practice sword|FBG|practice swords}",
+					"{@item light crossbow|FBG|light crossbows}"
 				],
 				"skills": [
 					{
 						"choose": {
 							"from": [
-								"athletics",
+								"arcana",
 								"history",
 								"insight",
-								"survival"
+								"investigation",
+								"medicine",
+								"religion"
 							],
 							"count": 2
 						}
 					}
 				]
 			},
-			"subclassTitle": "Path",
 			"classFeatures": [
-				"First Feature|Arcanist|FBG|1",
+				"Arcanist's Spellcasting|Arcanist|FBG|1",
+				"Arcane Scripture|Arcanist|FBG|1",
+				"Arcane Recovery|Arcanist|FBG|2",
 				{
-					"classFeature": "Path|Arcanist|FBG|3",
+					"classFeature": "Arcane Study|Arcanist|FBG|3",
 					"gainSubclassFeature": true
+				},
+				{
+					"classFeature": "Arcane Study Feature|Arcanist|FBG|6",
+					"gainSubclassFeature": true
+				},
+				{
+					"classFeature": "Arcane Study Feature|Arcanist|FBG|10",
+					"gainSubclassFeature": true
+				},
+				{
+					"classFeature": "Arcane Study Feature|Arcanist|FBG|14",
+					"gainSubclassFeature": true
+				}
+			],
+			"casterProgression": "full",
+			"spellcastingAbility": "int",
+			"classTableGroups": [
+				{
+					"title": "Spell Slots per Spell Level",
+					"colLabels": [
+						"1st",
+						"2nd",
+						"3rd",
+						"4th",
+						"5th",
+						"6th",
+						"7th",
+						"8th",
+						"9th"
+					],
+					"rowsSpellProgression": [
+						[
+							2,
+							0,
+							0,
+							0,
+							0,
+							0,
+							0,
+							0,
+							0
+						],
+						[
+							3,
+							0,
+							0,
+							0,
+							0,
+							0,
+							0,
+							0,
+							0
+						],
+						[
+							4,
+							2,
+							0,
+							0,
+							0,
+							0,
+							0,
+							0,
+							0
+						],
+						[
+							4,
+							3,
+							0,
+							0,
+							0,
+							0,
+							0,
+							0,
+							0
+						],
+						[
+							4,
+							3,
+							2,
+							0,
+							0,
+							0,
+							0,
+							0,
+							0
+						],
+						[
+							4,
+							3,
+							3,
+							0,
+							0,
+							0,
+							0,
+							0,
+							0
+						],
+						[
+							4,
+							3,
+							3,
+							1,
+							0,
+							0,
+							0,
+							0,
+							0
+						],
+						[
+							4,
+							3,
+							3,
+							2,
+							0,
+							0,
+							0,
+							0,
+							0
+						],
+						[
+							4,
+							3,
+							3,
+							3,
+							1,
+							0,
+							0,
+							0,
+							0
+						],
+						[
+							4,
+							3,
+							3,
+							3,
+							2,
+							0,
+							0,
+							0,
+							0
+						],
+						[
+							4,
+							3,
+							3,
+							3,
+							2,
+							1,
+							0,
+							0,
+							0
+						],
+						[
+							4,
+							3,
+							3,
+							3,
+							2,
+							1,
+							0,
+							0,
+							0
+						],
+						[
+							4,
+							3,
+							3,
+							3,
+							2,
+							1,
+							1,
+							0,
+							0
+						],
+						[
+							4,
+							3,
+							3,
+							3,
+							2,
+							1,
+							1,
+							0,
+							0
+						],
+						[
+							4,
+							3,
+							3,
+							3,
+							2,
+							1,
+							1,
+							1,
+							0
+						],
+						[
+							4,
+							3,
+							3,
+							3,
+							2,
+							1,
+							1,
+							1,
+							0
+						],
+						[
+							4,
+							3,
+							3,
+							3,
+							2,
+							1,
+							1,
+							1,
+							1
+						],
+						[
+							4,
+							3,
+							3,
+							3,
+							3,
+							1,
+							1,
+							1,
+							1
+						],
+						[
+							4,
+							3,
+							3,
+							3,
+							3,
+							2,
+							1,
+							1,
+							1
+						],
+						[
+							4,
+							3,
+							3,
+							3,
+							3,
+							2,
+							2,
+							1,
+							1
+						]
+					]
+				}
+			],
+			"classSpells": [
+				{
+					"className": "Wizard",
+					"classSource": "PHB"
 				}
 			]
 		},
@@ -2741,26 +3005,6 @@
 			"entries": [
 				"Describe the feature."
 			],
-			"className": "Arcanist",
-			"classSource": "FBG",
-			"source": "FBG"
-		},
-		{
-			"name": "Path",
-			"level": 3,
-			"entries": [
-				"At 3rd level, you choose a path. Your choice grants you features at 3rd level and again later."
-			],
-			"className": "Arcanist",
-			"classSource": "FBG",
-			"source": "FBG"
-		},
-		{
-			"name": "First Feature",
-			"level": 1,
-			"entries": [
-				"Describe the feature."
-			],
 			"className": "Ranger",
 			"classSource": "FBG",
 			"source": "FBG"
@@ -2852,6 +3096,181 @@
 				"At 3rd level, you choose a path. Your choice grants you features at 3rd level and again later."
 			],
 			"className": "Rogue",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Arcanist's Spellcasting",
+			"level": 1,
+			"entries": [
+				"As a student of arcane magic, you have a spellbook containing spells that show the first glimmerings of your true power.",
+				{
+					"type": "entries",
+					"name": "Font of Power",
+					"entries": [
+						"Through many years of dedication, you have managed to understand the language of the arcane and how to bring it to life.",
+						"Your spellbook is your font of power. You must be wielding it to perform the Spellcasting feature of this class.",
+						"You may exchange this Font of Power for another that is eligible for this class."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Cantrips",
+					"entries": [
+						"At 1st level, you know two cantrips of your choice from the arcanist spell list. You can transcribe more cantrips into your spellbook (see \"Copying a Spell into the Book\")."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Spellbook",
+					"entries": [
+						"At 1st level, you have a spellbook containing six 1st-level arcanist spells of your choice. Your spellbook is the repository of the arcanist spells you know."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Preparing and Casting Spells",
+					"entries": [
+						"The Arcanist table shows how many spell slots you have to cast your arcanist spells of 1st level and higher. To cast one of these spells, you must expend a slot of the spell's level or higher. You regain all expended spell slots when you finish a long rest.",
+						"You prepare the list of arcanist spells that are available for you to cast. To do so, choose a number of arcanist spells from your font of power equal to your Intelligence modifier + your arcanist level (minimum of one spell). The spells must be of a level for which you have spell slots.",
+						"For example, if you're a 3rd-level arcanist, you have four 1st-level and two 2nd-level spell slots. With an Intelligence of 16, your list of prepared spells can include six spells of 1st or 2nd level, in any combination, chosen from your spellbook. If you prepare the 1st-level spell magic missile, you can cast it using a 1st-level or a 2nd-level slot. Casting the spell doesn't remove it from your list of prepared spells.",
+						"You can change your list of prepared spells when you finish a short rest. Preparing a new list of arcanist spells requires time spent studying your spellbook and memorizing the incantations and gestures you must make to cast the spell: at least 1 minute per spell level for each spell on your list."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Spellcasting Ability",
+					"entries": [
+						"Intelligence is your spellcasting ability for your arcanist spells, since you learn your arcanist spells through dedicated study and memorization. You use your Intelligence whenever a spell refers to your spellcasting ability. In addition, you use your Intelligence modifier when setting the saving throw DC for a arcanist spell you cast and when making an attack roll with one.",
+						"Spell save DC = 8 + Intelligence modifier + Proficiency Bonus",
+						"Spell attack modifier = Intelligence modifier + Proficiency Bonus"
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Ritual Casting",
+					"entries": [
+						"You can cast an arcanist spell as a ritual if that spell has the ritual tag and you have the spell in your spellbook. You don't need to have the spell prepared."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Spellcasting Focus",
+					"entries": [
+						"You can use an arcane focus as a spellcasting focus for your arcanist spells."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Learning Spells of Level 0 and Higher",
+					"entries": [
+						"Each time you gain an arcanist level, you can add one arcanist spell of your choice to your spellbook. This spell must be of a level for which you have spell slots, as shown on the Arcanist table. On your adventures, you might find other spells that you can add to your spellbook (see \"Your Spellbook\")."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Your Spellbook",
+					"entries": [
+						"The spells that you add to your spellbook as you gain levels reflect the arcane research you conduct on your own, as well as intellectual breakthroughs you have had about the nature of the multiverse. You might find other spells during your adventures. You could discover a spell recorded on a scroll in an evil arcanist's chest, for example, or in a dusty tome in an ancient library."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Copying a Spell into the Book",
+					"entries": [
+						"When you find a arcanist spell you can add it to your spellbook if it is of a spell level you can prepare and if you can spare the time to decipher and copy it.",
+						"Copying a spell into your spellbook involves reproducing the basic form of the spell, then deciphering the unique system of notation used by the arcanist who wrote it. You must practice the spell until you understand the sounds or gestures required, then transcribe it into your spellbook using your own notation.",
+						"For each level of the spell, the process takes 2 hours and costs 10 gc. The cost represents material components you expend as you experiment with the spell to master it, as well as the fine inks you need to record it. Once you have spent this time and money, you can prepare the spell just like your other spells. For cantrips the process takes 1 hour and costs 5 gc.",
+						"If you're using the AP system, the AP cost to copy a spell is equal to half of the spell's level, rounded up."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Copying from a Spell Scroll",
+					"entries": [
+						"An arcanist spell on a spell scroll can be copied just as spells in spellbooks can be copied. When you copy a spell from a spell scroll, you must succeed on an Intelligence (Arcana) check with a DC equal to 10 + the spell's level. If the check succeeds, the spell is successfully copied. Whether the check succeeds or fails, the spell scroll is destroyed."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Replacing the Book",
+					"entries": [
+						"You can copy a spell from your own spellbook into another book, for example, if you want to make a backup copy of your spellbook. This is just like copying a new spell into your spellbook, but faster and easier, since you understand your own notation and already know how to cast the spell. You need spend only 1 hour and 5 gc for each level of the copied spell.",
+						"If you lose your spellbook, you can use the same procedure to transcribe the spells that you have prepared into a new spellbook. Filling out the remainder of your spellbook requires you to find new spells to do so, as normal. For this reason, many arcanists keep backup spellbooks in a safe place.",
+						"If you're using the AP system, the AP cost when replacing a book is equal to a quarter of the spell's level, rounded up."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "The Book's Appearance",
+					"entries": [
+						"Your spellbook is a unique compilation of spells, with its own decorative flourishes and margin notes. It might be a plain, functional leather volume that you received as a gift from your master, a finely bound gilt-edged tome you found in an ancient library, or even a loose collection of notes scrounged together after you lost your previous spellbook in a mishap."
+					]
+				}
+			],
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Arcane Scripture",
+			"level": 1,
+			"entries": [
+				"Both your books and scrolls derive magic from their incantations. They're written in Arcanian by default, as it is the closest representation of magic runes that mortals can create.",
+				"You gain expertise in Arcanian and another language with which you are proficient."
+			],
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Arcane Recovery",
+			"level": 2,
+			"entries": [
+				"You have learned to regain some of your magical energy by studying your spellbook. Once per day when you finish a short rest, you can choose expended spell slots to recover. The spell slots can have a combined level that is equal to or less than half your arcanist level (rounded up), and none of the slots can be 6th level or higher.",
+				"For example, if you're a 4th-level arcanist, you can recover up to two levels worth of spell slots. You can recover either a 2nd-level spell slot or two 1st-level spell slots."
+			],
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Arcane Study",
+			"level": 3,
+			"entries": [
+				"At 3rd level, you choose an arcane study from the list of available studies, shaping your practice of magic. Your choice grants you features at 3rd level and again at 6th, 10th, and 14th level."
+			],
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Arcane Study Feature",
+			"level": 6,
+			"entries": [
+				"At 6th level, you gain a feature granted by your Arcane Study."
+			],
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Arcane Study Feature",
+			"level": 10,
+			"entries": [
+				"At 10th level, you gain a feature granted by your Arcane Study."
+			],
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Arcane Study Feature",
+			"level": 14,
+			"entries": [
+				"At 14th level, you gain a feature granted by your Arcane Study."
+			],
+			"className": "Arcanist",
 			"classSource": "FBG",
 			"source": "FBG"
 		}
