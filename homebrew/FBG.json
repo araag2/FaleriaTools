@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798832608,
+		"dateLastModified": 1798832907,
 		"edition": "classic"
 	},
 	"race": [
@@ -2543,7 +2543,8 @@
 				{
 					"classFeature": "Arcane Study Feature|Arcanist|FBG|14",
 					"gainSubclassFeature": true
-				}
+				},
+				"Signature Spells|Arcanist|FBG|20"
 			],
 			"casterProgression": "full",
 			"spellcastingAbility": "int",
@@ -3269,6 +3270,17 @@
 			"level": 14,
 			"entries": [
 				"At 14th level, you gain a feature granted by your Arcane Study."
+			],
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Signature Spells",
+			"level": 20,
+			"entries": [
+				"When you reach 20th level, you gain mastery over two powerful spells and can cast them with little effort. Choose two 3rd-level arcanist spells in your spellbook as your signature spells. You always have these spells prepared, they don't count against the number of spells you have prepared, and you can cast each of them once at 3rd level without expending a spell slot. When you do so, you can't do so again until you finish a short or long rest.",
+				"If you want to cast either spell at a higher level, you must expend a spell slot as normal."
 			],
 			"className": "Arcanist",
 			"classSource": "FBG",
