@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798830198,
+		"dateLastModified": 1798832608,
 		"edition": "classic"
 	},
 	"race": [
@@ -4166,6 +4166,90 @@
 			"dmg1": "1d8",
 			"dmgType": "P",
 			"weapon": true
+		}
+	],
+	"subclass": [
+		{
+			"name": "Study of Divination",
+			"source": "FBG",
+			"shortName": "Divination",
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"subclassFeatures": [
+				"Divination Savant|Arcanist|FBG|Divination|FBG|3",
+				"Portent|Arcanist|FBG|Divination|FBG|3",
+				"Expert Divination|Arcanist|FBG|Divination|FBG|6",
+				"The Third Eye|Arcanist|FBG|Divination|FBG|10",
+				"Greater Portent|Arcanist|FBG|Divination|FBG|14"
+			]
+		}
+	],
+	"subclassFeature": [
+		{
+			"name": "Divination Savant",
+			"level": 3,
+			"entries": [
+				"Beginning when you select this study at 3rd level, the gold and time you must spend to copy a divination spell into your font of power is halved.",
+				"Additionally, you automatically succeed on the Copying From a Spell Scoll when copying spells from the school of divination."
+			],
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"subclassShortName": "Divination",
+			"subclassSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Portent",
+			"level": 3,
+			"entries": [
+				"Starting at 3rd level when you choose this study, glimpses of the future begin to press in on your awareness. When you finish a long rest, roll a number of d20s equal to your proficiency bonus and record the numbers rolled. You can replace any attack roll, saving throw, or ability check made by you or a creature that you can see with one of these foretelling rolls. You must choose to do so before the roll, and you can replace a roll in this way only once per turn.",
+				"Each foretelling roll can be used only once. When you finish a long rest, you lose any unused foretelling rolls."
+			],
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"subclassShortName": "Divination",
+			"subclassSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Expert Divination",
+			"level": 6,
+			"entries": [
+				"Beginning at 6th level, casting divination spells comes so easily to you that it expends only a fraction of your spellcasting efforts. When you cast a divination spell of 2nd level or higher using a spell slot, you regain one expended spell slot. The slot you regain must be of a level lower than the spell you cast and can't be higher than 5th level."
+			],
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"subclassShortName": "Divination",
+			"subclassSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "The Third Eye",
+			"level": 10,
+			"entries": [
+				"Starting at 10th level, you can use your action to increase your powers of perception. When you do so, choose one of the following benefits, which lasts until you are incapacitated or you take a short or long rest. You can't use the feature again until you finish a rest.",
+				"{@b {@i Darkvision. }} You gain darkvision out to a range of 60 feet.",
+				"{@b {@i Ethereal Sight. }} You can see into the Ethereal Plane within 60 feet meters of you.",
+				"{@b {@i Greater Comprehension. }} You can read any language.",
+				"{@b {@i See Invisibility. }} You can see invisible creatures and objects within 10 feet of you that are within line of sight."
+			],
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"subclassShortName": "Divination",
+			"subclassSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Greater Portent",
+			"level": 14,
+			"entries": [
+				"Starting at 14th level, the visions in your dreams intensify and paint a more accurate picture in your mind of what is to come. When you roll your d20's, treat a roll of 9 or lower as a 10."
+			],
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"subclassShortName": "Divination",
+			"subclassSource": "FBG",
+			"source": "FBG"
 		}
 	]
 }
