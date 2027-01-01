@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798834083,
+		"dateLastModified": 1798835232,
 		"edition": "classic"
 	},
 	"race": [
@@ -2476,7 +2476,8 @@
 			"name": "Faithful Initiate",
 			"source": "FBG",
 			"entries": [
-				"Describe the feat."
+				"You learn one cantrip of your choice from Cleric or Warlock spell list.",
+				"In addition, you learn a 1st level spell of the same class as your chosen cantrip and can cast it once per long rest without using a spell slot."
 			],
 			"category": "O",
 			"prerequisite": [
