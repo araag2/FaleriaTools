@@ -13,7 +13,7 @@
 			}
 		],
 		"dateAdded": 1796339445,
-		"dateLastModified": 1798832907,
+		"dateLastModified": 1798833595,
 		"edition": "classic"
 	},
 	"race": [
@@ -2504,8 +2504,6 @@
 					"{@item dart|phb|darts}",
 					"{@item sling|FBG|slings}",
 					"{@item quarterstaff|phb|quarterstaffs}",
-					"{@item practice bow|FBG|practice bows}",
-					"{@item practice sword|FBG|practice swords}",
 					"{@item light crossbow|FBG|light crossbows}"
 				],
 				"skills": [
@@ -2532,18 +2530,24 @@
 					"classFeature": "Arcane Study|Arcanist|FBG|3",
 					"gainSubclassFeature": true
 				},
+				"Ability Score Improvement|Arcanist|FBG|4",
 				{
 					"classFeature": "Arcane Study Feature|Arcanist|FBG|6",
 					"gainSubclassFeature": true
 				},
+				"Ability Score Improvement|Arcanist|FBG|8",
 				{
 					"classFeature": "Arcane Study Feature|Arcanist|FBG|10",
 					"gainSubclassFeature": true
 				},
+				"Ability Score Improvement|Arcanist|FBG|12",
 				{
 					"classFeature": "Arcane Study Feature|Arcanist|FBG|14",
 					"gainSubclassFeature": true
 				},
+				"Ability Score Improvement|Arcanist|FBG|16",
+				"Spell Mastery|Arcanist|FBG|18",
+				"Ability Score Improvement|Arcanist|FBG|19",
 				"Signature Spells|Arcanist|FBG|20"
 			],
 			"casterProgression": "full",
@@ -3246,10 +3250,34 @@
 			"source": "FBG"
 		},
 		{
+			"name": "Ability Score Improvement",
+			"level": 4,
+			"entries": [
+				"When you reach 4th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can't increase an ability score above 20 using this feature.",
+				"If your DM allows the use of feats, you may instead take a feat.",
+				"You gain this feature again at levels 8, 12, 16 and 19."
+			],
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
 			"name": "Arcane Study Feature",
 			"level": 6,
 			"entries": [
 				"At 6th level, you gain a feature granted by your Arcane Study."
+			],
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Ability Score Improvement",
+			"level": 8,
+			"entries": [
+				"When you reach 8th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can't increase an ability score above 20 using this feature.",
+				"If your DM allows the use of feats, you may instead take a feat.",
+				"You gain this feature again at levels 12, 16 and 19."
 			],
 			"className": "Arcanist",
 			"classSource": "FBG",
@@ -3266,10 +3294,56 @@
 			"source": "FBG"
 		},
 		{
+			"name": "Ability Score Improvement",
+			"level": 12,
+			"entries": [
+				"When you reach 12th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can't increase an ability score above 20 using this feature.",
+				"If your DM allows the use of feats, you may instead take a feat.",
+				"You gain this feature again at levels 16 and 19."
+			],
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
 			"name": "Arcane Study Feature",
 			"level": 14,
 			"entries": [
 				"At 14th level, you gain a feature granted by your Arcane Study."
+			],
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Ability Score Improvement",
+			"level": 16,
+			"entries": [
+				"When you reach 16th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can't increase an ability score above 20 using this feature.",
+				"If your DM allows the use of feats, you may instead take a feat.",
+				"You gain this feature again at level 19."
+			],
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Spell Mastery",
+			"level": 18,
+			"entries": [
+				"At 18th level, you have achieved such mastery over certain spells that you can cast them at will. Choose a 1st-level arcanist spell and a 2nd-level arcanist spell that are in your spellbook. You can cast those spells at their lowest level without expending a spell slot when you have them prepared. If you want to cast either spell at a higher level, you must expend a spell slot as normal.",
+				"By spending 8 hours in study, you can exchange one or both of the spells you chose for different spells of the same levels."
+			],
+			"className": "Arcanist",
+			"classSource": "FBG",
+			"source": "FBG"
+		},
+		{
+			"name": "Ability Score Improvement",
+			"level": 19,
+			"entries": [
+				"When you reach 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can't increase an ability score above 20 using this feature.",
+				"If your DM allows the use of feats, you may instead take a feat."
 			],
 			"className": "Arcanist",
 			"classSource": "FBG",
