@@ -443,6 +443,21 @@
 		{
 			"category": "baseitem",
 			"source": "PHB",
+			"name": "Breastplate"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Chain Mail"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Chain Shirt"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
 			"name": "Flail"
 		},
 		{
@@ -468,6 +483,11 @@
 		{
 			"category": "baseitem",
 			"source": "PHB",
+			"name": "Half Plate Armor"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
 			"name": "Hand Crossbow"
 		},
 		{
@@ -478,7 +498,17 @@
 		{
 			"category": "baseitem",
 			"source": "PHB",
+			"name": "Hide Armor"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
 			"name": "Lance"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Leather Armor"
 		},
 		{
 			"category": "baseitem",
@@ -518,6 +548,21 @@
 		{
 			"category": "baseitem",
 			"source": "PHB",
+			"name": "Plate Armor"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Ring Mail"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Scale Mail"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
 			"name": "Shortbow"
 		},
 		{
@@ -529,6 +574,11 @@
 			"category": "baseitem",
 			"source": "PHB",
 			"name": "Sling Bullets (20)"
+		},
+		{
+			"category": "baseitem",
+			"source": "PHB",
+			"name": "Splint Armor"
 		},
 		{
 			"category": "baseitem",
@@ -2017,6 +2067,11 @@
 			"category": "race",
 			"source": "PSD",
 			"name": "Human (Keldon)"
+		},
+		{
+			"category": "baseitem",
+			"source": "SCAG",
+			"name": "Spiked Armor"
 		},
 		{
 			"category": "race",
